@@ -10,9 +10,9 @@
 
 ## First thing next session
 
-1. Ask the owner for T-007 (which Debian iMac) and T-008 (R-001 to R-003), and whether D-005 is accepted.
-2. T-002: write `docs/inventory.md` from `~/Documents/[01]code-projects/media-imac` (pull first: `git -C ~/Documents/[01]code-projects/media-imac fetch clarence`; local copy was at 580ec5c on 2026-12-13) and read-only `ssh clarence` checks. One row per feature: module, API paths, DB tables, host units, household values. Owner reviews it.
-3. T-003: module contract as ADR-0003, on branch `docs/T-003-module-contract` (it shapes all code).
+1. Ask the owner for their review of `docs/inventory.md` (T-002), T-007 (which Debian iMac) and D-005 (testing, Proposed).
+2. T-003 + T-009 + T-010 together as ADR-0003 on branch `docs/T-003-module-contract`: `module.toml` (services, dependencies, migrations, host units), the settings schema that drives the setup wizard (D-016), and the pack format for the private, public-ready storefront (D-015). Owner approves before any code.
+3. Then T-004 (`corner` CLI skeleton) and T-005 (hub shell skeleton).
 
 ## Sessions
 
@@ -34,8 +34,13 @@
 - D-012 deferred, R-004: "get the project to a place that clarence corner can start migrations without interrupting the existing setup… as little friction for them as possible".
 - D-013: manual update. D-002: prebuilt image. D-008: private, the two of them. Clarence's owner has agreed to the migration.
 
+**Later the same session**
+- T-002 inventory written (`docs/inventory.md`, from media-imac `ede9bfc`): not yet reviewed by the owner.
+- Rules R-001 to R-003 confirmed: "keep the default rules".
+- D-015: "private storefront for now, design it to go public later". D-016 setup wizard: "Would it be possible to include a setup wizard for the module setups?"
+
 **Open / next**
-- T-002, T-003, T-007, T-008, D-005.
+- Owner review of the inventory, T-007, D-005; then ADR-0003 (T-003/T-009/T-010).
 
 ## Archive
 - _none yet_
