@@ -21,8 +21,10 @@ The owner wants to run a similar server themselves and to let improvements flow 
 5. **One shared repo.** Either install can propose a change (branch + PR); merged changes are released as tags; each install updates with one command that pulls, regenerates config, rebuilds and migrates.
 6. **Clarence migrates onto corner-server** module by module, keeping its hub API addresses and database so the TV box launcher and Tizen relay keep working, with no lost features.
 
+7. **Storefront (requested 2026-12-13, D-015 open):** themes, device setups (config + device lists), app presets and other personalisation exist as downloadable packs. Users browse them, install one as a starting point, customise it, and share their own. Owner: "configs can be shared and customised publicly".
+
 ## Non-goals
-- Public release, other households beyond the two installs, or a multi-tenant/hosted service (for now).
+- Public release of the server code, other households' installs, or a multi-tenant/hosted service (for now). The storefront's public side is D-015.
 - Port forwarding or Cloudflare Tunnel: remote access is Tailscale only (inherited from Clarence).
 - Automatic installs of updates without that install's owner running the update (draft, confirm).
 - Rewriting the apps themselves (Jellyfin, *arr, Gamarr): corner-server configures and wraps them.
