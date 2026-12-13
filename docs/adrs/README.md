@@ -9,3 +9,9 @@ An ADR is the long-form version of a decision-register row, for decisions that a
 | ADR | Title | Status | Decision |
 |---|---|---|---|
 | _none yet_ | | | |
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-modules-and-stack.md) | Core + modules on Clarence's stack, features ported from Clarence | Accepted |
+| [0002](0002-install-data.md) | Install data in one folder outside the repo | Accepted |
+| [0003](0003-module-contract-wizard-packs.md) | Module contract, setup wizard with network scan, packs | Proposed |

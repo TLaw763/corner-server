@@ -14,17 +14,17 @@
 | **Repo** | https://github.com/TLaw763/corner-server (private) |
 
 ## In flight
-- _none_
+- ADR-0003 (module contract, wizard + network scan, packs): Proposed, waiting for the owner
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. T-002: Clarence feature inventory (read-only)
-2. T-003: Module contract (`module.toml`)
-3. T-004: `corner` CLI skeleton + CI
+1. Owner approves ADR-0003 (T-003/T-009/T-010)
+2. T-004: `corner` CLI skeleton (render, schema validation) + CI
+3. T-005: hub shell skeleton with module registry
 
-## Waiting on the owner
+## Waiting on the owner (at home)
+- Review `docs/inventory.md` (T-002) and ADR-0003
 - T-007: which Debian iMac is the first install (D-011)
-- T-008: confirm kit rules R-001 to R-003
-- D-005 testing strategy: Proposed, accept or adjust
+- D-005 testing strategy: accept or adjust
 
 ## Known risks
 - Hub parity: Clarence's hub can only switch once every feature it uses is ported; its assistant keeps adding features meanwhile.

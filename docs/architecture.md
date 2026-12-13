@@ -50,7 +50,8 @@ sites/examples/        sample site.toml files for CI; never a real install
 
 Settings that are household values today (HDMI numbers, console addresses, names like "Clarence Corner", TV model) become module settings in `site.toml`.
 
-## Setup wizard and storefront (D-015, D-016)
+## Setup wizard and storefront (D-015, D-016, D-017; detail in ADR-0003)
+- `corner scan` (host, via bridge or terminal) finds devices on the local network and pre-fills the wizard with suggested modules and answers; suggestions only.
 - Each module's `module.toml` declares its settings as a schema: label, help, type, default, validation, `secret` flag, optional auto-detect (e.g. find a Samsung TV on the LAN, list drives).
 - The hub's wizard renders that schema: first run (pick a device setup pack or modules, answer each module's questions) and per module when turned on later. `corner setup` asks the same questions in a terminal.
 - **Apply:** answers go through the host bridge to `site.toml` (settings) and `.env` (secrets); `corner apply` renders, starts the module's containers and runs its `setup/` steps (app config by API), reporting progress back to the wizard.
