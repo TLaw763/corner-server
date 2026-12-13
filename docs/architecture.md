@@ -1,21 +1,81 @@
 # Architecture
 
-> The first version is drafted at the bootstrap session, after D-001 to D-005. Update it in the same PR as any structural change.
+> First draft 2026-12-13 from D-001 to D-014. Update it in the same PR as any structural change.
 
 ## Overview
-_One paragraph and, if it helps, a small diagram: the main parts and how a request or job flows through them._
+corner-server is one repo that turns a Debian 13 machine into a home entertainment server. A small **core** is always installed. Everything household-specific is a **module** that an install turns on in its own `site.toml`. A Python command, `corner`, reads `site.toml`, renders the files Docker and the hub need, and installs, updates or rolls back. The hub (the "Clarence Corner" web app) ships every module's code in one prebuilt image and shows only the modules the install has turned on.
 
-## Components
-_Each part: what it does, where its code lives, what it depends on._
+```
+site.toml + .env (per install, in the data folder)
+        │
+   corner render ──► compose.generated.yml (+ COMPOSE_PROFILES)   ──► docker compose up
+        │         └► hub.json (enabled modules + their settings)   ──► hub container reads it
+        │
+   corner update ──► fetch release tag → back up → render → pull images → up → health check → (rollback)
+```
 
-## Data
-_What's stored, where, the main entities, and how it's backed up (D-003)._
+## Repo layout (planned)
+```
+cli/corner/            Python 3 stdlib only: install, render, doctor, update, rollback, module on/off, backup, adopt
+core/host/             Debian setup: baseline, Docker, avahi, Samba, firewall (private ranges), Tailscale (logged out)
+core/storage/          optional two-tier pool (mergerfs SSD + HDD) and nightly mover
+core/compose/          core services: hub, Jellyfin, Homepage, Uptime Kuma
+modules/<id>/
+  module.toml          id, name, version, requires, services, settings (schema + defaults), hub panels, host units
+  compose.yml          services, each with `profiles: ["<id>"]`
+  setup/               idempotent configure steps (API calls into the apps)
+  hub/                 TypeScript: panel components, API handlers, DB migrations
+  README.md            what it does, settings, what the household needs (devices, accounts)
+hardware/<profile>/    machine-specific fixes, e.g. imac-2011: drive-bay fan control, power-on after outage
+hub/                   Next.js shell; imports a registry generated from modules/*/hub at build time
+apps/                  android-tv-launcher, tizen-relay (built in CI, installed per household)
+sites/examples/        sample site.toml files for CI; never a real install
+```
+
+## Modules (first cut; settled in T-002)
+| Module | Brings | Needs |
+|---|---|---|
+| `series` | Sonarr, Series panel | core |
+| `movies` | Radarr, Movies panel | core |
+| `anime` | Sonarr anime profiles + client, Anime panel | `series` |
+| `downloads` | qBittorrent, Prowlarr, FlareSolverr, Seerr, requests + activity | one of series/movies |
+| `games-search` | Gamarr, game search + queue | `downloads` |
+| `games-wii` | Wii/GameCube library, drive prep | core |
+| `games-ps3` | ps3netsrv, PS3 library, direct link, SingStar | core |
+| `games-switch` | Switch panel | core |
+| `tv-samsung` | Samsung LAN control, button redirect, reconnect | core |
+| `launcher-android-tv` | Android TV box launcher + relay endpoints | `tv-samsung` (for HDMI switching) |
+| `jellyfin-theme` | hub theme pushed into Jellyfin | core |
+| hardware `imac-2011` | fan control, power-on after outage | — |
+
+Settings that are household values today (HDMI numbers, console addresses, names like "Clarence Corner", TV model) become module settings in `site.toml`.
+
+## How the hub loads modules
+- Next.js can't add routes at runtime, so every module's code is compiled into the one image (D-002) and switched on or off at runtime by `hub.json`.
+- Panels: the deck and Home sections come from the module registry, filtered by `hub.json`.
+- API: module handlers mount under `/api/m/<module>/…`. Paths Clarence's devices already call (`/api/tv/launcher`, `/api/tv/relay`, …) stay as thin aliases so the TV box and Tizen app keep working (D-010).
+- Database: one SQLite file; each module owns its tables and ships numbered migrations; Clarence's existing tables are the starting schema, not renamed.
+
+## Data (D-003)
+Per install, outside the repo, default `/srv/corner` (Clarence keeps `/srv/apps/entertainment`): `site.toml`, `.env` (secrets, incl. the GHCR read token), app config volumes, hub DB, `backups/`. Every update backs up the hub DB and the config files the enabled modules list before changing anything. Media paths come from `site.toml`.
+
+## Releases and updates (D-002, D-013)
+- PR → `main`; a release is a git tag. CI builds the hub image for that tag into the private GHCR and attaches the Android/Tizen app builds.
+- The hub admin page shows "update available" (it compares its version with the latest tag). **Update** writes a request file; a systemd path unit on the host runs `corner update` (same pattern as Clarence's reconnect bridge). Nothing updates on its own.
+- `corner update` keeps the previous tag and backup, and `corner rollback` restores both in one step.
+
+## Clarence migration (R-004, D-010, D-012)
+- `corner adopt` reads Clarence's live compose file, `.env` paths and hub DB, and writes a `site.toml` that reproduces it: same compose project name (`entertainment`) and container names, same volumes, so the apps don't notice.
+- Services and host units move module by module. The hub can switch only once every feature Clarence uses is ported (parity checklist from T-002), and switching back means pointing at the previous image.
+- Dry run first against a copy of Clarence's config on the owner's iMac. Nothing on Clarence changes until the owner says go.
 
 ## External services
-_APIs, auth providers, hosting, email, payments. What happens when each is down._
+GitHub (repo, Actions, GHCR) only for releases; installs keep running if GitHub is down (they just can't update). Apps' own sources (indexers, TMDB, GameTDB) as today. Remote access: Tailscale, each install's own account.
 
 ## Shape that keeps it testable
-Keep the core logic free of framework, network and database calls where you can, behind thin adapters. Most bugs are then caught by fast tests the assistant runs alone, and the parts that need a real environment stay small.
+- `corner` keeps pure functions (parse site.toml, resolve module dependencies, render compose/hub.json) apart from the parts that run commands; those are unit-tested against sample sites.
+- Hub module logic sits behind thin adapters for each app's API, so tests use fixtures instead of live servers.
 
 ## Environments and deployment
-_Local, preview, production: how code gets to each (D-002)._
+- Development: the owner's Fedora MacBook (Podman, no Docker; CI does the Docker-based checks).
+- First real install: the owner's Debian iMac (D-011, D-014). Then Clarence (Phase 3).

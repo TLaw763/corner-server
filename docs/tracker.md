@@ -17,7 +17,13 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 
 | ID | Item | Type | Pri | Status | Who | Link | Notes |
 |---|---|---|---|---|---|---|---|
-| T-001 | Bootstrap session: define the project, decide the starter decisions, fill in status, scope, roadmap | decision | P0 | todo | Both | `/bootstrap` | |
+| T-002 | Clarence feature inventory → `docs/inventory.md`: each feature, target module, API paths, DB tables, host units, household values to turn into settings | spike | P0 | todo | AI | D-010 | read-only over `ssh clarence` + media-imac |
+| T-003 | Module contract: `module.toml` schema, dependency rules, settings, migrations (ADR-0003) | decision | P0 | todo | AI | D-001 | after T-002 |
+| T-004 | `corner` CLI skeleton: parse `site.toml`, resolve modules, render compose + `hub.json`; sample sites; unit tests; CI layer 1 | feat | P1 | todo | AI | D-001, D-005 | |
+| T-005 | Hub shell skeleton: module registry from `hub.json`, `/api/m/<module>`, one sample module; typecheck + build in CI | feat | P1 | todo | AI | D-001 | |
+| T-006 | Release workflow: build hub image to private GHCR on tag | build | P1 | todo | Both | D-002 | first tag needs owner OK |
+| T-007 | Choose and prepare the owner's Debian iMac (D-011) | chore | P1 | todo | Owner | D-011, D-014 | needed by Phase 1 |
+| T-008 | Confirm kit rules R-001 to R-003 | decision | P2 | todo | Owner | working-rules | |
 
 ## Inbox / ideas
 
@@ -28,3 +34,4 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 
 | ID | Item | Done (date) | PR / SHA |
 |---|---|---|---|
+| T-001 | Bootstrap: scope, starter decisions D-001 to D-014, architecture, roadmap | 2026-12-13 | main |

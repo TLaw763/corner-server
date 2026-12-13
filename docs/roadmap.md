@@ -1,37 +1,40 @@
 # Roadmap
 
-Phases run in order. A phase ends when its **exit gate** is met and the owner accepts it. Record the evidence with `templates/phase-gate.md` in `phases/`. The assistant doesn't start the next phase's work until the gate is accepted. If the owner wants to skip ahead, record that as a decision.
+Phases run in order. A phase ends when its **exit gate** is met and the owner accepts it (evidence via `templates/phase-gate.md` in `phases/`). Skipping ahead is recorded as a decision.
 
-The phases below are a sensible default. Adjust them at bootstrap.
+## Phase 0: Foundations and spikes
+**Goal:** prove the module system and release path work before porting features.
+- Clarence feature inventory (T-002): every feature → module, API paths, DB tables, host units, household values
+- Module contract `module.toml` (T-003)
+- `corner render` for sample sites + unit tests + CI layer 1 (T-004)
+- Hub shell skeleton loading modules from `hub.json` (T-005)
+- Release workflow: hub image to GHCR on a tag (T-006)
 
-## Phase 0: Setup and feasibility
-**Goal:** prove the toolchain works and the riskiest part is possible, before investing in features.
-- Toolchain verified, `context/environment.md` filled in
-- A "hello world" that builds, tests and (if it deploys) deploys
-- Spike: the one or two riskiest technical unknowns, proven in a throwaway branch
-- D-001 to D-005 accepted
+**Exit gate:** a sample site with two modules renders a valid compose file and a hub that shows only those modules; a test tag produces a pullable image; inventory reviewed by the owner.
 
-**Exit gate:** the skeleton builds, tests and runs where it's meant to; the risky unknowns are shown to work (or an alternative is chosen); the decisions are recorded.
+## Phase 1: Core + media on the owner's iMac
+**Goal:** the owner's own Debian iMac runs corner-server for real.
+- Core: host setup, optional storage pool, Jellyfin, hub shell (login, theme, admin), Homepage, Kuma
+- Modules: `series`, `movies`, `anime`, `downloads`, `jellyfin-theme`, hardware profile
+- Install from blank Debian, `corner update` with the hub Update button, backup and rollback
 
-## Phase 1: Minimum useful version
-**Goal:** the smallest version that does the core job for its first user.
-- Core capability (from `product-scope.md` items 1–N)
-- Automated tests for the core; manual checklist passed
+**Exit gate:** the owner uses their install for a week; an update and a rollback both worked on it.
 
-**Exit gate:** the first user uses it for real and confirms it does the job; tests are green.
+## Phase 2: Remaining modules and Clarence readiness
+**Goal:** everything Clarence does exists as modules, and adopting Clarence is rehearsed.
+- Modules: `games-search`, `games-wii`, `games-ps3`, `games-switch`, `tv-samsung`, `launcher-android-tv`
+- `corner adopt` dry run against a copy of Clarence's config on the owner's iMac; parity checklist all green
+- D-012 decided (how Clarence sends changes)
 
-## Phase 2: Hardening
-**Goal:** safe for other people to use.
-- Error handling, edge cases, security basics (secrets, input validation, auth if any)
-- Backups and restore tested, if it stores data
-- Monitoring or at least a health check, if it runs somewhere
+**Exit gate:** the owner says "go" for Clarence (R-004).
 
-**Exit gate:** a real user (or the owner across real use) reports no blocking issues for an agreed period.
+## Phase 3: Clarence migration
+**Goal:** Clarence runs on corner-server with no interruption for its owner.
+- Module by module, each with a rollback; hub switch last
+- Clarence's owner updates with one button
 
-## Phase 3: Release and handover
-**Goal:** others can install, run, update or take it over.
-- Versioned releases, changelog
-- Handover docs in `handover/` complete and the clean-room check passed (D-009)
-- Support and update process documented
+**Exit gate:** Clarence's owner confirms everything works as before; one update shipped from each install.
 
-**Exit gate:** the first release is out, and someone who didn't build it can run it from the docs alone.
+## Phase 4: Hardening and handover
+- Handover docs for a non-developer owner and their assistant (D-009); clean-room check
+- Changelog per release; restore drill

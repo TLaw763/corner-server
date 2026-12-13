@@ -1,15 +1,7 @@
 # corner-server
 
-_One sentence on what this is. Filled in at the bootstrap session._
+A modular base for home entertainment servers, grown out of Clarence ("Clarence Corner"). A small core (host setup, storage, Jellyfin, the hub web app, dashboards) plus modules each household turns on for what it has: series, movies, anime, downloads, Wii, PS3, Switch, Samsung TV control, Android TV launcher, hardware fixes.
 
-## Status
+Each install keeps its own `site.toml` and `.env`; the repo holds code only. Releases are tags; each install updates with one button.
 
-See [PROJECT_STATUS.md](PROJECT_STATUS.md) for where the project stands, and [docs/roadmap.md](docs/roadmap.md) for the plan.
-
-## Getting started
-
-_How to install, run and test it. Filled in once the stack is chosen (see `context/environment.md`)._
-
-## Working on this project
-
-This repo runs on a project system for long-running work with an AI assistant: [AGENTS.md](AGENTS.md) is the assistant's operating manual, decisions are in [docs/decision-register.md](docs/decision-register.md), work items in [docs/tracker.md](docs/tracker.md), and the latest session's notes in [context/SESSION-HANDOFF.md](context/SESSION-HANDOFF.md). Open a session in this folder and say "pick up where we left off".
+Private. Status: Phase 0, no code yet. Start with [PROJECT_STATUS.md](PROJECT_STATUS.md), then [docs/architecture.md](docs/architecture.md).
