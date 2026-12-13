@@ -27,3 +27,13 @@ Format for each rule:
 - **Set:** kit default (confirm at bootstrap)
 - **Why:** paid plans, CI minutes and signing certificates cost money.
 - **How to apply:** before suggesting anything that costs money (a paid plan, CI minutes beyond the free quota, hosting, a paid API), say what it costs and what the free alternative gives up.
+
+### R-004: Clarence must not be interrupted; its owner should barely notice
+- **Set:** 2026-12-13, owner: "get the project to a place that clarence corner can start migrations without interrupting the existing setup. I would like as little friction for them as possible since they are not a developer and would like the whole setup to need as little manual interference from them as possible."
+- **Why:** Clarence is live and used daily; its owner is not a developer.
+- **How to apply:** nothing on Clarence changes until the base is ready and the owner of this project says go. Migration steps keep the old setup working until the new one is checked, and have a one-step rollback. Anything Clarence's owner has to do must be one button or one copy-paste command with a plain explanation. Prefer automation over instructions.
+
+### R-005: Clarence is read-only for this project's sessions
+- **Set:** 2026-12-13 (from the earlier media-imac handover rules, applies here)
+- **Why:** Clarence belongs to its owner and their own assistant works there.
+- **How to apply:** read over `ssh clarence` to learn how things work; never edit, commit or restart anything there without asking first.
