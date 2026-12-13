@@ -50,6 +50,12 @@ sites/examples/        sample site.toml files for CI; never a real install
 
 Settings that are household values today (HDMI numbers, console addresses, names like "Clarence Corner", TV model) become module settings in `site.toml`.
 
+## Setup wizard and storefront (D-015, D-016)
+- Each module's `module.toml` declares its settings as a schema: label, help, type, default, validation, `secret` flag, optional auto-detect (e.g. find a Samsung TV on the LAN, list drives).
+- The hub's wizard renders that schema: first run (pick a device setup pack or modules, answer each module's questions) and per module when turned on later. `corner setup` asks the same questions in a terminal.
+- **Apply:** answers go through the host bridge to `site.toml` (settings) and `.env` (secrets); `corner apply` renders, starts the module's containers and runs its `setup/` steps (app config by API), reporting progress back to the wizard.
+- **Packs** are pre-filled answers plus assets: theme packs (tokens, backdrop layers, font), device setup packs (modules + settings), app preset packs (per-module settings), launcher layouts. A pack never holds secrets, addresses or household names; the wizard asks for those. Catalog: private for now, shaped so it can move to a public repo (D-015).
+
 ## How the hub loads modules
 - Next.js can't add routes at runtime, so every module's code is compiled into the one image (D-002) and switched on or off at runtime by `hub.json`.
 - Panels: the deck and Home sections come from the module registry, filtered by `hub.json`.

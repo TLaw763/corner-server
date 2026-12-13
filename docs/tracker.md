@@ -22,7 +22,8 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 | T-004 | `corner` CLI skeleton: parse `site.toml`, resolve modules, render compose + `hub.json`; sample sites; unit tests; CI layer 1 | feat | P1 | todo | AI | D-001, D-005 | |
 | T-005 | Hub shell skeleton: module registry from `hub.json`, `/api/m/<module>`, one sample module; typecheck + build in CI | feat | P1 | todo | AI | D-001 | |
 | T-006 | Release workflow: build hub image to private GHCR on tag | build | P1 | todo | Both | D-002 | first tag needs owner OK |
-| T-009 | Storefront for shareable packs (themes, device profiles, app presets, launcher layouts): decide D-015, then design (ADR) | decision | P1 | todo | Both | D-015 | owner request 2026-12-13; pack format feeds T-003 |
+| T-009 | Storefront design (private catalog, public-ready): pack format, catalog layout, browse/install/fork in hub admin (ADR) | decision | P1 | todo | AI | D-015 | owner request 2026-12-13; pack format feeds T-003 |
+| T-010 | Setup wizard design: settings schema in `module.toml` (labels, help, types, validation, secret flag, auto-detect), first-run + per-module flow, apply via host bridge, `corner setup` fallback | decision | P1 | todo | AI | D-016 | part of T-003's ADR |
 | T-007 | Choose and prepare the owner's Debian iMac (D-011) | chore | P1 | todo | Owner | D-011, D-014 | needed by Phase 1 |
 
 ## Inbox / ideas

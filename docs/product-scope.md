@@ -21,7 +21,8 @@ The owner wants to run a similar server themselves and to let improvements flow 
 5. **One shared repo.** Either install can propose a change (branch + PR); merged changes are released as tags; each install updates with one command that pulls, regenerates config, rebuilds and migrates.
 6. **Clarence migrates onto corner-server** module by module, keeping its hub API addresses and database so the TV box launcher and Tizen relay keep working, with no lost features.
 
-7. **Storefront (requested 2026-12-13, D-015 open):** themes, device setups (config + device lists), app presets and other personalisation exist as downloadable packs. Users browse them, install one as a starting point, customise it, and share their own. Owner: "configs can be shared and customised publicly".
+7. **Storefront (D-015: private for now, built to go public later):** themes, device setups (config + device lists), app presets and other personalisation exist as downloadable packs. Users browse them, install one as a starting point, customise it, and share their own. Owner: "configs can be shared and customised publicly".
+8. **Setup wizard (D-016):** a new install, or a module turned on later, is set up by answering questions in the hub (with a text fallback). Answers can start from a pack. The wizard then configures the apps itself, so nobody has to open Sonarr, Seerr or qBittorrent to set them up.
 
 ## Non-goals
 - Public release of the server code, other households' installs, or a multi-tenant/hosted service (for now). The storefront's public side is D-015.
