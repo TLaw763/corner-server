@@ -1,0 +1,24 @@
+# Secrets and local config (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+.claude/settings.local.json
+
+# Dependencies and build output (add your stack's own entries)
+node_modules/
+dist/
+build/
+.venv/
+__pycache__/
+
+# OS and editors
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Logs
+*.log

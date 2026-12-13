@@ -1,0 +1,31 @@
+name: CI
+
+# Runs on pull requests to main only, to save Actions minutes on private repos.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  context:
+    name: Context files check
+    runs-on: ubuntu-latest   # Linux minutes count 1x; macOS 10x, Windows 2x
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/check-context.sh
+
+  # Add the project's build and test job at bootstrap step 5, once the stack (D-001)
+  # is chosen. Example for a Node project:
+  #
+  # test:
+  #   runs-on: ubuntu-latest
+  #   needs: context
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - uses: actions/setup-node@v4
+  #       with: { node-version: 24, cache: npm }
+  #     - run: npm ci
+  #     - run: npm run lint && npm run typecheck && npm test
