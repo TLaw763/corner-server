@@ -38,3 +38,24 @@ jobs:
       - run: python3 -m unittest discover -s cli/tests -t cli -v
       - run: docker compose version
       - run: bash scripts/ci-render-examples.sh
+      - run: cli/bin/corner hub-registry --check
+
+  hub:
+    name: Hub (typecheck, unit tests, build, smoke test)
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22        # same major as Clarence's hub image (node:22-slim)
+          cache: npm
+      - uses: actions/setup-python@v5   # corner renders the example hub.json files
+        with:
+          python-version: "3.11"
+      - run: npm ci
+      - run: npm -w hub run build       # first: it writes the route types typecheck reads
+      - run: npm -w hub run typecheck
+      - run: npm -w hub test
+      - run: bash scripts/ci-hub-smoke.sh

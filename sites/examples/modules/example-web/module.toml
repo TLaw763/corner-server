@@ -25,4 +25,5 @@ validate = { max = 60 }
 step = "Web page"
 
 [hub]
+entry = "hub/index.tsx"
 api_aliases = ["/api/example/ping"]

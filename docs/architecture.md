@@ -29,7 +29,8 @@ modules/<id>/
   hub/                 TypeScript: panel components, API handlers, DB migrations
   README.md            what it does, settings, what the household needs (devices, accounts)
 hardware/<profile>/    machine-specific fixes, e.g. imac (iMac11,x/12,x): power-on after outage; fan control when needed
-hub/                   Next.js shell; imports a registry generated from modules/*/hub at build time
+hub/                   Next.js shell (T-005, hub/README.md); imports hub/src/generated/registry.ts, written by `corner hub-registry` from modules' [hub] entry
+package.json           npm workspace root (hub), so modules/*/hub code resolves the hub's dependencies
 apps/                  android-tv-launcher, tizen-relay (built in CI, installed per household)
 sites/examples/        sample site.toml files + example modules for CI; never a real install
 VERSION                core version; modules declare `core = ">=0.1 <1.0"` against it

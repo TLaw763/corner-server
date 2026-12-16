@@ -12,6 +12,7 @@ from pathlib import Path
 from corner import REPO_ROOT, core_version, versions
 from corner.cli import main
 from corner.errors import CornerError
+from corner.hubregistry import REGISTRY, render_registry, write_or_check
 from corner.modules import discover, load_module
 from corner.render import env_value, plan, render
 from corner.settings import env_name, flatten
@@ -164,6 +165,45 @@ class ModuleTests(TempTree):
         self.module("a")
         (self.mods / "notes").mkdir()
         self.assertEqual(sorted(discover([self.mods, self.root / "missing"])), ["a"])
+
+
+class HubPartTests(TempTree):
+    def test_entry_must_exist_and_be_typescript(self):
+        folder = self.module("m", '[hub]\nentry = "hub/index.tsx"\n')
+        with self.assertRaisesRegex(CornerError, "entry 'hub/index.tsx' not found"):
+            load_module(folder)
+        self.write("modules/m/hub/index.tsx", "export default {}\n")
+        self.assertEqual(load_module(folder).hub["entry"], "hub/index.tsx")
+        folder2 = self.module("n", '[hub]\nentry = "hub/index.js"\n')
+        with self.assertRaisesRegex(CornerError, ".ts or .tsx"):
+            load_module(folder2)
+
+    def test_service_mode_waits_for_t015(self):
+        folder = self.module("svc", '[hub]\nmode = "service"\n')
+        with self.assertRaisesRegex(CornerError, "T-015"):
+            load_module(folder)
+
+    def test_registry_lists_only_modules_with_an_entry(self):
+        self.module("b-mod", '[hub]\nentry = "hub/index.tsx"\n')
+        self.write("modules/b-mod/hub/index.tsx", "export default {}\n")
+        self.module("a-mod")
+        registry_path = self.root / "hub" / "src" / "generated" / "registry.ts"
+        text = render_registry(discover([self.mods]), registry_path)
+        self.assertIn('import m0 from "../../../modules/b-mod/hub/index";', text)
+        self.assertIn('  "b-mod": m0,', text)
+        self.assertNotIn("a-mod", text)
+
+    def test_write_then_check(self):
+        registry_path = self.root / "gen" / "registry.ts"
+        ok, _ = write_or_check(check=True, sources=[self.mods], registry_path=registry_path)
+        self.assertFalse(ok)
+        self.assertTrue(write_or_check(sources=[self.mods], registry_path=registry_path)[0])
+        self.assertTrue(write_or_check(check=True, sources=[self.mods], registry_path=registry_path)[0])
+
+    def test_committed_registry_is_current(self):
+        ok, message = write_or_check(check=True)
+        self.assertTrue(ok, message)
+        self.assertTrue(REGISTRY.is_file())
 
 
 class SettingsTests(unittest.TestCase):

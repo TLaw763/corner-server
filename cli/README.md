@@ -8,6 +8,7 @@ Reads an install's `site.toml`, checks it against the modules' `module.toml` fil
 |---|---|
 | `corner check [--site FILE]` | Checks `site.toml`, every module it turns on, settings, secrets, dependencies and ports. Writes nothing. Lists modules with a root step (D-018). |
 | `corner render [--site FILE] [--out DIR]` | Same checks, then writes `compose.generated.yml`, `corner.env` and `hub.json` (default: next to `site.toml`). Writes nothing if any check fails, and replaces the three files together. The data folder must exist; an empty owner-only `.env` is created there if missing. |
+| `corner hub-registry [--check]` | Developers: writes `hub/src/generated/registry.ts` from modules' `[hub] entry` (T-005); `--check` fails if it is stale. |
 | `corner modules [--site FILE]` | Lists the modules this checkout has, and fails listing any broken `module.toml`. |
 
 `--site` defaults to `/srv/corner/site.toml`. Exit code 1 and one plain line per problem when something is wrong.
