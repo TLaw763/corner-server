@@ -18,9 +18,7 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 | ID | Item | Type | Pri | Status | Who | Link | Notes |
 |---|---|---|---|---|---|---|---|
 | T-002 | Clarence feature inventory → `docs/inventory.md`: each feature, target module, API paths, DB tables, host units, household values to turn into settings | spike | P0 | owner-test | Both | D-010, [inventory](inventory.md) | written 2026-12-13 from media-imac `ede9bfc`; owner reviews |
-| T-005 | Hub shell skeleton: module registry from `hub.json`, `/api/m/<module>`, one sample module; typecheck + build in CI | feat | P1 | review | AI | D-001, [plan](phases/T-005-hub-shell-plan.md) | plan Approved 2026-12-16 with D-019 in mind (built-in modules only; registry leaves room for `mode = "service"`) |
 | T-015 | Installable service modules (D-019): `corner module install <folder\|zip>` into the install's modules folder, `[hub] mode = "service"` in the contract + validator, hub proxy `/api/m/<id>/…` → module container, framed panels with theme tokens, sample plugin; slice plan first | feat | P1 | todo | AI | D-019 | after T-005 |
-| T-016 | Screen blank on the iMac profile (as on Clarence): `consoleblank=60` via a GRUB drop-in in `hardware/imac/setup.sh` | feat | P1 | review | Both | owner 2026-12-16 | owner runs setup.sh on brook (R-006) |
 | T-006 | Release workflow: build hub image to private GHCR on tag | build | P1 | todo | Both | D-002 | first tag needs owner OK |
 | T-012 | Run `core/host/network-to-nm.sh` on brook (Wi-Fi → NetworkManager), then plug in Ethernet | chore | P2 | blocked | Owner | [install 02 §3](install/02-host.md) | 2026-12-16 owner: "hold off on 1 until i get a cable" — waits for a network cable |
 
@@ -33,6 +31,8 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 
 | ID | Item | Done (date) | PR / SHA |
 |---|---|---|---|
+| T-016 | iMac screen blank after 60 s (as on Clarence); run on brook by the owner, `consoleblank` = 60 checked 2026-12-16 | 2026-12-16 | PR #3, 323accb |
+| T-005 | Hub shell: reads `hub.json`, module panels + `/api/m/<module>`, health; npm workspace; `corner hub-registry`; CI build + smoke test | 2026-12-16 | PR #4, db2f76a |
 | T-004 | `corner` CLI: check, render, modules; example sites; 41 unit tests; CI renders + `docker compose config` | 2026-12-16 | PR #2, 50f2fec |
 | T-003 | Module contract: `module.toml` (ADR-0003 Accepted) | 2026-12-16 | main |
 | T-009 | Storefront design (ADR-0003 §4 Accepted) | 2026-12-16 | main |

@@ -7,21 +7,19 @@
 | | |
 |---|---|
 | **Project** | corner-server: a modular base for home entertainment servers like Clarence; core + per-household modules, one repo, updates to every install |
-| **Status** | brook (first install) runs Debian 13 + host setup (PR #1, `331a751`); `corner` CLI check/render merged (PR #2, `50f2fec`) |
+| **Status** | brook (first install) runs Debian 13 + host setup (PR #1, `331a751`); `corner` CLI (PR #2) and hub shell (PR #4, `db2f76a`) merged; screen blank on brook (PR #3) |
 | **Phase** | Phase 0: Foundations and spikes ([roadmap](docs/roadmap.md)) |
 | **Stack** | Next.js 16 hub + `node:sqlite`, Docker Compose profiles, `corner` CLI in Python stdlib (D-001) |
 | **Runs on / hosting** | Debian 13 iMacs with Docker; releases = tags, hub image from private GHCR; manual update button (D-002, D-013) |
 | **Repo** | https://github.com/TLaw763/corner-server (private) |
 
 ## In flight
-- PR #4 T-005 hub shell (reads `hub.json`, module panels + API)
-- PR #3 T-016 iMac screen blank after 60 s (owner runs it on brook after merging)
-- D-019 Accepted 2026-12-16: plugins = installable service modules (T-015)
+- Nothing open. D-019 Accepted 2026-12-16: plugins = installable service modules (T-015)
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. Merge PR #4 and PR #3
-2. T-015: installable service modules (D-019), plan first; or T-006 release workflow
-3. Owner: inventory review (T-002), D-005
+1. T-006: release workflow (hub image to GHCR): last Phase 0 build item
+2. T-015: installable service modules (D-019), plan first
+3. Owner: inventory review (T-002) and D-005: the other Phase 0 gate items
 
 ## Waiting on the owner (at home)
 - Review `docs/inventory.md` (T-002)

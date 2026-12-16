@@ -10,12 +10,10 @@
 
 ## First thing next session
 
-1. Check the two open PRs: `gh pr list -R TLaw763/corner-server`. For each merged one, `git switch main && git pull --ff-only`, move its tracker row to Done with the merge SHA. If open, give the owner the merge commands (PR #4 first, then #3: both touch `docs/tracker.md`; if #3 then conflicts, rebase it on main and keep both rows).
-   - PR #4 T-005 hub shell. PR #3 T-016 iMac screen blank.
-2. After PR #3 is merged, the owner runs it on brook (R-006): copy the files over (`tar -cf - core hardware | ssh brook 'rm -rf corner-server && mkdir corner-server && tar -xf - -C corner-server'`), then `ssh -t brook sudo corner-server/hardware/imac/setup.sh`. Success: `OK: screen blanks after 60s idle`. Ask whether the backlight goes fully off (not verified anywhere yet).
-3. Next build: T-015 installable service modules (D-019). Write `docs/phases/T-015-service-modules-plan.md` first and get the owner's OK. Or T-006 (release workflow, hub image to GHCR) if the owner prefers to get the hub onto brook first.
-4. Ask the owner, briefly: inventory review (T-002), accept D-005, brook downloads route A/B.
-5. T-012 only when the owner has a network cable (`ssh -t brook sudo corner-server/core/host/network-to-nm.sh`).
+1. Whichever the owner picks (asked 2026-12-16): T-006 release workflow (hub image to private GHCR on tag; first tag needs the owner's OK) or T-015 service modules (plan first, `docs/phases/T-015-service-modules-plan.md`).
+2. Ask the owner whether brook's backlight goes fully dark after 60 s (T-016 is merged and installed; only that is unconfirmed).
+3. Owner items for the Phase 0 gate: inventory review (T-002), accept D-005.
+4. T-012 only when the owner has a network cable (`ssh -t brook sudo corner-server/core/host/network-to-nm.sh`).
 
 ## Sessions
 
@@ -44,7 +42,7 @@
 
 **Later the same session**
 - PR #3 T-016 (`feat/T-016-imac-screen-blank`): `hardware/imac/setup.sh` adds `consoleblank=60` through `/etc/default/grub.d/corner-consoleblank.cfg` (as on Clarence, media-imac docs/01), applied now with `setterm`; `BLANK_SECONDS` override; `--remove`. CI green (one stuck job status fixed by a re-run). brook checked read-only: `consoleblank` was 0. Not run on brook (needs sudo, R-006).
-- PR #4 T-005 (`feat/T-005-hub-shell`): hub in `hub/` (Next.js 16.5.2, React 19.3.1); repo root is now an npm workspace so module hub code in `modules/<id>/hub` resolves `react` (Turbopack doesn't resolve outside its root); `corner hub-registry` writes the committed registry. Verified: build + typecheck clean, Vitest 20/20, Python 46/46, smoke 17/17 locally; code review found 3 issues, fixed in `25998e2`. CI result: see the PR.
+- PR #4 T-005 (`feat/T-005-hub-shell`): hub in `hub/` (Next.js 16.5.2, React 19.3.1); repo root is now an npm workspace so module hub code in `modules/<id>/hub` resolves `react` (Turbopack doesn't resolve outside its root); `corner hub-registry` writes the committed registry. Verified: build + typecheck clean, Vitest 20/20, Python 46/46, smoke 17/17 locally; code review found 3 issues, fixed in `25998e2`. CI green; owner merged 2026-12-16 20:50 UTC: PR #4 `db2f76a`, PR #3 `323accb`. On brook: grub.d drop-in present, `consoleblank` = 60, power-on service enabled (checked read-only).
 
 ### 2026-12-16: brook install (fedora)
 
