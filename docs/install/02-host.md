@@ -42,8 +42,14 @@ and look for `RESULT: switched`. Ethernet then works by just plugging in a cable
 ```bash
 ssh -t brook sudo corner-server/hardware/imac/setup.sh
 ```
-Success: `OK: will power on after a power cut`. Real test (owner, at the machine): pull the
-plug while it runs, wait 10 s, plug back in; it should start by itself.
+Success: `OK: screen blanks after 60s idle (0 = never)` and `OK: will power on after a power cut`.
+- **Screen blank** (as on Clarence): the console screen turns off after 60 s idle, now and after
+  every reboot (`consoleblank=` through `/etc/default/grub.d/corner-consoleblank.cfg`). A different
+  delay: `ssh -t brook sudo BLANK_SECONDS=300 corner-server/hardware/imac/setup.sh`. Check after a
+  reboot: `ssh brook cat /sys/module/kernel/parameters/consoleblank` prints `60`.
+- **Power on after outage.** Real test (owner, at the machine): pull the plug while it runs,
+  wait 10 s, plug back in; it should start by itself.
+- `--remove` undoes both.
 
 ## 5. Tailscale login (later, owner's account)
 `ssh -t brook sudo tailscale up`, open the link, approve; in the admin console disable key expiry.
