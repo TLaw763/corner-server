@@ -16,6 +16,16 @@ Facts the assistant needs to build, test and run things on each machine. **No se
 | Assistant tool + version | Claude Code 2.1.346 | 2026-12-13 |
 | Where secrets live | none yet; installs keep secrets in their own `.env` (never in the repo) | 2026-12-13 |
 
+## Machine: `brook` (owner's own install, first real install: D-011, D-014)
+
+| Item | Value | Checked |
+|---|---|---|
+| Hardware | iMac11,2 (21.5" mid-2010), Core i3 (4 threads), 9.7 GB RAM, Crucial MX300 525 GB SSD (replaced Apple drive), Radeon HD 4670, Intel P55 LPC at 00:1f.0 | 2026-12-16 |
+| Network | Wi-Fi `wls1` (Atheros AR928X, ath9k), 192.168.10.123 by DHCP; Ethernet `enp2s0` unused (no cable yet) | 2026-12-16 |
+| Fans | ODD ~1000, HDD ~1100, CPU ~1200 RPM at idle: no full-speed drive fan, unlike Clarence | 2026-12-16 |
+| OS | Debian 13 (trixie), kernel 6.12.122, headless (SSH + standard utilities) | 2026-12-16 |
+| Access | `ssh brook` (key `~/.ssh/id_ed25519_brook`, user `enigmic`); sudo needs the owner's password (R-006) | 2026-12-16 |
+
 ## Machine: `clarence` (Clarence's owner's server, live; reference + future install)
 
 | Item | Value | Checked |

@@ -17,7 +17,7 @@ site.toml + .env (per install, in the data folder)
 ## Repo layout (planned)
 ```
 cli/corner/            Python 3 stdlib only: install, render, doctor, update, rollback, module on/off, backup, adopt
-core/host/             Debian setup: baseline, Docker, avahi, Samba, firewall (private ranges), Tailscale (logged out)
+core/host/             Debian setup: setup.sh (packages, never sleep, updates, avahi, firewall for private ranges, Docker, Tailscale logged out), network-to-nm.sh; Samba comes with storage
 core/storage/          optional two-tier pool (mergerfs SSD + HDD) and nightly mover
 core/compose/          core services: hub, Jellyfin, Homepage, Uptime Kuma
 modules/<id>/
@@ -26,7 +26,7 @@ modules/<id>/
   setup/               idempotent configure steps (API calls into the apps)
   hub/                 TypeScript: panel components, API handlers, DB migrations
   README.md            what it does, settings, what the household needs (devices, accounts)
-hardware/<profile>/    machine-specific fixes, e.g. imac-2011: drive-bay fan control, power-on after outage
+hardware/<profile>/    machine-specific fixes, e.g. imac (iMac11,x/12,x): power-on after outage; fan control when needed
 hub/                   Next.js shell; imports a registry generated from modules/*/hub at build time
 apps/                  android-tv-launcher, tizen-relay (built in CI, installed per household)
 sites/examples/        sample site.toml files for CI; never a real install
@@ -46,7 +46,7 @@ sites/examples/        sample site.toml files for CI; never a real install
 | `tv-samsung` | Samsung LAN control, button redirect, reconnect | core |
 | `launcher-android-tv` | Android TV box launcher + relay endpoints | `tv-samsung` (for HDMI switching) |
 | `jellyfin-theme` | hub theme pushed into Jellyfin | core |
-| hardware `imac-2011` | fan control, power-on after outage | — |
+| hardware `imac` | power-on after outage (iMac11,x/12,x); fan control only where the drive fan runs flat out | — |
 
 Settings that are household values today (HDMI numbers, console addresses, names like "Clarence Corner", TV model) become module settings in `site.toml`.
 

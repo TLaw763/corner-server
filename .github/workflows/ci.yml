@@ -17,6 +17,16 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash scripts/check-context.sh
 
+  shell:
+    name: Shell scripts (bash -n + shellcheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          files=$(git ls-files '*.sh')
+          for f in $files; do bash -n "$f"; done
+          shellcheck -S warning $files   # fail on warnings/errors; style notes don't block
+
   # Add the project's build and test job at bootstrap step 5, once the stack (D-001)
   # is chosen. Example for a Node project:
   #
