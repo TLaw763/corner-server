@@ -3,15 +3,19 @@
 #   docker build -f hub/Dockerfile -t corner-hub .
 # Runs as the unprivileged `node` user and reads /data/hub.json (HUB_CONFIG),
 # which `corner render` writes into the install's data folder.
+#
+# NODE_IMAGE: CI uses the same official image from AWS's public mirror
+# (public.ecr.aws/docker/library/node:22-slim) to avoid Docker Hub rate limits.
+ARG NODE_IMAGE=node:22-slim
 
-FROM node:22-slim AS deps
+FROM ${NODE_IMAGE} AS deps
 WORKDIR /repo
 COPY package.json package-lock.json .npmrc ./
 COPY hub/package.json hub/
 # hub/node_modules holds only version clashes; make sure it exists for the COPY below.
 RUN npm ci --workspace hub --include-workspace-root && mkdir -p hub/node_modules
 
-FROM node:22-slim AS builder
+FROM ${NODE_IMAGE} AS builder
 WORKDIR /repo
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /repo/node_modules ./node_modules
@@ -24,7 +28,7 @@ COPY hardware ./hardware
 COPY sites/examples/modules ./sites/examples/modules
 RUN npm -w hub run build
 
-FROM node:22-slim AS runner
+FROM ${NODE_IMAGE} AS runner
 ARG VERSION=dev
 LABEL org.opencontainers.image.source="https://github.com/TLaw763/corner-server" \
       org.opencontainers.image.title="corner-hub" \

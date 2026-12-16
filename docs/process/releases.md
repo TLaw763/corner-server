@@ -23,7 +23,7 @@ The tag must be `v` + `VERSION`, optionally with `-<suffix>`; anything else fail
 | `v0.1.0` | `0.1.0`, `0.1`, `latest` |
 | `v0.1.0-rc.1` | `0.1.0-rc.1` only (never `latest`) |
 
-- Image: `node:22-slim` + the Next.js standalone server, about 280 MB, `linux/amd64`. Runs as user `node`, listens on 3080, reads `/data/hub.json` (`HUB_CONFIG`). Has a Docker healthcheck on `/api/health`.
+- Image: `node:22-slim` (CI pulls it from the official AWS mirror, `public.ecr.aws/docker/library`, to avoid Docker Hub rate limits) + the Next.js standalone server, about 280 MB, `linux/amd64`. Runs as user `node`, listens on 3080, reads `/data/hub.json` (`HUB_CONFIG`). Has a Docker healthcheck on `/api/health`.
 - The package is private, like the repo (D-008): it is linked to the repo by its `org.opencontainers.image.source` label.
 - Checked by `.github/workflows/release.yml` → `scripts/ci-image-check.sh`: pulls by digest, runs it against the example site, checks panel, API, non-root user and version label.
 - PRs that change the image build run the same build and check without pushing (`.github/workflows/image.yml`).
