@@ -1,11 +1,11 @@
 id = "imac"
 name = "Intel iMac (2010-2011)"
-version = "1.0.0"
+version = "1.1.0"
 kind = "hardware"
 core = ">=0.1 <1.0"
-summary = "Power on by itself after a power cut (iMac11,x and iMac12,x)."
+summary = "Power on by itself after a power cut; blank the screen when idle (iMac11,x and iMac12,x)."
 
 [[setup]]
-id = "power-on-after-outage"
+id = "power-on-and-screen-blank"
 run = "setup.sh"
 root = true
