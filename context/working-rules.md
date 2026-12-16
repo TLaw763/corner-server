@@ -37,3 +37,8 @@ Format for each rule:
 - **Set:** 2026-12-13 (from the earlier media-imac handover rules, applies here)
 - **Why:** Clarence belongs to its owner and their own assistant works there.
 - **How to apply:** read over `ssh clarence` to learn how things work; never edit, commit or restart anything there without asking first.
+
+### R-006: Every sudo command goes through the owner
+- **Set:** 2026-12-16, owner: "All sudo commands need to go through me, ALWAYS" (asked whether to set up passwordless sudo on brook)
+- **Why:** the owner keeps control of admin actions on their machines.
+- **How to apply:** never set up passwordless sudo or ask for the password. Copy scripts over as the normal user, then give the owner the exact `ssh -t <host> sudo …` command to run in their own terminal, with what success looks like. Read-only checks without sudo are fine to run directly.

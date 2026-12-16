@@ -1,0 +1,49 @@
+# Install 02: host setup
+
+After [01-debian](01-debian.md). Turns the fresh Debian into a corner host: packages, never-sleep,
+security updates, avahi (`<name>.local`), firewall, Docker, Tailscale (logged out), the
+`/srv/corner` data folder (D-003), NetworkManager, and the iMac hardware profile.
+
+**Every `sudo` command is run by the owner** (rule from 2026-12-16, `context/working-rules.md`).
+The assistant copies the files over as the normal user and hands over the commands.
+
+## 1. Copy the repo's host files to the machine (laptop, no sudo)
+```bash
+cd ~/Documents/[01]code-projects/corner-server
+rsync -a --delete core hardware brook:corner-server/
+```
+(Later the `corner` CLI does this; for now a plain copy. Private repo, so no `git clone` on the box.)
+
+## 2. Host setup (laptop terminal, asks for the sudo password)
+```bash
+ssh -t brook sudo corner-server/core/host/setup.sh
+```
+Runs `packages system firewall docker tailscale` in order; each is safe to repeat. Run one
+step again with e.g. `ssh -t brook sudo corner-server/core/host/setup.sh docker`.
+Success ends with `==> done: packages system firewall docker tailscale`. Log:
+`/var/log/corner/host-setup.log`. Then log out and back in (docker group).
+
+Checks (no sudo):
+```bash
+ssh brook 'docker run --rm hello-world; systemctl is-enabled sleep.target; systemctl is-active avahi-daemon tailscaled'
+ping -c1 brook.local
+```
+Expect `Hello from Docker!`, `masked`, `active active`, and a reply from `brook.local`.
+
+## 3. Wi-Fi to NetworkManager
+```bash
+ssh -t brook sudo corner-server/core/host/network-to-nm.sh
+```
+The network drops for up to a minute. If no address comes up within 90 s it restores the
+installer's setup. Reconnect, then `ssh brook tail -n 20 /var/log/corner/network-to-nm.log`
+and look for `RESULT: switched`. Ethernet then works by just plugging in a cable.
+
+## 4. Hardware profile (iMac11,x / iMac12,x)
+```bash
+ssh -t brook sudo corner-server/hardware/imac/setup.sh
+```
+Success: `OK: will power on after a power cut`. Real test (owner, at the machine): pull the
+plug while it runs, wait 10 s, plug back in; it should start by itself.
+
+## 5. Tailscale login (later, owner's account)
+`ssh -t brook sudo tailscale up`, open the link, approve; in the admin console disable key expiry.
