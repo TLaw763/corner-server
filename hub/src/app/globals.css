@@ -1,0 +1,8 @@
+/* Placeholder look until the theme lands (Phase 1). */
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: 0; padding: 2rem; max-width: 60rem; }
+.panels { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+.panel { border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: 14px; padding: 1rem; }
+.panel h2 { margin: 0 0 .5rem; font-size: 1.1rem; }
+.notice { border-radius: 14px; padding: 1rem; background: color-mix(in srgb, orange 15%, transparent); }
+.muted { opacity: .7; font-size: .9rem; }

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from . import REPO_ROOT, core_version
 from .errors import CornerError
+from .hubregistry import write_or_check
 from .modules import scan
 from .render import plan, render
 from .site import load_site
@@ -53,6 +54,14 @@ def cmd_modules(args):
     return 0
 
 
+def cmd_hub_registry(args):
+    ok, message = write_or_check(check=args.check)
+    if not ok:
+        raise CornerError(message)
+    print(message)
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="corner", description="Manage a corner-server install.")
     parser.add_argument("--version", action="version", version=f"corner {core_version()}")
@@ -71,6 +80,10 @@ def main(argv=None):
     p = sub.add_parser("modules", help="list the modules this checkout has")
     p.add_argument("--site", type=Path, help="also look in the site's module_paths")
     p.set_defaults(func=cmd_modules)
+
+    p = sub.add_parser("hub-registry", help="write hub/src/generated/registry.ts (developers; T-005)")
+    p.add_argument("--check", action="store_true", help="only check it is up to date")
+    p.set_defaults(func=cmd_hub_registry)
 
     args = parser.parse_args(argv)
     try:

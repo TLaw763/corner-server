@@ -1,0 +1,6 @@
+{
+  "name": "corner-server",
+  "private": true,
+  "description": "npm workspace root: lets module hub code in modules/*/hub resolve the hub's dependencies (T-005)",
+  "workspaces": ["hub"]
+}

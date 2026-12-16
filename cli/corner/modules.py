@@ -20,7 +20,7 @@ _TOP_KEYS = {
 }
 _TABLE_KEYS = {
     "compose": {"file", "ports"},
-    "hub": {"entry", "api_aliases"},
+    "hub": {"mode", "entry", "api_aliases"},
     "db": {"migrations"},
     "host": {"units"},
 }
@@ -196,6 +196,18 @@ def load_module(folder: Path) -> Module:
                 p.add(f"{where} detect {rule['id']}", f"'fills' names unknown setting '{target}'")
 
     hub = data.get("hub", {}) if isinstance(data.get("hub"), dict) else {}
+    mode = hub.get("mode", "builtin")
+    if mode == "service":
+        p.add(where, "[hub] mode = \"service\" is not supported yet (T-015, D-019)")
+    elif mode != "builtin":
+        p.add(where, "[hub] 'mode' must be \"builtin\" (or \"service\" once T-015 lands)")
+    if "entry" in hub:
+        entry = hub["entry"]
+        target = (folder / entry).resolve() if isinstance(entry, str) else None
+        if target is None or not re.search(r"\.tsx?$", entry):
+            p.add(where, "[hub] 'entry' must be a .ts or .tsx file in the module folder")
+        elif folder.resolve() not in target.parents or not target.is_file():
+            p.add(where, f"[hub] entry '{entry}' not found in the module folder")
     aliases = hub.get("api_aliases", [])
     if not isinstance(aliases, list) or not all(isinstance(a, str) and a.startswith("/api/") for a in aliases):
         p.add(where, "[hub] 'api_aliases' must be a list of paths starting with /api/")
