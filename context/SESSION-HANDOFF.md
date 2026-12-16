@@ -1,6 +1,6 @@
 # Session handoff
 
-**Last updated:** 2026-12-16 · **Latest session:** 2026-12-16 T-004 CLI, T-005 hub, D-019 (fedora)
+**Last updated:** 2026-12-16 · **Latest session:** 2026-12-16 T-004 CLI, T-005 hub, T-006 image, D-019 (fedora)
 
 > Rules for this file (assistant):
 > - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
@@ -10,10 +10,11 @@
 
 ## First thing next session
 
-1. Whichever the owner picks (asked 2026-12-16): T-006 release workflow (hub image to private GHCR on tag; first tag needs the owner's OK) or T-015 service modules (plan first, `docs/phases/T-015-service-modules-plan.md`).
-2. Ask the owner whether brook's backlight goes fully dark after 60 s (T-016 is merged and installed; only that is unconfirmed).
-3. Owner items for the Phase 0 gate: inventory review (T-002), accept D-005.
-4. T-012 only when the owner has a network cable (`ssh -t brook sudo corner-server/core/host/network-to-nm.sh`).
+1. PR #5 T-006 (hub image + release workflow): check `gh pr view 5 -R TLaw763/corner-server --json state,mergeCommit`. If merged, record the SHA in the tracker (T-006 → Done once a test tag has passed).
+2. Test tag, only with the owner's OK: `git switch main && git pull --ff-only && git tag -a v0.1.0-rc.1 -m "corner-server 0.1.0-rc.1 (test)" && git push origin v0.1.0-rc.1`. Then `gh run list -R TLaw763/corner-server --workflow Release -L 1`: both jobs green, and the package `corner-hub` shows as Private at https://github.com/TLaw763?tab=packages. That closes the Phase 0 "pullable image" gate.
+3. Then: T-015 service modules (plan first), or Phase 1 start (hub service in compose with T-017, GHCR read token on brook). Phase 0 gate still needs the owner's T-002 inventory review and D-005.
+4. Ask the owner whether brook's backlight goes fully dark after 60 s (T-016).
+5. T-012 only when the owner has a network cable.
 
 ## Sessions
 
@@ -43,6 +44,7 @@
 **Later the same session**
 - PR #3 T-016 (`feat/T-016-imac-screen-blank`): `hardware/imac/setup.sh` adds `consoleblank=60` through `/etc/default/grub.d/corner-consoleblank.cfg` (as on Clarence, media-imac docs/01), applied now with `setterm`; `BLANK_SECONDS` override; `--remove`. CI green (one stuck job status fixed by a re-run). brook checked read-only: `consoleblank` was 0. Not run on brook (needs sudo, R-006).
 - PR #4 T-005 (`feat/T-005-hub-shell`): hub in `hub/` (Next.js 16.5.2, React 19.3.1); repo root is now an npm workspace so module hub code in `modules/<id>/hub` resolves `react` (Turbopack doesn't resolve outside its root); `corner hub-registry` writes the committed registry. Verified: build + typecheck clean, Vitest 20/20, Python 46/46, smoke 17/17 locally; code review found 3 issues, fixed in `25998e2`. CI green; owner merged 2026-12-16 20:50 UTC: PR #4 `db2f76a`, PR #3 `323accb`. On brook: grub.d drop-in present, `consoleblank` = 60, power-on service enabled (checked read-only).
+- PR #5 T-006 (`build/T-006-release-workflow`): `hub/Dockerfile` (node:22-slim, non-root, read-only code, healthcheck), `release.yml` on `v*` tags (tag must match VERSION and be on main; `latest`/`x.y` only forward; pull by digest + `scripts/ci-image-check.sh`), `image.yml` on PRs touching the build. Verified: local Podman build + 6/6 checks; CI Docker build + 6/6 at `25fafb1`. First CI run hit a Docker Hub 429 → no setup-buildx, node base from `public.ecr.aws/docker/library` in CI. Code review: 3 findings fixed; T-017 added (hub.json in its own folder). Not verified until a tag: GHCR push, pull, package visibility.
 
 ### 2026-12-16: brook install (fedora)
 
