@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | **Project** | corner-server: a modular base for home entertainment servers like Clarence; core + per-household modules, one repo, updates to every install |
-| **Status** | Bootstrapped 2026-12-13; no code yet |
+| **Status** | brook (first install) runs Debian 13 + host setup (PR #1, `331a751`); `corner` CLI not started |
 | **Phase** | Phase 0: Foundations and spikes ([roadmap](docs/roadmap.md)) |
 | **Stack** | Next.js 16 hub + `node:sqlite`, Docker Compose profiles, `corner` CLI in Python stdlib (D-001) |
 | **Runs on / hosting** | Debian 13 iMacs with Docker; releases = tags, hub image from private GHCR; manual update button (D-002, D-013) |
@@ -23,7 +23,7 @@
 
 ## Waiting on the owner (at home)
 - Review `docs/inventory.md` (T-002) and ADR-0003
-- T-007: Debian install on **brook** (i3 iMac11,2) in progress, [guide](docs/install/01-debian.md)
+- T-012: Wi-Fi → NetworkManager on brook once a network cable is there
 - D-005 testing strategy: accept or adjust
 
 ## Known risks

@@ -24,8 +24,7 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 | T-006 | Release workflow: build hub image to private GHCR on tag | build | P1 | todo | Both | D-002 | first tag needs owner OK |
 | T-009 | Storefront design (private catalog, public-ready): pack format, catalog layout, browse/install/fork in hub admin (ADR) | decision | P1 | review | Owner | D-015 | ADR-0003 written 2026-12-13 (Proposed); owner approves |
 | T-010 | Setup wizard design: settings schema in `module.toml` (labels, help, types, validation, secret flag, auto-detect), first-run + per-module flow, apply via host bridge, `corner setup` fallback | decision | P1 | review | Owner | D-016 | ADR-0003 written 2026-12-13 (Proposed); owner approves |
-| T-007 | Choose and prepare the owner's Debian iMac (D-011) | chore | P1 | in progress | Owner | D-011, D-014, [install](install/01-debian.md) | 2026-12-16: chosen = **brook**, i3 iMac11,2, 500 GB SSD, Atheros Wi-Fi (no cable yet); Debian install under way |
-| T-011 | Host setup `core/host` (packages, sleep, updates, avahi, ufw, Docker, Tailscale, NetworkManager) + `hardware/imac` (power-on after outage); install docs 02 | feat | P1 | owner-test | Both | D-003, D-014, [install 02](install/02-host.md), PR #1 | 2026-12-16 written fresh (Clarence scripts as reference only); owner runs every sudo step on brook |
+| T-012 | Run `core/host/network-to-nm.sh` on brook (Wi-Fi → NetworkManager), then plug in Ethernet | chore | P2 | blocked | Owner | [install 02 §3](install/02-host.md) | 2026-12-16 owner: "hold off on 1 until i get a cable" — waits for a network cable |
 
 ## Inbox / ideas
 
@@ -36,5 +35,7 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 
 | ID | Item | Done (date) | PR / SHA |
 |---|---|---|---|
+| T-007 | Owner's Debian iMac chosen and installed: brook (i3 iMac11,2), Debian 13 | 2026-12-16 | cbff7ac |
+| T-011 | Host setup on brook: setup.sh all steps + hardware/imac power-on service (verified 2026-12-16) | 2026-12-16 | PR #1, 331a751 |
 | T-008 | Kit rules R-001 to R-003 confirmed | 2026-12-13 | main |
 | T-001 | Bootstrap: scope, starter decisions D-001 to D-014, architecture, roadmap | 2026-12-13 | main |
