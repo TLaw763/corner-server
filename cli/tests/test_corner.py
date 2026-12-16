@@ -120,6 +120,46 @@ class ModuleTests(TempTree):
         with self.assertRaisesRegex(CornerError, "unknown setting"):
             load_module(folder)
 
+    def test_bad_validate_rules_are_problems_not_crashes(self):
+        for rules in ('{ min = "1" }', '["x"]', '{ pattern = "(" }', '{ choices = 5 }'):
+            with self.subTest(rules=rules):
+                folder = self.module("v", f'''
+                    [[settings]]
+                    key = "n"
+                    type = "int"
+                    label = "N"
+                    default = 5
+                    validate = {rules}
+                ''')
+                with self.assertRaises(CornerError):
+                    load_module(folder)
+
+    def test_keys_that_share_an_env_name_clash(self):
+        folder = self.module("col", '''
+            [[settings]]
+            key = "tv.host"
+            type = "string"
+            label = "A"
+            [[settings]]
+            key = "tv_host"
+            type = "string"
+            label = "B"
+        ''')
+        with self.assertRaisesRegex(CornerError, "same environment variable"):
+            load_module(folder)
+
+    def test_port_reference_must_be_a_number_setting(self):
+        folder = self.module("m", compose=False, extra='''
+            [[settings]]
+            key = "web.host"
+            type = "string"
+            label = "Host"
+            [compose]
+            ports = ["{web.host}"]
+        ''')
+        with self.assertRaisesRegex(CornerError, "type port or int"):
+            load_module(folder)
+
     def test_discover_skips_folders_without_module_toml(self):
         self.module("a")
         (self.mods / "notes").mkdir()
@@ -170,6 +210,11 @@ class SiteTests(TempTree):
         for expected in ("'name' is required", "'data_dir' must be a full path",
                          "'compose_project' must be", "unknown table or key 'extras'"):
             self.assertIn(expected, text)
+
+    def test_multiline_name_rejected(self):
+        path = self.write("data/site.toml", '[site]\nname = """a\nb"""\n')
+        with self.assertRaisesRegex(CornerError, "one line"):
+            load_site(path)
 
     def test_read_env(self):
         path = self.write("data/.env", "# c\nA=1\nexport B='two'\nC=\"3\"\nnot a line\n")
@@ -244,6 +289,25 @@ class PlanTests(TempTree):
         self.assertIn("'direct.address' (Direct link address) is required", text)
         self.assertIn("'port' must be a port", text)
         self.assertIn("unknown setting 'extra'", text)
+
+    def test_when_does_not_depend_on_declaration_order(self):
+        settings = {
+            "a": '[[settings]]\nkey = "a"\ntype = "string"\nlabel = "A"\ndefault = "on"\nwhen = { b = "x" }\n',
+            "b": '[[settings]]\nkey = "b"\ntype = "string"\nlabel = "B"\ndefault = "x"\nwhen = { c = "y" }\n',
+            "c": '[[settings]]\nkey = "c"\ntype = "string"\nlabel = "C"\ndefault = "n"\n',
+        }
+        for order in (("a", "b", "c"), ("c", "b", "a")):
+            with self.subTest(order=order):
+                self.module("w", "".join(settings[k] for k in order))
+                _, values = self.plan("[modules.w]\n")
+                self.assertEqual(values["w"], {"c": "n"})
+
+    def test_broken_module_only_blocks_sites_that_use_it(self):
+        self.module("good")
+        self.module("bad", 'colour = "red"\n')
+        ordered, _ = self.plan("[modules.good]\n")
+        self.assertEqual([m.id for m in ordered], ["good"])
+        self.assertIn("unknown key 'colour'", self.problems("[modules.good]\n[modules.bad]\n"))
 
     def test_secrets_come_from_env_only(self):
         self.module("arr", '''
@@ -329,6 +393,23 @@ class RenderTests(TempTree):
             os.chdir(cwd)
         compose = written["compose.generated.yml"].read_text()
         self.assertIn(json.dumps(str(self.root.resolve() / "rel-out" / "corner.env")), compose)
+
+    def test_env_file_always_listed_and_created(self):
+        self.module("web")
+        site = load_site(self.site("[modules.web]\n"))
+        env = self.root / "data" / ".env"
+        self.assertFalse(env.exists())
+        written = render(site, [self.mods], self.root / "out")
+        self.assertTrue(env.exists())
+        self.assertEqual(env.stat().st_mode & 0o777, 0o600)
+        self.assertIn(json.dumps(str(env)), written["compose.generated.yml"].read_text())
+
+    def test_missing_data_dir_is_a_problem(self):
+        self.module("web")
+        path = self.write("site.toml", f'[site]\nname = "x"\ndata_dir = "{self.root / "nope"}"\nmodule_paths = ["modules"]\n[modules.web]\n')
+        with self.assertRaisesRegex(CornerError, "doesn't exist"):
+            render(load_site(path), [self.mods], self.root / "out")
+        self.assertFalse((self.root / "out").exists())
 
     def test_no_modules(self):
         site = load_site(self.site(""))

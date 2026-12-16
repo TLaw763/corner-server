@@ -16,11 +16,12 @@ def is_secret(entry) -> bool:
 
 def check_schema(entries, where, problems):
     """Check a module's [[settings]] list. Adds to `problems`; returns nothing."""
-    keys = set()
+    keys, env_parts = set(), {}
     for i, entry in enumerate(entries, 1):
         if not isinstance(entry, dict):
             problems.add(where, f"setting {i} must be a table")
             continue
+        before = len(problems.items)
         key = entry.get("key")
         sw = f"{where} setting '{key}'" if isinstance(key, str) else f"{where} setting {i}"
         if not isinstance(key, str) or not SETTING_KEY.match(key):
@@ -29,8 +30,12 @@ def check_schema(entries, where, problems):
             problems.add(sw, "duplicate key")
         elif key == "enabled":
             problems.add(sw, "'enabled' is reserved (it turns the module on or off in site.toml)")
+        elif env_key(key) in env_parts:
+            problems.add(sw, f"clashes with '{env_parts[env_key(key)]}': both become the same "
+                             f"environment variable (…__{env_key(key)})")
         else:
             keys.add(key)
+            env_parts[env_key(key)] = key
         for extra in sorted(set(entry) - _ENTRY_KEYS):
             problems.add(sw, f"unknown field '{extra}'")
         kind = entry.get("type")
@@ -50,25 +55,29 @@ def check_schema(entries, where, problems):
             rules = {}
         for extra in sorted(set(rules) - _VALIDATE_KEYS):
             problems.add(sw, f"unknown validate rule '{extra}'")
+        for bound in ("min", "max"):
+            if bound in rules and (isinstance(rules[bound], bool) or not isinstance(rules[bound], (int, float))):
+                problems.add(sw, f"validate '{bound}' must be a number")
         if "pattern" in rules:
             try:
                 re.compile(rules["pattern"])
             except (re.error, TypeError):
                 problems.add(sw, "validate 'pattern' is not a valid regular expression")
-        if kind == "enum":
+        if "choices" in rules or kind == "enum":
             choices = rules.get("choices")
             if not isinstance(choices, list) or not choices or not all(isinstance(c, str) for c in choices):
-                problems.add(sw, "an enum needs validate.choices, a list of words")
-        if "default" in entry:
-            if is_secret(entry):
-                problems.add(sw, "a secret can't have a default")
-            else:
-                error = value_error(entry, entry["default"])
-                if error:
-                    problems.add(sw, f"default {error}")
+                problems.add(sw, "validate 'choices' must be a list of words (an enum needs one)")
         when = entry.get("when", {})
         if not isinstance(when, dict):
             problems.add(sw, "'when' must be a table like { \"other.key\" = \"value\" }")
+        if "default" in entry:
+            if is_secret(entry):
+                problems.add(sw, "a secret can't have a default")
+            elif len(problems.items) == before:
+                # Only check the default against a schema entry that is itself sound.
+                error = value_error(entry, entry["default"])
+                if error:
+                    problems.add(sw, f"default {error}")
     # `when` may only point at keys of the same module.
     for entry in entries:
         if isinstance(entry, dict) and isinstance(entry.get("when"), dict):
@@ -170,9 +179,20 @@ def resolve_values(module, answers, secrets, where, problems):
             values[key] = answers[key]
         elif "default" in entry:
             values[key] = entry["default"]
+    # A setting whose `when` fails is dropped, which can make another setting's
+    # `when` fail in turn: repeat until nothing changes, so declaration order
+    # never matters.
+    active = set(schema)
+    changed = True
+    while changed:
+        changed = False
+        for key in sorted(active):
+            if not _applies(schema[key], values):
+                active.discard(key)
+                values.pop(key, None)
+                changed = True
     for key, entry in schema.items():
-        if not _applies(entry, values):
-            values.pop(key, None)
+        if key not in active:
             continue
         if is_secret(entry):
             name = env_name(module.id, key)
@@ -202,6 +222,8 @@ def _applies(entry, values):
 def env_name(module_id, key):
     """Environment variable for a setting: CORNER_<MODULE>__<KEY>, e.g.
     tv-samsung + tv.host -> CORNER_TV_SAMSUNG__TV_HOST."""
-    def part(text):
-        return re.sub(r"[^A-Z0-9]", "_", text.upper())
-    return f"CORNER_{part(module_id)}__{part(key)}"
+    return f"CORNER_{env_key(module_id)}__{env_key(key)}"
+
+
+def env_key(text):
+    return re.sub(r"[^A-Z0-9]", "_", text.upper())

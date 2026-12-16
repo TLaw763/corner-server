@@ -16,8 +16,8 @@ import tempfile
 from pathlib import Path
 
 from . import core_version
-from .errors import Problems
-from .modules import discover, port_numbers
+from .errors import CornerError, Problems
+from .modules import port_numbers, scan
 from .resolve import resolve
 from .settings import env_name, flatten, resolve_values
 from .site import read_env
@@ -32,8 +32,13 @@ def plan(site, search_paths, version=None):
     Returns (modules in order, {module id: values}). Raises CornerError.
     """
     version = version or core_version()
-    available = discover(search_paths)
+    available, broken = scan(search_paths)
     p = Problems()
+    # A broken module only matters to sites that name it; others carry on.
+    for mid in sorted(set(site.answers)):
+        for line in broken.get(mid, []):
+            p.add(f"[modules.{mid}]", line)
+    p.raise_if_any()
     for mid in sorted(set(site.answers) - set(site.enabled)):
         if mid not in available:
             p.add("site.toml", f"[modules.{mid}] names an unknown module")
@@ -99,9 +104,9 @@ def _yaml_str(text):
 
 def render_compose(site, ordered, out_dir):
     out_dir = Path(out_dir)
-    env_files = [out_dir / "corner.env"]
-    if (site.data_dir / ".env").is_file():
-        env_files.append(site.data_dir / ".env")
+    # The install's .env is always listed (render makes sure it exists), so a
+    # secret added after rendering is still read.
+    env_files = [out_dir / "corner.env", site.data_dir / ".env"]
     lines = [GENERATED.rstrip("\n"), f"name: {_yaml_str(site.compose_project)}"]
     with_compose = [m for m in ordered if m.compose_file]
     if not with_compose:
@@ -139,35 +144,50 @@ def render_hub(site, ordered, values):
     return json.dumps(data, indent=2, sort_keys=False) + "\n"
 
 
-def _write_atomic(path, text):
-    path = Path(path)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+def _write_all(files):
+    """Write {path: text} so either every file is replaced or none is."""
+    temps = []
     try:
+        for path, text in files.items():
+            fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+            temps.append(tmp)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            os.chmod(tmp, 0o644)
+        for (path, _), tmp in zip(files.items(), temps):
+            os.replace(tmp, path)
+    finally:
+        for tmp in temps:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+
+
+def ensure_env_file(data_dir):
+    """Create an empty .env (owner-only) for secrets if there is none yet."""
+    env = Path(data_dir) / ".env"
+    if not env.exists():
+        fd = os.open(env, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        os.chmod(tmp, 0o644)
-        os.replace(tmp, path)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
+            fh.write("# Secrets for this install (CORNER_<MODULE>__<KEY>=value). Never commit or share.\n")
+    return env
 
 
 def render(site, search_paths, out_dir=None):
     """Check the site and write the three files. Returns {name: path}.
 
-    Nothing is written unless every check passes.
+    Nothing is written unless every check passes, and the three files are
+    replaced together. Also creates an empty .env in the data folder if missing.
     """
     out_dir = Path(out_dir).resolve() if out_dir else site.path.parent
     ordered, values = plan(site, search_paths)
+    if not site.data_dir.is_dir():
+        raise CornerError(f"{site.path}: data folder {site.data_dir} doesn't exist; create it first")
     files = {
-        "corner.env": render_env(site, ordered, values),
-        "compose.generated.yml": render_compose(site, ordered, out_dir),
-        "hub.json": render_hub(site, ordered, values),
+        out_dir / "corner.env": render_env(site, ordered, values),
+        out_dir / "compose.generated.yml": render_compose(site, ordered, out_dir),
+        out_dir / "hub.json": render_hub(site, ordered, values),
     }
     out_dir.mkdir(parents=True, exist_ok=True)
-    written = {}
-    for name, text in files.items():
-        _write_atomic(out_dir / name, text)
-        written[name] = out_dir / name
-    return written
+    ensure_env_file(site.data_dir)
+    _write_all(files)
+    return {path.name: path for path in files}

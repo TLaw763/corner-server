@@ -5,7 +5,7 @@ from pathlib import Path
 
 from . import REPO_ROOT, core_version
 from .errors import CornerError
-from .modules import discover
+from .modules import scan
 from .render import plan, render
 from .site import load_site
 
@@ -23,6 +23,9 @@ def search_paths(site=None):
 def cmd_check(args):
     site = load_site(args.site)
     ordered, values = plan(site, search_paths(site))
+    _, broken = scan(search_paths(site))
+    for name in sorted(set(broken) - set(site.answers)):
+        print(f"warning: module '{name}' is broken (not used by this site): {broken[name][0]}")
     print(f"ok: {site.path} ({len(ordered)} module{'s' if len(ordered) != 1 else ''})")
     for module in ordered:
         note = "  (has a step that needs the owner to run a sudo command)" if module.needs_root else ""
@@ -40,11 +43,13 @@ def cmd_render(args):
 
 def cmd_modules(args):
     site = load_site(args.site) if args.site else None
-    available = discover(search_paths(site))
-    if not available:
+    available, broken = scan(search_paths(site))
+    if not available and not broken:
         print("no modules found")
     for mid, module in sorted(available.items()):
         print(f"{mid:24} {module.version:8} {module.kind:9} {module.summary}")
+    if broken:
+        raise CornerError([line for name in sorted(broken) for line in broken[name]])
     return 0
 
 

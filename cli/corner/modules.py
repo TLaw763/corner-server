@@ -139,6 +139,7 @@ def load_module(folder: Path) -> Module:
     check_schema(settings, where, p)
 
     known_keys = {s.get("key") for s in settings if isinstance(s, dict)}
+    types = {s.get("key"): s.get("type") for s in settings if isinstance(s, dict)}
     for item in ports:
         if isinstance(item, str):
             ref = _port_ref(item)
@@ -146,6 +147,8 @@ def load_module(folder: Path) -> Module:
                 p.add(where, f"[compose] port '{item}' must be a number or \"{{setting.key}}\"")
             elif ref not in known_keys:
                 p.add(where, f"[compose] port '{item}' names an unknown setting")
+            elif types[ref] not in ("port", "int"):
+                p.add(where, f"[compose] port '{item}' must name a setting of type port or int")
         elif not 1 <= item <= 65535:
             p.add(where, f"[compose] port {item} is out of range")
 
@@ -211,13 +214,13 @@ def _port_ref(text):
     return m.group(1) if m else None
 
 
-def discover(search_paths) -> dict:
+def scan(search_paths):
     """Find every module folder (one holding module.toml) under the given paths.
 
-    Returns {id: Module}. Raises CornerError listing every broken module and
-    every id found twice.
+    Returns (found, broken): found = {id: Module}; broken = {folder name or id:
+    [problems]} for modules that don't load or whose id was already found.
     """
-    found, problems = {}, []
+    found, broken = {}, {}
     for base in search_paths:
         base = Path(base)
         if not base.is_dir():
@@ -228,14 +231,21 @@ def discover(search_paths) -> dict:
             try:
                 module = load_module(folder)
             except CornerError as exc:
-                problems.extend(exc.problems)
+                broken.setdefault(folder.name, []).extend(exc.problems)
                 continue
             if module.id in found:
-                problems.append(f"{folder}: module '{module.id}' also found at {found[module.id].path}")
+                broken.setdefault(module.id, []).append(
+                    f"{folder}: module '{module.id}' also found at {found[module.id].path}")
                 continue
             found[module.id] = module
-    if problems:
-        raise CornerError(problems)
+    return found, broken
+
+
+def discover(search_paths) -> dict:
+    """Like scan(), but any broken module is an error. Returns {id: Module}."""
+    found, broken = scan(search_paths)
+    if broken:
+        raise CornerError([line for name in sorted(broken) for line in broken[name]])
     return found
 
 

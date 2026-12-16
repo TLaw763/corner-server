@@ -61,9 +61,11 @@ def load_site(path) -> Site:
     name = site.get("name")
     if not isinstance(name, str) or not name.strip():
         p.add(where, "[site] 'name' is required")
+    elif "\n" in name or "\r" in name:
+        p.add(where, "[site] 'name' must be one line")
     data_dir = site.get("data_dir", str(path.parent))
-    if not isinstance(data_dir, str) or not data_dir.startswith("/"):
-        p.add(where, "[site] 'data_dir' must be a full path starting with /")
+    if not isinstance(data_dir, str) or not data_dir.startswith("/") or "\n" in data_dir or "\r" in data_dir:
+        p.add(where, "[site] 'data_dir' must be a full path starting with /, on one line")
         data_dir = str(path.parent)
     project = site.get("compose_project", "corner")
     if not isinstance(project, str) or not _PROJECT.match(project):

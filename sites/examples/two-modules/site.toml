@@ -1,7 +1,6 @@
 # Example install for tests and CI (sites/examples/README.md). Not a real install.
 [site]
 name = "Sam's corner $HOME"          # ' and $ on purpose: checks env-file quoting
-data_dir = "/srv/corner-example"
 compose_project = "corner-example"
 module_paths = ["../modules"]
 

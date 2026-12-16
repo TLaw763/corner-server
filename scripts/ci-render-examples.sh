@@ -42,7 +42,7 @@ greeting = web.get("environment", {}).get("GREETING")
 check(greeting in ("Welcome $USER", "Welcome $$USER"), f"$ in a plain setting stays literal ({greeting!r})")
 check(any(str(p.get("published")) == "8090" for p in web.get("ports", [])), "port setting reaches the compose file")
 check(worker.get("environment", {}).get("FETCH_PATHS") == '["/","/status"]', "list setting arrives as JSON")
-check(any(v.get("source") == "/srv/corner-example/example-web" for v in web.get("volumes", [])), "CORNER_DATA reaches volume paths")
+check(any(str(v.get("source", "")).endswith("sites/examples/two-modules/example-web") for v in web.get("volumes", [])), "CORNER_DATA reaches volume paths")
 
 minimal = services("minimal")
 check(set(minimal) == {"example-web"}, f"minimal runs only example-web, disabled worker left out ({sorted(minimal)})")
