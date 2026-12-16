@@ -10,9 +10,9 @@ The assistant copies the files over as the normal user and hands over the comman
 ## 1. Copy the repo's host files to the machine (laptop, no sudo)
 ```bash
 cd ~/Documents/[01]code-projects/corner-server
-rsync -a --delete core hardware brook:corner-server/
+tar -cf - core hardware | ssh brook 'rm -rf corner-server && mkdir corner-server && tar -xf - -C corner-server'
 ```
-(Later the `corner` CLI does this; for now a plain copy. Private repo, so no `git clone` on the box.)
+(A fresh Debian has no rsync. Later the `corner` CLI does this; for now a plain copy. Private repo, so no `git clone` on the box.)
 
 ## 2. Host setup (laptop terminal, asks for the sudo password)
 ```bash
