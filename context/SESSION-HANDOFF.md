@@ -10,8 +10,8 @@
 
 ## First thing next session
 
-1. Still open with the owner: `docs/inventory.md` (T-002) and D-005. ADR-0003 is Accepted (2026-12-16, D-018).
-2. T-004 on branch `feat/T-004-corner-cli` (Python stdlib `cli/corner`: parse `site.toml`, load `module.toml`, validate settings, resolve requires/provides, render `compose.generated.yml` + `hub.json`; samples in `sites/examples/`; `unittest`; CI job). brook (`ssh brook`) is ready for real renders.
+1. Start T-004 (owner agreed 2026-12-16 to start it in this new session): `git switch main && git pull --ff-only && git switch -c feat/T-004-corner-cli`. Build `cli/corner` (Python 3 stdlib; Python 3.11+ for `tomllib`): parse `site.toml`, load `modules/*/module.toml` per ADR-0003 §1-2 (incl. `root = true` steps, D-018), validate settings against the schema, resolve requires/provides/conflicts, render `compose.generated.yml` + `hub.json`; two sample sites in `sites/examples/`; `unittest` tests; extend `.github/workflows/ci.yml` with a Python job and `docker compose config` on the renders. Slice plan first if it looks bigger than a day (AGENTS.md §5).
+2. Ask the owner, briefly: inventory review (T-002), D-005 testing (Proposed), and brook downloads route A (modules) / B (by-hand stack now, `corner adopt` later): not decided.
 3. T-012 only when the owner has a network cable: `ssh -t brook sudo corner-server/core/host/network-to-nm.sh` (owner runs it, R-006), then check `/var/log/corner/network-to-nm.log` for `RESULT: switched`.
 
 ## Sessions
@@ -37,6 +37,10 @@
 - T-012: "hold off on 1 until i get a cable".
 - ADR-0003: "Approve"; root steps: "Show me the command" (D-018). Drive for media: "I'll manage that".
 - brook downloads route (A: wait for modules, B: by-hand stack now, adopt later) offered; owner said "Lets review ADR-0003 first then" — not decided, ask before T-004 if it matters.
+
+**Also this session**
+- ADR-0003 walked through and Accepted; D-018 recorded (`9e0b20e`).
+- `http://brook.local` "unreachable" in the browser: expected, nothing listens but SSH until the hub exists (checked: only :22, no containers).
 
 **Notes**
 - brook fans idle at ~1000-1200 RPM: no fan fix needed (unlike Clarence).
