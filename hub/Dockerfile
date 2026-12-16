@@ -1,8 +1,10 @@
 # Hub image (T-006, D-002). Build from the repo root, which is the npm
 # workspace and holds the modules' hub code:
 #   docker build -f hub/Dockerfile -t corner-hub .
-# Runs as the unprivileged `node` user and reads /data/hub.json (HUB_CONFIG),
-# which `corner render` writes into the install's data folder.
+# Runs as the unprivileged `node` user and reads /data/hub.json (HUB_CONFIG).
+# Mount a folder that holds only hub.json at /data, never the install's data
+# folder itself: that one also holds .env with every secret. (A single-file
+# bind mount would miss updates: `corner render` replaces the file.)
 #
 # NODE_IMAGE: CI uses the same official image from AWS's public mirror
 # (public.ecr.aws/docker/library/node:22-slim) to avoid Docker Hub rate limits.
@@ -41,10 +43,12 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     HUB_CONFIG=/data/hub.json \
     CORNER_IMAGE_VERSION=${VERSION}
-RUN mkdir -p /data && chown node:node /data
-# Standalone output keeps the repo layout: server at hub/server.js.
-COPY --from=builder --chown=node:node /repo/hub/.next/standalone ./
-COPY --from=builder --chown=node:node /repo/hub/.next/static ./hub/.next/static
+# Standalone output keeps the repo layout: server at hub/server.js. The code
+# stays root-owned so the server process can't change it; only Next's cache
+# folder is writable.
+COPY --from=builder /repo/hub/.next/standalone ./
+COPY --from=builder /repo/hub/.next/static ./hub/.next/static
+RUN mkdir -p /data hub/.next/cache && chown node:node hub/.next/cache
 USER node
 EXPOSE 3080
 # 200 with a hub.json, 503 without one: both mean the server is up.

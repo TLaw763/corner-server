@@ -14,7 +14,7 @@ A release is a git tag. CI builds the hub image for it into the private GitHub r
    A pre-release (a test) uses a suffix: `v0.1.0-rc.1`.
 3. Watch it: `gh run list -R TLaw763/corner-server --workflow Release -L 1`. Both jobs green = done.
 
-The tag must be `v` + `VERSION`, optionally with `-<suffix>`; anything else fails the first step. The first tag of all, and every final release, needs the owner's OK (AGENTS.md §5).
+The tag must be `v` + `VERSION`, optionally with `-<suffix>`, on a commit that is on `main`; anything else fails the first step. `latest` and `x.y` only move forward: re-releasing an older version doesn't move them back. The first tag of all, and every final release, needs the owner's OK (AGENTS.md §5).
 
 ## What it produces
 
@@ -23,7 +23,8 @@ The tag must be `v` + `VERSION`, optionally with `-<suffix>`; anything else fail
 | `v0.1.0` | `0.1.0`, `0.1`, `latest` |
 | `v0.1.0-rc.1` | `0.1.0-rc.1` only (never `latest`) |
 
-- Image: `node:22-slim` (CI pulls it from the official AWS mirror, `public.ecr.aws/docker/library`, to avoid Docker Hub rate limits) + the Next.js standalone server, about 280 MB, `linux/amd64`. Runs as user `node`, listens on 3080, reads `/data/hub.json` (`HUB_CONFIG`). Has a Docker healthcheck on `/api/health`.
+- Mount at `/data` a folder that holds **only `hub.json`**, never the install's data folder: that one also has `.env` with every secret. A single-file mount would miss updates, since `corner render` replaces the file. Wiring this into compose is Phase 1 (`corner render` will write hub.json into its own subfolder).
+- Image: `node:22-slim` (CI pulls it from the official AWS mirror, `public.ecr.aws/docker/library`, to avoid Docker Hub rate limits) + the Next.js standalone server, about 280 MB, `linux/amd64`. Runs as user `node` (the code is root-owned, read-only to it), listens on 3080, reads `/data/hub.json` (`HUB_CONFIG`). Has a Docker healthcheck on `/api/health`.
 - The package is private, like the repo (D-008): it is linked to the repo by its `org.opencontainers.image.source` label.
 - Checked by `.github/workflows/release.yml` → `scripts/ci-image-check.sh`: pulls by digest, runs it against the example site, checks panel, API, non-root user and version label.
 - PRs that change the image build run the same build and check without pushing (`.github/workflows/image.yml`).

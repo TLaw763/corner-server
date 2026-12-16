@@ -26,6 +26,7 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 
 | ID | Idea | Raised (date, by) | Notes |
 |---|---|---|---|
+| T-017 | `corner render` writes `hub.json` into its own subfolder (e.g. `<data>/hub/`) so the hub container mounts only that, never `.env` | 2026-12-16, review of PR #5 | Phase 1, with the hub service in compose |
 
 ## Done
 

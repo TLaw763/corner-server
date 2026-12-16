@@ -26,6 +26,8 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0            # all tags and main, for the checks below
 
       - name: Check the tag matches VERSION
         id: version
@@ -37,9 +39,21 @@ jobs:
             echo "::error::tag $tag doesn't match VERSION $core (expected v$core or v$core-<pre>)"
             exit 1
           fi
+          # Only reviewed code is released: the tagged commit must be on main.
+          git fetch -q origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::tag $tag points at a commit that is not on main"
+            exit 1
+          fi
           tags="$IMAGE:$version"
           if [[ $version == "$core" ]]; then   # a final release, not a pre-release
-            tags="$tags,$IMAGE:${core%.*},$IMAGE:latest"
+            # Floating tags move only forward: x.y to the newest x.y.z, latest to the newest of all.
+            finals=$(git tag -l 'v*' | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true)
+            newest=$(printf '%s\n' $finals "$version" | sort -V | tail -1)
+            minor=${core%.*}
+            newest_minor=$(printf '%s\n' $finals "$version" | grep -E "^${minor//./\\.}\\." | sort -V | tail -1)
+            [[ $version == "$newest_minor" ]] && tags="$tags,$IMAGE:${core%.*}"
+            [[ $version == "$newest" ]] && tags="$tags,$IMAGE:latest"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tags=$tags" >> "$GITHUB_OUTPUT"

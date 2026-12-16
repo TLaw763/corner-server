@@ -22,8 +22,9 @@ check() {  # check <message> <command…>
 
 "$engine" pull -q "$ref" >/dev/null 2>&1 || "$engine" image inspect "$ref" >/dev/null   # local images can't be pulled
 
-cli/bin/corner render --site sites/examples/two-modules/site.toml --out "$tmp/data" >/dev/null
-chmod -R a+rX "$tmp/data"
+cli/bin/corner render --site sites/examples/two-modules/site.toml --out "$tmp/render" >/dev/null
+# Mount a folder with hub.json only, as an install must (no .env or corner.env).
+mkdir "$tmp/data" && cp "$tmp/render/hub.json" "$tmp/data/" && chmod -R a+rX "$tmp/data"
 
 mount_opts=ro
 [[ $engine == podman ]] && mount_opts=ro,z   # SELinux hosts (Fedora) need the relabel
@@ -39,6 +40,7 @@ check "home shows the example panel" grep -q 'Welcome \$USER<!-- --> from' <<<"$
 check "module API answers" grep -q '"ok":true' <<<"$(curl -s "http://127.0.0.1:$port/api/m/example-web/ping")"
 uid=$("$engine" exec "$name" id -u)
 check "runs as a non-root user (uid $uid)" test "$uid" != 0
+check "server code is read-only for that user" "$engine" exec "$name" sh -c '! test -w hub/server.js && ! touch hub/server.js 2>/dev/null'
 if [[ -n $want_version ]]; then
   label=$("$engine" image inspect "$ref" --format '{{ index .Config.Labels "org.opencontainers.image.version" }}')
   check "image version label is $want_version ($label)" test "$label" = "$want_version"
