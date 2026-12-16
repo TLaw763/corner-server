@@ -1,6 +1,6 @@
 # ADR-0001: Core + modules on Clarence's stack, with features ported from Clarence
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-16 by D-019: runtime-installed modules allowed as separate containers)
 - **Date:** 2026-12-13
 - **Decision register:** D-001, D-010
 - **Decided by:** owner: accepted the recommended stack; chose "Hybrid" for Clarence's code (2026-12-13)
@@ -26,6 +26,7 @@ C, on Clarence's stack.
 ## Consequences
 - **Enables:** Clarence migrates in place module by module; Clarence's assistant can keep working in familiar code.
 - **Rules out:** a different framework for the hub; runtime-installed third-party plugins (modules are compiled into the hub image).
+  - *Amended 2026-12-16 (D-019):* modules ported from Clarence stay compiled in, but other modules may be installed at runtime as **service modules**: their UI and API run in their own container, the hub proxies and frames them. Plugin code still never runs inside the hub process. See ADR-0003 §1 `[hub] mode`.
 - **New work it creates:** feature inventory of Clarence (T-002); module contract (T-003); compatibility aliases for device-facing API paths.
 - **Risks:** ported code keeps hidden household assumptions → every port is reviewed against the inventory's "household values" column.
 

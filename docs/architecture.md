@@ -61,7 +61,8 @@ Settings that are household values today (HDMI numbers, console addresses, names
 - **Packs** are pre-filled answers plus assets: theme packs (tokens, backdrop layers, font), device setup packs (modules + settings), app preset packs (per-module settings), launcher layouts. A pack never holds secrets, addresses or household names; the wizard asks for those. Catalog: private for now, shaped so it can move to a public repo (D-015).
 
 ## How the hub loads modules
-- Next.js can't add routes at runtime, so every module's code is compiled into the one image (D-002) and switched on or off at runtime by `hub.json`.
+- Next.js can't add routes at runtime, so **built-in** modules' code is compiled into the one image (D-002) and switched on or off at runtime by `hub.json`.
+- **Service modules** (D-019, T-015) can be installed at runtime: their UI and API run in their own container; the hub proxies `/api/m/<id>/…` to it and frames its panels with the hub's theme tokens. No plugin code runs in the hub process.
 - Panels: the deck and Home sections come from the module registry, filtered by `hub.json`.
 - API: module handlers mount under `/api/m/<module>/…`. Paths Clarence's devices already call (`/api/tv/launcher`, `/api/tv/relay`, …) stay as thin aliases so the TV box and Tizen app keep working (D-010).
 - Database: one SQLite file; each module owns its tables and ships numbered migrations; Clarence's existing tables are the starting schema, not renamed.

@@ -1,6 +1,6 @@
 # ADR-0003: Module contract, setup wizard (with network scan) and packs
 
-- **Status:** Accepted 2026-12-16 (amended: root steps go through the owner, D-018; hardware profile renamed `imac`)
+- **Status:** Accepted 2026-12-16 (amended: root steps go through the owner, D-018; hardware profile renamed `imac`; `[hub] mode` for installable service modules, D-019)
 - **Date:** 2026-12-13
 - **Decision register:** D-001, D-015, D-016, D-017 · Tracker: T-003, T-009, T-010
 - **Decided by:** owner, 2026-12-16: "Approve" after a 10-point walkthrough
@@ -77,6 +77,16 @@ Rules:
 - `requires` and `provides` are resolved before anything runs; a missing or conflicting module stops `corner apply` with a plain message.
 - Hardware profiles (`imac`, covering iMac11,x/12,x) use the same file with `kind = "hardware"`, no hub part needed.
 - A module's tables, settings keys and API paths are namespaced by its id, except the **aliases** Clarence's devices already call (D-010), declared in `api_aliases`.
+- **Hub part, two modes (D-019):**
+  - `mode = "builtin"` (default): `entry` is TypeScript compiled into the hub image. For modules ported from Clarence and core features; may use `api_aliases` and the hub DB (`[db]`).
+  - `mode = "service"`: the module ships no hub code. Its own container serves its UI and API; the hub proxies `/api/m/<id>/…` to `url` and shows each panel in a frame, passing the hub's theme tokens. `api_aliases` and `[db]` are not allowed (the module keeps its own data in its container volume). Such a module can be installed at runtime (`corner module install`, or the hub Store) into the install's `modules/` folder, with no hub rebuild.
+
+    ```toml
+    [hub]
+    mode = "service"
+    url = "http://{service}:8080"     # inside the compose network; {service} = a service in its compose.yml
+    panels = [{ id = "main", title = "Weather", path = "/panel" }]
+    ```
 - **Migrations:** numbered SQL per module, tracked in `corner_migrations(module, number, applied_at)`. Migration `0001_baseline` of each module matches Clarence's current tables, so Clarence starts already at baseline.
 
 ## 2. Settings schema (drives the wizard)

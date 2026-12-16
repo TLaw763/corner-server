@@ -1,6 +1,6 @@
 # Slice plan: T-005 Hub shell skeleton
 
-> **Status:** Proposed 2026-12-16, waiting for the owner's OK (AGENTS.md §5).
+> **Status:** Approved 2026-12-16 with D-019 in mind (owner: "We can go with your recomendation"). This slice builds the built-in mode only; the registry and config treat `[hub] mode` so T-015 can add service modules without reworking the shell.
 
 - **Tracker item / phase:** T-005 · Phase 0 (second half of the exit gate: "a hub that shows only those modules")
 - **Decisions it depends on:** D-001 (stack), D-002 (one prebuilt image), D-010 (Clarence's code shape), ADR-0003 §1 `[hub]` (all Accepted). D-005 testing is still Proposed; this plan follows it (Vitest).
