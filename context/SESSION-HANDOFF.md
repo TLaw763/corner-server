@@ -1,6 +1,6 @@
 # Session handoff
 
-**Last updated:** 2026-12-16 · **Latest session:** 2026-12-16 brook install (fedora)
+**Last updated:** 2026-12-16 · **Latest session:** 2026-12-16 T-004 corner CLI (fedora)
 
 > Rules for this file (assistant):
 > - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
@@ -10,11 +10,33 @@
 
 ## First thing next session
 
-1. Start T-004 (owner agreed 2026-12-16 to start it in this new session): `git switch main && git pull --ff-only && git switch -c feat/T-004-corner-cli`. Build `cli/corner` (Python 3 stdlib; Python 3.11+ for `tomllib`): parse `site.toml`, load `modules/*/module.toml` per ADR-0003 §1-2 (incl. `root = true` steps, D-018), validate settings against the schema, resolve requires/provides/conflicts, render `compose.generated.yml` + `hub.json`; two sample sites in `sites/examples/`; `unittest` tests; extend `.github/workflows/ci.yml` with a Python job and `docker compose config` on the renders. Slice plan first if it looks bigger than a day (AGENTS.md §5).
-2. Ask the owner, briefly: inventory review (T-002), D-005 testing (Proposed), and brook downloads route A (modules) / B (by-hand stack now, `corner adopt` later): not decided.
-3. T-012 only when the owner has a network cable: `ssh -t brook sudo corner-server/core/host/network-to-nm.sh` (owner runs it, R-006), then check `/var/log/corner/network-to-nm.log` for `RESULT: switched`.
+1. Check PR #2 (T-004 corner CLI): `gh pr view 2 -R TLaw763/corner-server --json state,mergeCommit`. If merged: `git switch main && git pull --ff-only`, move T-004 to Done in `docs/tracker.md` with the merge SHA, update `PROJECT_STATUS.md`. If still open, give the owner `gh pr merge 2 --squash --delete-branch -R TLaw763/corner-server`.
+2. Start T-005 hub shell skeleton (`feat/T-005-hub-shell`): Next.js 16 + `node:sqlite`, reads `hub.json` as `corner render` writes it (`cli/README.md`), `/api/m/<module>`, one sample module (give `sites/examples/modules/example-web` a `hub/` part), typecheck + build in CI. Slice plan first (AGENTS.md §5): it is likely more than a day.
+3. Ask the owner, briefly: inventory review (T-002), D-005 testing (Proposed; T-004 already follows it), brook downloads route A/B (not decided).
+4. T-012 only when the owner has a network cable: `ssh -t brook sudo corner-server/core/host/network-to-nm.sh` (owner runs it, R-006), then check `/var/log/corner/network-to-nm.log` for `RESULT: switched`.
 
 ## Sessions
+
+### 2026-12-16: T-004 corner CLI (fedora)
+
+**Shipped**
+- PR #2 `feat/T-004-corner-cli` (open, CI green at `380fd47`): `cli/corner/` (Python 3.11+ stdlib) with `check`, `render`, `modules`; `cli/bin/corner`; `VERSION` 0.1.0; `sites/examples/` (two sites, two example modules); `hardware/imac/module.toml` (root step, D-018); CI job `corner` (unit tests on Python 3.11 + `scripts/ci-render-examples.sh`); `cli/README.md`, architecture, environment.
+
+**Verified**
+- 41 unit tests pass locally (Python 3.15.2) and in CI (3.11).
+- CI renders both example sites and checks Compose v5.1.3's own view: the right services per site (disabled module left out), `'` and `$` kept literally, port/list/data-path settings arrive.
+- `/code-review medium` found 8 issues; all fixed in `a2a42eb`, each with a regression test.
+
+**Not verified**
+- Not run on brook yet (no checkout there); no containers started (render only).
+
+**Design choices made (not owner decisions; within ADR-0003)**
+- `compose.generated.yml` uses Compose `include` of each module's own file instead of merging YAML (keeps the CLI stdlib-only); settings reach compose as `CORNER_<MODULE>__<KEY>` in `corner.env`; start with `docker compose --env-file corner.env -f compose.generated.yml up -d`.
+- A `[modules.<id>]` table turns a module on; `enabled = false` keeps answers but turns it off.
+- render needs the data folder to exist and creates an empty 0600 `.env` there if missing.
+
+**Owner decisions**
+- none this session ("pick up from last session for the brook server and implement t-004").
 
 ### 2026-12-16: brook install (fedora)
 
@@ -46,35 +68,5 @@
 - brook fans idle at ~1000-1200 RPM: no fan fix needed (unlike Clarence).
 - Fresh Debian has no rsync: files go over with `tar | ssh` (install 02 §1).
 
-### 2026-12-13: bootstrap (fedora)
-
-**Shipped**
-- Repo created (private TLaw763/corner-server), project kit, registered in the project registry.
-- Scope, decisions D-001 to D-014, ADR-0001/0002, architecture, roadmap, tracker (commits on `main`).
-
-**Verified**
-- Clarence read-only look: 12 containers up, live compose identical to media-imac `compose/docker-compose.yml` at 580ec5c.
-
-**Not verified**
-- Nothing built yet.
-
-**Owner decisions** (also in the register)
-- D-010: chose "Hybrid" after asking how a rewrite would affect Clarence.
-- D-011/D-014: "the other server will also be an imac that is also running debian os just like how clarence is setup".
-- D-012 deferred, R-004: "get the project to a place that clarence corner can start migrations without interrupting the existing setup… as little friction for them as possible".
-- D-013: manual update. D-002: prebuilt image. D-008: private, the two of them. Clarence's owner has agreed to the migration.
-
-**Later the same session**
-- T-002 inventory written (`docs/inventory.md`, from media-imac `ede9bfc`): not yet reviewed by the owner.
-- Rules R-001 to R-003 confirmed: "keep the default rules".
-- D-015: "private storefront for now, design it to go public later". D-016 setup wizard: "Would it be possible to include a setup wizard for the module setups?"
-
-- D-017: "can we have it do a network scan and pre fill the questions with the default setup suggestions. the terminal version is perfect."
-- ADR-0003 written (Proposed): module.toml, settings schema → hub wizard + `corner setup`, `corner scan`, packs + private catalog `TLaw763/corner-packs` (not created), host bridge. Not reviewed yet.
-- Owner: "I will confirm the other items once I get home."
-
-**Open / next**
-- Owner review of inventory + ADR-0003, T-007, D-005; then T-004.
-
 ## Archive
-- _none yet_
+- [2026-12-13 bootstrap](../docs/session-notes/2026-12-13-bootstrap.md)

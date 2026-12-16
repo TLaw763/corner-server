@@ -7,18 +7,18 @@
 | | |
 |---|---|
 | **Project** | corner-server: a modular base for home entertainment servers like Clarence; core + per-household modules, one repo, updates to every install |
-| **Status** | brook (first install) runs Debian 13 + host setup (PR #1, `331a751`); `corner` CLI not started |
+| **Status** | brook (first install) runs Debian 13 + host setup (PR #1, `331a751`); `corner` CLI check/render in review (PR #2) |
 | **Phase** | Phase 0: Foundations and spikes ([roadmap](docs/roadmap.md)) |
 | **Stack** | Next.js 16 hub + `node:sqlite`, Docker Compose profiles, `corner` CLI in Python stdlib (D-001) |
 | **Runs on / hosting** | Debian 13 iMacs with Docker; releases = tags, hub image from private GHCR; manual update button (D-002, D-013) |
 | **Repo** | https://github.com/TLaw763/corner-server (private) |
 
 ## In flight
-- Nothing open; ADR-0003 Accepted 2026-12-16 (D-018: root steps via the owner)
+- PR #2 T-004 `corner` CLI (check, render, modules): CI green, waiting for the owner's merge
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. T-004: `corner` CLI skeleton (render, schema validation) + CI
-2. T-005: hub shell skeleton with module registry
+1. Merge PR #2 (T-004)
+2. T-005: hub shell skeleton with module registry (reads `hub.json`)
 3. T-006: release workflow (hub image to GHCR)
 
 ## Waiting on the owner (at home)
