@@ -1,0 +1,63 @@
+# `corner` CLI
+
+Reads an install's `site.toml`, checks it against the modules' `module.toml` files (ADR-0003) and renders what Docker and the hub need. Python 3.11+ standard library only (D-001): nothing to install.
+
+## Commands (T-004)
+
+| Command | What it does |
+|---|---|
+| `corner check [--site FILE]` | Checks `site.toml`, every module it turns on, settings, secrets, dependencies and ports. Writes nothing. Lists modules with a root step (D-018). |
+| `corner render [--site FILE] [--out DIR]` | Same checks, then writes `compose.generated.yml`, `corner.env` and `hub.json` (default: next to `site.toml`). Writes nothing if any check fails. |
+| `corner modules [--site FILE]` | Lists the modules this checkout has. |
+
+`--site` defaults to `/srv/corner/site.toml`. Exit code 1 and one plain line per problem when something is wrong.
+
+Run from a checkout: `cli/bin/corner …`. On an install: `ln -s ~/corner-server/cli/bin/corner ~/.local/bin/corner`.
+
+Starting the stack (until `corner apply` exists):
+
+```bash
+docker compose --env-file /srv/corner/corner.env -f /srv/corner/compose.generated.yml up -d
+```
+
+`--env-file corner.env` is needed so Compose sees `COMPOSE_PROFILES`.
+
+## What render produces
+
+- **`compose.generated.yml`**: the compose project name and one `include` per enabled module's `compose.yml` (Compose ≥ 2.20). Module files are used as they are; nothing parses YAML. Each include reads `corner.env` and, if present, the install's `.env`.
+- **`corner.env`**: `COMPOSE_PROFILES` (enabled module ids), `CORNER_SITE_NAME`, `CORNER_DATA`, `CORNER_CORE_VERSION`, and every non-secret setting as `CORNER_<MODULE>__<KEY>` (e.g. `tv-samsung` + `tv.host` → `CORNER_TV_SAMSUNG__TV_HOST`). Lists and tables are JSON. Module compose files refer to these as `${…}`.
+- **`hub.json`**: core version, site name, and per enabled module (in dependency order) its id, name, version, kind, `provides`, non-secret settings with defaults filled in, and hub parts.
+
+## site.toml
+
+```toml
+[site]
+name = "brook"
+data_dir = "/srv/corner"         # optional; default: the folder site.toml is in
+compose_project = "corner"       # optional; Clarence keeps "entertainment"
+
+[modules.tv-samsung]             # a table turns the module on
+tv.host = "192.168.1.20"
+tv.inputs = { box = 1, wii = 2 } # a `map` setting
+
+[modules.games-ps3]
+enabled = false                  # keeps the answers, module off
+```
+
+Rules the checks enforce:
+- Unknown keys, modules or settings are errors (typos never pass silently).
+- **Secrets** (`type = "secret"` or `scope = "secret"`) go only in the install's `.env` under their `CORNER_…` name; one in `site.toml` is an error, and they never reach `corner.env` or `hub.json`.
+- Settings get their module default when not answered; a `when` setting only counts when its condition holds.
+- `requires` must be met by an enabled module's id or `provides`; `conflicts` and dependency loops stop the render; modules must accept this core's version (`VERSION`).
+- Declared `[compose] ports` (numbers or `"{setting.key}"`) must not clash.
+
+Modules are found in `modules/` and `hardware/` of this checkout, plus `[site] module_paths` (relative to `site.toml`; used by `sites/examples/`).
+
+## Tests
+
+```bash
+python3 -m unittest discover -s cli/tests -t cli      # layer 2, from the repo root
+bash scripts/ci-render-examples.sh                    # layer 1, needs Docker Compose >= 2.20
+```
+
+Not built yet (later tracker items): `setup`, `scan`, `apply`, `bridge`, `update`, `rollback`, `adopt`, `pack`.

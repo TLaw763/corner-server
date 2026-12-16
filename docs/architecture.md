@@ -8,7 +8,8 @@ corner-server is one repo that turns a Debian 13 machine into a home entertainme
 ```
 site.toml + .env (per install, in the data folder)
         │
-   corner render ──► compose.generated.yml (+ COMPOSE_PROFILES)   ──► docker compose up
+   corner render ──► compose.generated.yml (includes each module's compose.yml)
+        │         ├► corner.env (COMPOSE_PROFILES + CORNER_* settings) ──► docker compose --env-file corner.env up
         │         └► hub.json (enabled modules + their settings)   ──► hub container reads it
         │
    corner update ──► fetch release tag → back up → render → pull images → up → health check → (rollback)
@@ -16,7 +17,8 @@ site.toml + .env (per install, in the data folder)
 
 ## Repo layout (planned)
 ```
-cli/corner/            Python 3 stdlib only: install, render, doctor, update, rollback, module on/off, backup, adopt
+cli/corner/            Python 3.11+ stdlib only; check, render, modules today (T-004, cli/README.md); later install, doctor, update, rollback, backup, adopt
+cli/bin/corner         entry point, runs the package from the checkout
 core/host/             Debian setup: setup.sh (packages, never sleep, updates, avahi, firewall for private ranges, Docker, Tailscale logged out), network-to-nm.sh; Samba comes with storage
 core/storage/          optional two-tier pool (mergerfs SSD + HDD) and nightly mover
 core/compose/          core services: hub, Jellyfin, Homepage, Uptime Kuma
@@ -29,7 +31,8 @@ modules/<id>/
 hardware/<profile>/    machine-specific fixes, e.g. imac (iMac11,x/12,x): power-on after outage; fan control when needed
 hub/                   Next.js shell; imports a registry generated from modules/*/hub at build time
 apps/                  android-tv-launcher, tizen-relay (built in CI, installed per household)
-sites/examples/        sample site.toml files for CI; never a real install
+sites/examples/        sample site.toml files + example modules for CI; never a real install
+VERSION                core version; modules declare `core = ">=0.1 <1.0"` against it
 ```
 
 ## Modules (first cut; settled in T-002)

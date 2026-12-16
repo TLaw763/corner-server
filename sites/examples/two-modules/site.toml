@@ -1,0 +1,18 @@
+# Example install for tests and CI (sites/examples/README.md). Not a real install.
+[site]
+name = "Sam's corner $HOME"          # ' and $ on purpose: checks env-file quoting
+data_dir = "/srv/corner-example"
+compose_project = "corner-example"
+module_paths = ["../modules"]
+
+[modules.example-web]
+web.port = 8090
+greeting = "Welcome $USER"            # $ in a single-quoted env value stays literal
+
+[modules.example-worker]
+interval = 30
+mode = "fetch"
+fetch.paths = ["/", "/status"]
+labels = { room = "lounge", floor = 1 }
+
+[modules.imac]

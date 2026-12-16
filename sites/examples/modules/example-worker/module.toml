@@ -1,0 +1,46 @@
+id = "example-worker"
+name = "Example worker"
+version = "0.1.0"
+core = ">=0.1 <1.0"
+summary = "Polls the example page on a timer. Exists only for tests and CI."
+requires = ["web-page"]
+
+[compose]
+file = "compose.yml"
+
+[[settings]]
+key = "interval"
+type = "int"
+label = "Seconds between checks"
+default = 60
+validate = { min = 5, max = 3600 }
+
+[[settings]]
+key = "mode"
+type = "enum"
+label = "What to do"
+default = "ping"
+validate = { choices = ["ping", "fetch"] }
+
+[[settings]]
+key = "fetch.paths"
+type = "list"
+label = "Pages to fetch"
+default = ["/"]
+when = { mode = "fetch" }
+
+[[settings]]
+key = "labels"
+type = "map"
+label = "Extra labels"
+default = {}
+advanced = true
+
+[[settings]]
+key = "api.token"
+type = "secret"
+label = "Token for the page (optional)"
+
+[[setup]]
+id = "hello"
+run = "setup/10_hello.sh"

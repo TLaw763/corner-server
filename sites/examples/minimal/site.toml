@@ -1,0 +1,11 @@
+# Example install for tests and CI (sites/examples/README.md). Not a real install.
+[site]
+name = "Minimal"
+data_dir = "/srv/corner-minimal"
+module_paths = ["../modules"]
+
+[modules.example-web]
+
+[modules.example-worker]
+enabled = false
+interval = 10
