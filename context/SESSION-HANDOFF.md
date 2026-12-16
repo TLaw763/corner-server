@@ -10,17 +10,16 @@
 
 ## First thing next session
 
-1. Check PR #2 (T-004 corner CLI): `gh pr view 2 -R TLaw763/corner-server --json state,mergeCommit`. If merged: `git switch main && git pull --ff-only`, move T-004 to Done in `docs/tracker.md` with the merge SHA, update `PROJECT_STATUS.md`. If still open, give the owner `gh pr merge 2 --squash --delete-branch -R TLaw763/corner-server`.
-2. Start T-005 hub shell skeleton (`feat/T-005-hub-shell`): Next.js 16 + `node:sqlite`, reads `hub.json` as `corner render` writes it (`cli/README.md`), `/api/m/<module>`, one sample module (give `sites/examples/modules/example-web` a `hub/` part), typecheck + build in CI. Slice plan first (AGENTS.md §5): it is likely more than a day.
-3. Ask the owner, briefly: inventory review (T-002), D-005 testing (Proposed; T-004 already follows it), brook downloads route A/B (not decided).
-4. T-012 only when the owner has a network cable: `ssh -t brook sudo corner-server/core/host/network-to-nm.sh` (owner runs it, R-006), then check `/var/log/corner/network-to-nm.log` for `RESULT: switched`.
+1. T-005 hub shell: plan in `docs/phases/T-005-hub-shell-plan.md` (Proposed 2026-12-16). If the owner has OK'd it, `git switch main && git pull --ff-only && git switch -c feat/T-005-hub-shell` and build it; otherwise ask for the OK first.
+2. Ask the owner, briefly: inventory review (T-002), accept D-005 testing (T-004 and the T-005 plan already follow it), brook downloads route A/B (not decided).
+3. T-012 only when the owner has a network cable: `ssh -t brook sudo corner-server/core/host/network-to-nm.sh` (owner runs it, R-006), then check `/var/log/corner/network-to-nm.log` for `RESULT: switched`.
 
 ## Sessions
 
 ### 2026-12-16: T-004 corner CLI (fedora)
 
 **Shipped**
-- PR #2 `feat/T-004-corner-cli` (open, CI green at `380fd47`): `cli/corner/` (Python 3.11+ stdlib) with `check`, `render`, `modules`; `cli/bin/corner`; `VERSION` 0.1.0; `sites/examples/` (two sites, two example modules); `hardware/imac/module.toml` (root step, D-018); CI job `corner` (unit tests on Python 3.11 + `scripts/ci-render-examples.sh`); `cli/README.md`, architecture, environment.
+- PR #2 `feat/T-004-corner-cli`, CI green at `380fd47`, owner merged 2026-12-16 20:06 UTC as `50f2fec`: `cli/corner/` (Python 3.11+ stdlib) with `check`, `render`, `modules`; `cli/bin/corner`; `VERSION` 0.1.0; `sites/examples/` (two sites, two example modules); `hardware/imac/module.toml` (root step, D-018); CI job `corner` (unit tests on Python 3.11 + `scripts/ci-render-examples.sh`); `cli/README.md`, architecture, environment.
 
 **Verified**
 - 41 unit tests pass locally (Python 3.15.2) and in CI (3.11).
@@ -36,7 +35,8 @@
 - render needs the data folder to exist and creates an empty 0600 `.env` there if missing.
 
 **Owner decisions**
-- none this session ("pick up from last session for the brook server and implement t-004").
+- none this session ("pick up from last session for the brook server and implement t-004"; "merge done you can proceed").
+- T-005 slice plan written (`docs/phases/T-005-hub-shell-plan.md`), waiting for the owner's OK.
 
 ### 2026-12-16: brook install (fedora)
 

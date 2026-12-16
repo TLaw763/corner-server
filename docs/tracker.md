@@ -18,8 +18,7 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 | ID | Item | Type | Pri | Status | Who | Link | Notes |
 |---|---|---|---|---|---|---|---|
 | T-002 | Clarence feature inventory → `docs/inventory.md`: each feature, target module, API paths, DB tables, host units, household values to turn into settings | spike | P0 | owner-test | Both | D-010, [inventory](inventory.md) | written 2026-12-13 from media-imac `ede9bfc`; owner reviews |
-| T-004 | `corner` CLI skeleton: parse `site.toml`, resolve modules, render compose + `hub.json`; sample sites; unit tests; CI layer 1 | feat | P1 | review | AI | D-001, D-005 | PR #2 |
-| T-005 | Hub shell skeleton: module registry from `hub.json`, `/api/m/<module>`, one sample module; typecheck + build in CI | feat | P1 | todo | AI | D-001 | |
+| T-005 | Hub shell skeleton: module registry from `hub.json`, `/api/m/<module>`, one sample module; typecheck + build in CI | feat | P1 | todo | AI | D-001, [plan](phases/T-005-hub-shell-plan.md) | plan Proposed 2026-12-16, waits for owner OK |
 | T-006 | Release workflow: build hub image to private GHCR on tag | build | P1 | todo | Both | D-002 | first tag needs owner OK |
 | T-012 | Run `core/host/network-to-nm.sh` on brook (Wi-Fi → NetworkManager), then plug in Ethernet | chore | P2 | blocked | Owner | [install 02 §3](install/02-host.md) | 2026-12-16 owner: "hold off on 1 until i get a cable" — waits for a network cable |
 
@@ -32,6 +31,7 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 
 | ID | Item | Done (date) | PR / SHA |
 |---|---|---|---|
+| T-004 | `corner` CLI: check, render, modules; example sites; 41 unit tests; CI renders + `docker compose config` | 2026-12-16 | PR #2, 50f2fec |
 | T-003 | Module contract: `module.toml` (ADR-0003 Accepted) | 2026-12-16 | main |
 | T-009 | Storefront design (ADR-0003 §4 Accepted) | 2026-12-16 | main |
 | T-010 | Setup wizard design (ADR-0003 §2-3 Accepted, root steps D-018) | 2026-12-16 | main |
