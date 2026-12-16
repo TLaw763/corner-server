@@ -1,4 +1,15 @@
 import { hubState } from "../core/hub";
+import type { Panel, Settings } from "../core/module";
+
+/** One panel failing must not take the page down; it shows a small notice instead. */
+async function renderPanel(moduleId: string, panel: Panel, settings: Settings, site: { name: string }) {
+  try {
+    return await panel.render({ settings, site });
+  } catch (err) {
+    console.error(`panel ${moduleId}/${panel.id} failed:`, err);
+    return <p className="notice" data-testid="panel-error">This panel couldn&apos;t load.</p>;
+  }
+}
 
 // hub.json can change at any time (`corner render`), so never prerender.
 export const dynamic = "force-dynamic";
@@ -29,7 +40,7 @@ export default async function Home() {
           panels.map(async ({ meta, panel }) => (
             <article className="panel" key={`${meta.id}/${panel.id}`} data-module={meta.id}>
               <h2>{panel.title}</h2>
-              {await panel.render({ settings: meta.settings, site: config.site })}
+              {await renderPanel(meta.id, panel, meta.settings, config.site)}
             </article>
           )),
         )}

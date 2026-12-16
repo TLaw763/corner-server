@@ -104,7 +104,18 @@ export function activeModules(config: HubJson, registry: Registry): ActiveModule
   return out;
 }
 
-/** Modules hub.json turns on whose hub part this image doesn't have. */
+/**
+ * Modules hub.json turns on with a built-in hub part (`entry`) that this
+ * image can't show: not compiled in (an update may add it), or compiled in
+ * under a different id (a module author's mistake). Each with a reason.
+ */
 export function missingModules(config: HubJson, registry: Registry): string[] {
-  return config.modules.filter((m) => m.hub && !registry[m.id]).map((m) => m.id);
+  const out: string[] = [];
+  for (const m of config.modules) {
+    if (!m.hub?.entry) continue;
+    const hub = registry[m.id];
+    if (!hub) out.push(m.id);
+    else if (hub.id !== m.id) out.push(`${m.id} (its hub part says id '${hub.id}')`);
+  }
+  return out;
 }

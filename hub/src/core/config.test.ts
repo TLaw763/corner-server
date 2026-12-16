@@ -58,9 +58,10 @@ describe("activeModules", () => {
   it("skips a registry entry whose id doesn't match", () => {
     expect(activeModules(hubJson(["wrong"]), registry)).toEqual([]);
   });
-  it("lists enabled modules this image lacks", () => {
-    const config = hubJson(["a", "new"]);
+  it("lists enabled modules this image lacks, or has under the wrong id", () => {
+    const config = hubJson(["a", "new", "wrong"]);
     config.modules.push(meta("nohub", null));
-    expect(missingModules(config, registry)).toEqual(["new"]);
+    config.modules.push(meta("aliases-only", { entry: null, api_aliases: ["/api/x"] }));
+    expect(missingModules(config, registry)).toEqual(["new", "wrong (its hub part says id 'other')"]);
   });
 });

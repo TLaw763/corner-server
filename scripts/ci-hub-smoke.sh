@@ -53,6 +53,14 @@ echo "== minimal (example-web on, worker off)"
 start "$tmp/minimal/hub.json"
 check "home shows example-web with its default greeting" grep -q 'Hello<!-- --> from <!-- -->Minimal' <<<"$(body /)"
 
+echo "== a panel that throws"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); [m["settings"].update(greeting="fail-panel") for m in d["modules"] if m["id"]=="example-web"]; json.dump(d,open(sys.argv[2],"w"))' \
+  "$tmp/two-modules/hub.json" "$tmp/fail.json"
+start "$tmp/fail.json"
+check "page still loads (200)" test "$(status /)" = 200
+check "broken panel shows a notice" grep -q 'data-testid="panel-error"' <<<"$(body /)"
+check "the module's other panel still renders" grep -q 'fail-panel<!-- --> from' <<<"$(body /)"
+
 echo "== no hub.json"
 start "$tmp/missing.json"
 check "home explains the missing setup" grep -q 'data-testid="setup-needed"' <<<"$(body /)"

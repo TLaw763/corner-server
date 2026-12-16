@@ -13,6 +13,16 @@ const exampleWeb: HubModule = {
         </p>
       ),
     },
+    {
+      // Throws on purpose when greeting is "fail-panel": the smoke test checks
+      // that one broken panel doesn't take the page down.
+      id: "status",
+      title: "Example status",
+      render: ({ settings }) => {
+        if (settings.greeting === "fail-panel") throw new Error("example panel failure");
+        return <p>All good.</p>;
+      },
+    },
   ],
   api: [
     {
