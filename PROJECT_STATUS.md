@@ -14,15 +14,15 @@
 | **Repo** | https://github.com/TLaw763/corner-server (private) |
 
 ## In flight
-- ADR-0003 (module contract, wizard + network scan, packs): Proposed, waiting for the owner
+- Nothing open; ADR-0003 Accepted 2026-12-16 (D-018: root steps via the owner)
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. Owner approves ADR-0003 (T-003/T-009/T-010)
-2. T-004: `corner` CLI skeleton (render, schema validation) + CI
-3. T-005: hub shell skeleton with module registry
+1. T-004: `corner` CLI skeleton (render, schema validation) + CI
+2. T-005: hub shell skeleton with module registry
+3. T-006: release workflow (hub image to GHCR)
 
 ## Waiting on the owner (at home)
-- Review `docs/inventory.md` (T-002) and ADR-0003
+- Review `docs/inventory.md` (T-002)
 - T-012: Wi-Fi → NetworkManager on brook once a network cable is there
 - D-005 testing strategy: accept or adjust
 

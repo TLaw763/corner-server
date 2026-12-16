@@ -10,8 +10,8 @@
 
 ## First thing next session
 
-1. Ask the owner for the still-open reviews: `docs/inventory.md` (T-002), `docs/adrs/0003-module-contract-wizard-packs.md` (T-003/T-009/T-010), D-005. Record answers; set ADR-0003 Accepted or amend it.
-2. Once ADR-0003 is accepted: T-004 on branch `feat/T-004-corner-cli` (Python stdlib `cli/corner`: parse `site.toml`, load `module.toml`, validate settings, resolve requires/provides, render `compose.generated.yml` + `hub.json`; samples in `sites/examples/`; `unittest`; CI job). brook (`ssh brook`) is ready for real renders.
+1. Still open with the owner: `docs/inventory.md` (T-002) and D-005. ADR-0003 is Accepted (2026-12-16, D-018).
+2. T-004 on branch `feat/T-004-corner-cli` (Python stdlib `cli/corner`: parse `site.toml`, load `module.toml`, validate settings, resolve requires/provides, render `compose.generated.yml` + `hub.json`; samples in `sites/examples/`; `unittest`; CI job). brook (`ssh brook`) is ready for real renders.
 3. T-012 only when the owner has a network cable: `ssh -t brook sudo corner-server/core/host/network-to-nm.sh` (owner runs it, R-006), then check `/var/log/corner/network-to-nm.log` for `RESULT: switched`.
 
 ## Sessions
@@ -35,6 +35,8 @@
 - D-011: "implement the corner implementation on the i3 imac"; "The device can be called brook"; Wi-Fi for now ("can we use wifi for now?").
 - R-006: "All sudo commands need to go through me, ALWAYS".
 - T-012: "hold off on 1 until i get a cable".
+- ADR-0003: "Approve"; root steps: "Show me the command" (D-018). Drive for media: "I'll manage that".
+- brook downloads route (A: wait for modules, B: by-hand stack now, adopt later) offered; owner said "Lets review ADR-0003 first then" — not decided, ask before T-004 if it matters.
 
 **Notes**
 - brook fans idle at ~1000-1200 RPM: no fan fix needed (unlike Clarence).

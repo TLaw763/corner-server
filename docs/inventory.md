@@ -13,8 +13,8 @@
 | Tailscale installed, logged out | docs/01 §7 | core/host | — | owner logs in with own account |
 | Wi-Fi to NetworkManager with two profiles | `scripts/wifi-to-nm.sh` | core/host (optional step) | SSIDs | secrets prompted, never stored in repo |
 | Screen blanking (`consoleblank=60`) | docs/01 | hardware `imac` | — | |
-| Drive-bay fan control (non-Apple SSD in HDD bay) | `scripts/hdd-fan-control.sh`, `setup-fan.sh`, `hdd-fan.service` | hardware `imac-2011` | sensor names, RPM curve | only for iMacs with a swapped SSD |
-| Power on after outage (`setpci 0xa4`) | systemd `power-on-after-outage.service` | hardware `imac-2011` (Intel LPC) | PCI address | plug test still pending on Clarence |
+| Drive-bay fan control (non-Apple SSD in HDD bay) | `scripts/hdd-fan-control.sh`, `setup-fan.sh`, `hdd-fan.service` | hardware `imac` | sensor names, RPM curve | only for iMacs with a swapped SSD |
+| Power on after outage (`setpci 0xa4`) | systemd `power-on-after-outage.service` | hardware `imac` (Intel LPC) | PCI address | plug test still pending on Clarence |
 
 ## 2. Storage
 

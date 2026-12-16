@@ -1,9 +1,9 @@
 # ADR-0003: Module contract, setup wizard (with network scan) and packs
 
-- **Status:** Proposed (owner to approve before any code)
+- **Status:** Accepted 2026-12-16 (amended: root steps go through the owner, D-018; hardware profile renamed `imac`)
 - **Date:** 2026-12-13
 - **Decision register:** D-001, D-015, D-016, D-017 · Tracker: T-003, T-009, T-010
-- **Decided by:** owner: pending
+- **Decided by:** owner, 2026-12-16: "Approve" after a 10-point walkthrough
 
 ## Context
 corner-server is a core plus modules (ADR-0001). The owner asked for:
@@ -20,7 +20,7 @@ Inputs: `docs/inventory.md` (features, household values, hand-made app config), 
 2. The **settings schema** drives the hub wizard, `corner setup` in a terminal, validation, and which values a pack may contain.
 3. **`corner scan`** looks at the local network, matches what it finds against each module's `[[detect]]` rules and returns **suggestions** (modules to turn on and pre-filled answers). Nothing is applied until the user confirms.
 4. **Packs** are pre-filled answers plus assets, described by `pack.toml`. They can never contain secrets, addresses or other per-home values. The validator enforces this, so moving the catalog to a public repo later needs no format change.
-5. The hub talks to the host only through a **host bridge**: a fixed list of actions (`scan`, `apply`, `update`, `rollback`, `reconnect`), run by `corner` on the host.
+5. The hub talks to the host only through a **host bridge**: a fixed list of actions (`scan`, `apply`, `update`, `rollback`, `reconnect`), run by `corner` on the host without root. Steps that need root are shown as one command for the owner to run (D-018).
 
 ## 1. `module.toml`
 
@@ -75,7 +75,7 @@ units = ["units/reconnect.path", "units/reconnect.service"]
 
 Rules:
 - `requires` and `provides` are resolved before anything runs; a missing or conflicting module stops `corner apply` with a plain message.
-- Hardware profiles (`imac-2011`) use the same file with `kind = "hardware"`, no hub part needed.
+- Hardware profiles (`imac`, covering iMac11,x/12,x) use the same file with `kind = "hardware"`, no hub part needed.
 - A module's tables, settings keys and API paths are namespaced by its id, except the **aliases** Clarence's devices already call (D-010), declared in `api_aliases`.
 - **Migrations:** numbered SQL per module, tracked in `corner_migrations(module, number, applied_at)`. Migration `0001_baseline` of each module matches Clarence's current tables, so Clarence starts already at baseline.
 
@@ -159,7 +159,8 @@ modules = ["tv-samsung", "launcher-android-tv", "games-wii", "games-ps3"]
 
 ## 5. Host bridge
 - Hub writes a request (`{action, args, id}`) into a bridge folder in the install's data folder; a systemd path unit runs `corner bridge`, which accepts only `scan`, `apply`, `update`, `rollback`, `reconnect`, validates arguments against the schema, and writes progress and the result back for the hub to show.
-- Same pattern Clarence already uses for TV reconnect, made generic. Runs as the install's service user; the few root steps (host units, mounts) go through a narrow sudoers rule set up at install time.
+- Same pattern Clarence already uses for TV reconnect, made generic. Runs as the install's service user, which needs no root: Docker (via the `docker` group), render, scan and app setup don't.
+- **Root steps go through the owner (D-018, R-006).** No sudoers rule, no passwordless sudo. When an apply or update needs root (installing a host unit, mounting a drive), the bridge stops at that step and the hub (or `corner`) shows the one exact command to run, e.g. `sudo corner host-apply tv-samsung`; it then continues once the step reports done. `module.toml` marks such steps with `root = true` so the wizard can say up front that a command will be needed.
 
 ## Options considered
 ### A. Schema-driven modules, wizard and packs from one `module.toml` (chosen)
