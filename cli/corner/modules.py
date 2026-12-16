@@ -1,0 +1,262 @@
+"""Load and check modules: one folder with a module.toml each (ADR-0003 §1-2)."""
+import re
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import versions
+from .errors import CornerError, Problems
+from .settings import check_schema
+
+MODULE_ID = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
+KINDS = ("module", "hardware")
+
+# Top-level keys and tables a module.toml may hold. Anything else is a typo
+# that would otherwise be ignored silently.
+_TOP_KEYS = {
+    "id", "name", "version", "kind", "core", "summary",
+    "requires", "optional", "provides", "conflicts",
+    "compose", "settings", "detect", "setup", "hub", "db", "host",
+}
+_TABLE_KEYS = {
+    "compose": {"file", "ports"},
+    "hub": {"entry", "api_aliases"},
+    "db": {"migrations"},
+    "host": {"units"},
+}
+_SETUP_KEYS = {"id", "run", "interactive", "root"}
+_DETECT_METHODS = {"mdns", "ssdp", "http", "tcp", "mac-vendor"}
+
+
+@dataclass
+class Module:
+    id: str
+    name: str
+    version: str
+    kind: str
+    core: str
+    summary: str
+    path: Path
+    requires: list = field(default_factory=list)
+    optional: list = field(default_factory=list)
+    provides: list = field(default_factory=list)
+    conflicts: list = field(default_factory=list)
+    compose_file: Path | None = None
+    ports: list = field(default_factory=list)
+    settings: list = field(default_factory=list)   # schema entries, checked
+    detect: list = field(default_factory=list)
+    setup: list = field(default_factory=list)
+    hub: dict = field(default_factory=dict)
+    db: dict = field(default_factory=dict)
+    host: dict = field(default_factory=dict)
+
+    @property
+    def schema(self):
+        return {s["key"]: s for s in self.settings}
+
+    @property
+    def needs_root(self):
+        return any(step.get("root") for step in self.setup)
+
+
+def _str_list(data, key, where, problems):
+    value = data.get(key, [])
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        problems.add(where, f"'{key}' must be a list of names")
+        return []
+    return value
+
+
+def load_module(folder: Path) -> Module:
+    """Read folder/module.toml and check it. Raises CornerError listing every problem."""
+    folder = Path(folder)
+    file = folder / "module.toml"
+    where = str(file)
+    try:
+        with file.open("rb") as fh:
+            data = tomllib.load(fh)
+    except FileNotFoundError:
+        raise CornerError(f"{where}: missing")
+    except tomllib.TOMLDecodeError as exc:
+        raise CornerError(f"{where}: not valid TOML ({exc})")
+
+    p = Problems()
+    for key in sorted(set(data) - _TOP_KEYS):
+        p.add(where, f"unknown key '{key}'")
+
+    mid = data.get("id")
+    if not isinstance(mid, str) or not MODULE_ID.match(mid):
+        p.add(where, "'id' must be lowercase letters, digits and dashes, e.g. 'tv-samsung'")
+    elif mid != folder.name:
+        p.add(where, f"'id' is '{mid}' but the folder is '{folder.name}'; they must match")
+
+    for key in ("name", "summary"):
+        if not isinstance(data.get(key), str) or not data.get(key).strip():
+            p.add(where, f"'{key}' is required")
+    if not versions.is_version(data.get("version")):
+        p.add(where, "'version' must look like 1.0.0")
+    kind = data.get("kind", "module")
+    if kind not in KINDS:
+        p.add(where, f"'kind' must be one of {', '.join(KINDS)}")
+    core = data.get("core")
+    try:
+        versions.parse_range(core)
+    except ValueError:
+        p.add(where, "'core' must be a version range like \">=1.0 <2.0\"")
+
+    lists = {k: _str_list(data, k, where, p) for k in ("requires", "optional", "provides", "conflicts")}
+
+    for table, allowed in _TABLE_KEYS.items():
+        value = data.get(table, {})
+        if not isinstance(value, dict):
+            p.add(where, f"'[{table}]' must be a table")
+            continue
+        for key in sorted(set(value) - allowed):
+            p.add(where, f"unknown key '{key}' in [{table}]")
+
+    compose = data.get("compose", {}) if isinstance(data.get("compose"), dict) else {}
+    compose_file = None
+    if "file" in compose:
+        if not isinstance(compose["file"], str):
+            p.add(where, "[compose] 'file' must be a file name")
+        else:
+            compose_file = (folder / compose["file"]).resolve()
+            if folder.resolve() not in compose_file.parents:
+                p.add(where, "[compose] 'file' must stay inside the module folder")
+            elif not compose_file.is_file():
+                p.add(where, f"[compose] file '{compose['file']}' not found")
+    ports = compose.get("ports", [])
+    if not isinstance(ports, list) or not all(
+        (isinstance(x, int) and not isinstance(x, bool)) or isinstance(x, str) for x in ports
+    ):
+        p.add(where, "[compose] 'ports' must be a list of port numbers or \"{setting.key}\"")
+        ports = []
+
+    settings = data.get("settings", [])
+    if not isinstance(settings, list):
+        p.add(where, "'settings' must be [[settings]] entries")
+        settings = []
+    check_schema(settings, where, p)
+
+    known_keys = {s.get("key") for s in settings if isinstance(s, dict)}
+    types = {s.get("key"): s.get("type") for s in settings if isinstance(s, dict)}
+    for item in ports:
+        if isinstance(item, str):
+            ref = _port_ref(item)
+            if ref is None:
+                p.add(where, f"[compose] port '{item}' must be a number or \"{{setting.key}}\"")
+            elif ref not in known_keys:
+                p.add(where, f"[compose] port '{item}' names an unknown setting")
+            elif types[ref] not in ("port", "int"):
+                p.add(where, f"[compose] port '{item}' must name a setting of type port or int")
+        elif not 1 <= item <= 65535:
+            p.add(where, f"[compose] port {item} is out of range")
+
+    setup = data.get("setup", [])
+    if not isinstance(setup, list):
+        p.add(where, "'setup' must be [[setup]] entries")
+        setup = []
+    seen = set()
+    for i, step in enumerate(setup, 1):
+        if not isinstance(step, dict):
+            p.add(where, f"setup step {i} must be a table")
+            continue
+        sw = f"{where} setup step {step.get('id', i)}"
+        for key in sorted(set(step) - _SETUP_KEYS):
+            p.add(sw, f"unknown key '{key}'")
+        if not isinstance(step.get("id"), str) or not step["id"]:
+            p.add(sw, "'id' is required")
+        elif step["id"] in seen:
+            p.add(sw, "duplicate id")
+        else:
+            seen.add(step["id"])
+        run = step.get("run")
+        if not isinstance(run, str) or not run:
+            p.add(sw, "'run' is required")
+        elif not (folder / run).resolve().is_file() or folder.resolve() not in (folder / run).resolve().parents:
+            p.add(sw, f"'run' file '{run}' not found in the module folder")
+        if "interactive" in step and not isinstance(step["interactive"], str):
+            p.add(sw, "'interactive' must be the text shown to the user")
+        if "root" in step and not isinstance(step["root"], bool):
+            p.add(sw, "'root' must be true or false")
+
+    detect = data.get("detect", [])
+    if not isinstance(detect, list):
+        p.add(where, "'detect' must be [[detect]] entries")
+        detect = []
+    for i, rule in enumerate(detect, 1):
+        if not isinstance(rule, dict) or not isinstance(rule.get("id"), str):
+            p.add(where, f"detect rule {i} needs an 'id'")
+            continue
+        if rule.get("method") not in _DETECT_METHODS:
+            p.add(f"{where} detect {rule['id']}",
+                  f"'method' must be one of {', '.join(sorted(_DETECT_METHODS))}")
+        for target in (rule.get("fills") or {}):
+            if target not in known_keys:
+                p.add(f"{where} detect {rule['id']}", f"'fills' names unknown setting '{target}'")
+
+    hub = data.get("hub", {}) if isinstance(data.get("hub"), dict) else {}
+    aliases = hub.get("api_aliases", [])
+    if not isinstance(aliases, list) or not all(isinstance(a, str) and a.startswith("/api/") for a in aliases):
+        p.add(where, "[hub] 'api_aliases' must be a list of paths starting with /api/")
+
+    p.raise_if_any()
+    return Module(
+        id=mid, name=data["name"], version=data["version"], kind=kind, core=core,
+        summary=data["summary"], path=folder.resolve(), compose_file=compose_file,
+        ports=ports, settings=settings, detect=detect, setup=setup,
+        hub=hub, db=data.get("db", {}), host=data.get("host", {}), **lists,
+    )
+
+
+def _port_ref(text):
+    m = re.fullmatch(r"\{([A-Za-z0-9_.-]+)\}", text)
+    return m.group(1) if m else None
+
+
+def scan(search_paths):
+    """Find every module folder (one holding module.toml) under the given paths.
+
+    Returns (found, broken): found = {id: Module}; broken = {folder name or id:
+    [problems]} for modules that don't load or whose id was already found.
+    """
+    found, broken = {}, {}
+    for base in search_paths:
+        base = Path(base)
+        if not base.is_dir():
+            continue
+        for folder in sorted(base.iterdir()):
+            if not (folder / "module.toml").is_file():
+                continue
+            try:
+                module = load_module(folder)
+            except CornerError as exc:
+                broken.setdefault(folder.name, []).extend(exc.problems)
+                continue
+            if module.id in found:
+                broken.setdefault(module.id, []).append(
+                    f"{folder}: module '{module.id}' also found at {found[module.id].path}")
+                continue
+            found[module.id] = module
+    return found, broken
+
+
+def discover(search_paths) -> dict:
+    """Like scan(), but any broken module is an error. Returns {id: Module}."""
+    found, broken = scan(search_paths)
+    if broken:
+        raise CornerError([line for name in sorted(broken) for line in broken[name]])
+    return found
+
+
+def port_numbers(module: Module, values: dict) -> list:
+    """The module's declared ports, with "{setting}" references filled in."""
+    out = []
+    for item in module.ports:
+        if isinstance(item, int):
+            out.append(item)
+        else:
+            value = values.get(_port_ref(item))
+            if isinstance(value, int) and not isinstance(value, bool):
+                out.append(value)
+    return out

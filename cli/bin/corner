@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+"""Entry point: runs the `corner` package from this checkout (no install step).
+
+Link it onto PATH on an install, e.g. ln -s ~/corner-server/cli/bin/corner ~/.local/bin/corner
+"""
+import os
+import sys
+
+if sys.version_info < (3, 11):
+    sys.exit("corner needs Python 3.11 or newer (for tomllib); this is " + sys.version.split()[0])
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
+from corner.cli import main  # noqa: E402
+
+sys.exit(main())

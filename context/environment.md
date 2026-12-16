@@ -45,8 +45,9 @@ Rules: Clarence belongs to its owner. Read-only unless the owner of this project
 |---|---|---|
 | Install | _not yet_ | set in Phase 0 |
 | Run locally | _not yet_ | |
-| Build | _not yet_ | |
-| Test | _not yet_ | |
+| Build | _not yet_ | hub comes with T-005 |
+| Render examples | `bash scripts/ci-render-examples.sh` | needs Docker Compose ≥ 2.20: CI only on `fedora` (Podman, no compose) |
+| Test | `python3 -m unittest discover -s cli/tests -t cli` | from the repo root; no deps |
 | Lint / typecheck | _not yet_ | |
 
 ## Deployments and outside services

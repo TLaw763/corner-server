@@ -1,0 +1,28 @@
+id = "example-web"
+name = "Example web page"
+version = "0.1.0"
+core = ">=0.1 <1.0"
+summary = "Serves one static page. Exists only for tests and CI."
+provides = ["web-page"]
+
+[compose]
+file = "compose.yml"
+ports = ["{web.port}"]
+
+[[settings]]
+key = "web.port"
+type = "port"
+label = "Port for the page"
+default = 8080
+step = "Web page"
+
+[[settings]]
+key = "greeting"
+type = "string"
+label = "Greeting on the page"
+default = "Hello"
+validate = { max = 60 }
+step = "Web page"
+
+[hub]
+api_aliases = ["/api/example/ping"]

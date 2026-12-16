@@ -1,0 +1,12 @@
+services:
+  example-web:
+    image: nginx:1.27-alpine
+    profiles: ["example-web"]
+    restart: unless-stopped
+    ports:
+      - "${CORNER_EXAMPLE_WEB__WEB_PORT}:80"
+    environment:
+      SITE_NAME: ${CORNER_SITE_NAME}
+      GREETING: ${CORNER_EXAMPLE_WEB__GREETING}
+    volumes:
+      - ${CORNER_DATA}/example-web:/usr/share/nginx/html:ro

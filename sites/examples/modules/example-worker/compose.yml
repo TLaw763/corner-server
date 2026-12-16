@@ -1,0 +1,12 @@
+services:
+  example-worker:
+    image: busybox:1.37
+    profiles: ["example-worker"]
+    restart: unless-stopped
+    command: ["sh", "-c", "while true; do wget -q -O - http://example-web/ >/dev/null; sleep $$INTERVAL; done"]
+    environment:
+      INTERVAL: ${CORNER_EXAMPLE_WORKER__INTERVAL}
+      MODE: ${CORNER_EXAMPLE_WORKER__MODE}
+      FETCH_PATHS: ${CORNER_EXAMPLE_WORKER__FETCH_PATHS:-[]}
+      LABELS: ${CORNER_EXAMPLE_WORKER__LABELS}
+      API_TOKEN: ${CORNER_EXAMPLE_WORKER__API_TOKEN:-}
