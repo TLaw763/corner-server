@@ -40,10 +40,10 @@ ensure_non_free_firmware() {
     [[ -f "$f" ]] || continue
     sed -i -E '/^deb(-src)? .*(deb|security)\.debian\.org/{/non-free-firmware/!s/$/ non-free-firmware/}' "$f"
   done
-  for f in /etc/apt/sources.list.d/debian.sources; do
-    [[ -f "$f" ]] || continue
+  f=/etc/apt/sources.list.d/debian.sources
+  if [[ -f "$f" ]]; then
     sed -i -E '/^Components:/{/non-free-firmware/!s/$/ non-free-firmware/}' "$f"
-  done
+  fi
 }
 
 step_packages() {

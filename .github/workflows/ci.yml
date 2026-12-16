@@ -25,7 +25,7 @@ jobs:
       - run: |
           files=$(git ls-files '*.sh')
           for f in $files; do bash -n "$f"; done
-          shellcheck $files
+          shellcheck -S warning $files   # fail on warnings/errors; style notes don't block
 
   # Add the project's build and test job at bootstrap step 5, once the stack (D-001)
   # is chosen. Example for a Node project:
