@@ -2,7 +2,7 @@
 
 > One screen. The assistant updates it whenever the state changes. Details live in the linked files.
 
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-16
 
 | | |
 |---|---|
@@ -23,7 +23,7 @@
 
 ## Waiting on the owner (at home)
 - Review `docs/inventory.md` (T-002) and ADR-0003
-- T-007: which Debian iMac is the first install (D-011)
+- T-007: Debian install on **brook** (i3 iMac11,2) in progress, [guide](docs/install/01-debian.md)
 - D-005 testing strategy: accept or adjust
 
 ## Known risks

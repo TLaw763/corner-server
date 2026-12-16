@@ -24,7 +24,7 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 | T-006 | Release workflow: build hub image to private GHCR on tag | build | P1 | todo | Both | D-002 | first tag needs owner OK |
 | T-009 | Storefront design (private catalog, public-ready): pack format, catalog layout, browse/install/fork in hub admin (ADR) | decision | P1 | review | Owner | D-015 | ADR-0003 written 2026-12-13 (Proposed); owner approves |
 | T-010 | Setup wizard design: settings schema in `module.toml` (labels, help, types, validation, secret flag, auto-detect), first-run + per-module flow, apply via host bridge, `corner setup` fallback | decision | P1 | review | Owner | D-016 | ADR-0003 written 2026-12-13 (Proposed); owner approves |
-| T-007 | Choose and prepare the owner's Debian iMac (D-011) | chore | P1 | todo | Owner | D-011, D-014 | needed by Phase 1 |
+| T-007 | Choose and prepare the owner's Debian iMac (D-011) | chore | P1 | in progress | Owner | D-011, D-014, [install](install/01-debian.md) | 2026-12-16: chosen = **brook**, i3 iMac11,2, 500 GB SSD, Atheros Wi-Fi (no cable yet); Debian install under way |
 
 ## Inbox / ideas
 
