@@ -25,7 +25,7 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 | T-009 | Storefront design (private catalog, public-ready): pack format, catalog layout, browse/install/fork in hub admin (ADR) | decision | P1 | review | Owner | D-015 | ADR-0003 written 2026-12-13 (Proposed); owner approves |
 | T-010 | Setup wizard design: settings schema in `module.toml` (labels, help, types, validation, secret flag, auto-detect), first-run + per-module flow, apply via host bridge, `corner setup` fallback | decision | P1 | review | Owner | D-016 | ADR-0003 written 2026-12-13 (Proposed); owner approves |
 | T-007 | Choose and prepare the owner's Debian iMac (D-011) | chore | P1 | in progress | Owner | D-011, D-014, [install](install/01-debian.md) | 2026-12-16: chosen = **brook**, i3 iMac11,2, 500 GB SSD, Atheros Wi-Fi (no cable yet); Debian install under way |
-| T-011 | Host setup `core/host` (packages, sleep, updates, avahi, ufw, Docker, Tailscale, NetworkManager) + `hardware/imac` (power-on after outage); install docs 02 | feat | P1 | in progress | Both | D-003, D-014, [install 02](install/02-host.md) | 2026-12-16 written fresh (Clarence scripts as reference only); owner runs every sudo step on brook |
+| T-011 | Host setup `core/host` (packages, sleep, updates, avahi, ufw, Docker, Tailscale, NetworkManager) + `hardware/imac` (power-on after outage); install docs 02 | feat | P1 | owner-test | Both | D-003, D-014, [install 02](install/02-host.md), PR #1 | 2026-12-16 written fresh (Clarence scripts as reference only); owner runs every sudo step on brook |
 
 ## Inbox / ideas
 
