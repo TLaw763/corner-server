@@ -14,11 +14,13 @@
 | **Repo** | https://github.com/TLaw763/corner-server (private) |
 
 ## In flight
-- T-005 hub shell: slice plan waiting for the owner's OK
+- PR #4 T-005 hub shell (reads `hub.json`, module panels + API)
+- PR #3 T-016 iMac screen blank after 60 s (owner runs it on brook after merging)
+- D-019 Accepted 2026-12-16: plugins = installable service modules (T-015)
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. T-005: hub shell skeleton with module registry (reads `hub.json`)
-2. T-006: release workflow (hub image to GHCR)
+1. Merge PR #4 and PR #3
+2. T-015: installable service modules (D-019), plan first; or T-006 release workflow
 3. Owner: inventory review (T-002), D-005
 
 ## Waiting on the owner (at home)

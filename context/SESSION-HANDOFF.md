@@ -1,6 +1,6 @@
 # Session handoff
 
-**Last updated:** 2026-12-16 · **Latest session:** 2026-12-16 T-004 corner CLI (fedora)
+**Last updated:** 2026-12-16 · **Latest session:** 2026-12-16 T-004 CLI, T-005 hub, D-019 (fedora)
 
 > Rules for this file (assistant):
 > - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
@@ -10,9 +10,12 @@
 
 ## First thing next session
 
-1. T-005 hub shell: plan in `docs/phases/T-005-hub-shell-plan.md` (Proposed 2026-12-16). If the owner has OK'd it, `git switch main && git pull --ff-only && git switch -c feat/T-005-hub-shell` and build it; otherwise ask for the OK first.
-2. Ask the owner, briefly: inventory review (T-002), accept D-005 testing (T-004 and the T-005 plan already follow it), brook downloads route A/B (not decided).
-3. T-012 only when the owner has a network cable: `ssh -t brook sudo corner-server/core/host/network-to-nm.sh` (owner runs it, R-006), then check `/var/log/corner/network-to-nm.log` for `RESULT: switched`.
+1. Check the two open PRs: `gh pr list -R TLaw763/corner-server`. For each merged one, `git switch main && git pull --ff-only`, move its tracker row to Done with the merge SHA. If open, give the owner the merge commands (PR #4 first, then #3: both touch `docs/tracker.md`; if #3 then conflicts, rebase it on main and keep both rows).
+   - PR #4 T-005 hub shell. PR #3 T-016 iMac screen blank.
+2. After PR #3 is merged, the owner runs it on brook (R-006): copy the files over (`tar -cf - core hardware | ssh brook 'rm -rf corner-server && mkdir corner-server && tar -xf - -C corner-server'`), then `ssh -t brook sudo corner-server/hardware/imac/setup.sh`. Success: `OK: screen blanks after 60s idle`. Ask whether the backlight goes fully off (not verified anywhere yet).
+3. Next build: T-015 installable service modules (D-019). Write `docs/phases/T-015-service-modules-plan.md` first and get the owner's OK. Or T-006 (release workflow, hub image to GHCR) if the owner prefers to get the hub onto brook first.
+4. Ask the owner, briefly: inventory review (T-002), accept D-005, brook downloads route A/B.
+5. T-012 only when the owner has a network cable (`ssh -t brook sudo corner-server/core/host/network-to-nm.sh`).
 
 ## Sessions
 
@@ -35,8 +38,13 @@
 - render needs the data folder to exist and creates an empty 0600 `.env` there if missing.
 
 **Owner decisions**
-- none this session ("pick up from last session for the brook server and implement t-004"; "merge done you can proceed").
-- T-005 slice plan written (`docs/phases/T-005-hub-shell-plan.md`), waiting for the owner's OK.
+- T-004 merged by the owner ("merge done you can proceed").
+- D-019 plugins: asked "Is there a way to build a module, then install it on the hub site? kinda like wordpress plugins?"; chose hybrid: "We can go with your recomendation as it look like that would be the safest for clarence." Recorded in the register, ADR-0001 and ADR-0003 amended (`6e21e2d`); T-015 added. T-005 plan approved with it.
+- Screen blank: "can we do the same screen dimming that we done on the imac server?" → T-016.
+
+**Later the same session**
+- PR #3 T-016 (`feat/T-016-imac-screen-blank`): `hardware/imac/setup.sh` adds `consoleblank=60` through `/etc/default/grub.d/corner-consoleblank.cfg` (as on Clarence, media-imac docs/01), applied now with `setterm`; `BLANK_SECONDS` override; `--remove`. CI green (one stuck job status fixed by a re-run). brook checked read-only: `consoleblank` was 0. Not run on brook (needs sudo, R-006).
+- PR #4 T-005 (`feat/T-005-hub-shell`): hub in `hub/` (Next.js 16.5.2, React 19.3.1); repo root is now an npm workspace so module hub code in `modules/<id>/hub` resolves `react` (Turbopack doesn't resolve outside its root); `corner hub-registry` writes the committed registry. Verified: build + typecheck clean, Vitest 20/20, Python 46/46, smoke 17/17 locally; code review found 3 issues, fixed in `25998e2`. CI result: see the PR.
 
 ### 2026-12-16: brook install (fedora)
 
