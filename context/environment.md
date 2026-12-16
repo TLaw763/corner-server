@@ -47,6 +47,7 @@ Rules: Clarence belongs to its owner. Read-only unless the owner of this project
 | Run locally | _not yet_ | |
 | Install deps | `npm install` (repo root, npm workspace) | Node 22 |
 | Build hub | `npm -w hub run build` | then `npm -w hub run typecheck`, `npm -w hub test`, `bash scripts/ci-hub-smoke.sh` |
+| Hub image | `podman build --format docker -f hub/Dockerfile -t localhost/corner-hub:local .` then `CONTAINER=podman bash scripts/ci-image-check.sh localhost/corner-hub:local` | Podman needs `:z` mounts (SELinux; the script does it) |
 | Render examples | `bash scripts/ci-render-examples.sh` | needs Docker Compose ≥ 2.20: CI only on `fedora` (Podman, no compose) |
 | Test | `python3 -m unittest discover -s cli/tests -t cli` | from the repo root; no deps |
 | Lint / typecheck | _not yet_ | |

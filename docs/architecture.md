@@ -72,7 +72,7 @@ Settings that are household values today (HDMI numbers, console addresses, names
 Per install, outside the repo, default `/srv/corner` (Clarence keeps `/srv/apps/entertainment`): `site.toml`, `.env` (secrets, incl. the GHCR read token), app config volumes, hub DB, `backups/`. Every update backs up the hub DB and the config files the enabled modules list before changing anything. Media paths come from `site.toml`.
 
 ## Releases and updates (D-002, D-013)
-- PR → `main`; a release is a git tag. CI builds the hub image for that tag into the private GHCR and attaches the Android/Tizen app builds.
+- PR → `main`; a release is a git tag `v<VERSION>`. CI builds the hub image (`hub/Dockerfile`) into the private GHCR as `ghcr.io/tlaw763/corner-hub`, then pulls and checks it (T-006, `docs/process/releases.md`). Android/Tizen app builds get attached later.
 - The hub admin page shows "update available" (it compares its version with the latest tag). **Update** writes a request file; a systemd path unit on the host runs `corner update` (same pattern as Clarence's reconnect bridge). Nothing updates on its own.
 - `corner update` keeps the previous tag and backup, and `corner rollback` restores both in one step.
 

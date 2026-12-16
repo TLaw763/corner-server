@@ -1,0 +1,17 @@
+# Keep the hub image build context small and free of local state.
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+.git
+.github
+.claude
+docs
+context
+inbox
+cli
+scripts
+core
+**/.env
+**/.env.*
+sites/examples/*/
+!sites/examples/modules/

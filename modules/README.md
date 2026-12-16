@@ -1,0 +1,14 @@
+# Modules
+
+One folder per module, named by its id, with a `module.toml` (ADR-0003 §1). Modules ported from Clarence land here in Phase 1 and 2 (`docs/roadmap.md`).
+
+```
+modules/<id>/
+  module.toml      id, version, requires/provides, settings schema, setup steps, [hub]
+  compose.yml      services, each with profiles: ["<id>"]
+  setup/           idempotent setup steps
+  hub/index.tsx    built-in hub part (optional): run `cli/bin/corner hub-registry` after adding one
+  README.md        what it does and what the household needs
+```
+
+Working examples (test-only): `sites/examples/modules/`. Check a module with `cli/bin/corner modules`.

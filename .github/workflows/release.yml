@@ -1,0 +1,90 @@
+name: Release
+
+# A release is a git tag v<VERSION> or v<VERSION>-<pre> (D-002, D-013), e.g.
+# v0.1.0 or v0.1.0-rc.1. It builds the hub image into the private GitHub
+# registry, then pulls it back and checks it runs.
+# Runs only on tags, to save Actions minutes (D-007).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/tlaw763/corner-hub
+
+jobs:
+  image:
+    name: Build and push hub image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches VERSION
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          core=$(cat VERSION)
+          version="${tag#v}"
+          if [[ ! $version =~ ^${core//./\\.}(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::tag $tag doesn't match VERSION $core (expected v$core or v$core-<pre>)"
+            exit 1
+          fi
+          tags="$IMAGE:$version"
+          if [[ $version == "$core" ]]; then   # a final release, not a pre-release
+            tags="$tags,$IMAGE:${core%.*},$IMAGE:latest"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          echo "image tags: $tags"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: hub/Dockerfile
+          platforms: linux/amd64        # the installs are Intel iMacs
+          push: true
+          tags: ${{ steps.version.outputs.tags }}
+          build-args: VERSION=${{ steps.version.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  verify:
+    name: Pull the image and check it runs
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull by digest, run against an example site
+        env:
+          REF: ${{ env.IMAGE }}@${{ needs.image.outputs.digest }}
+          VERSION: ${{ needs.image.outputs.version }}
+        run: bash scripts/ci-image-check.sh "$REF" "$VERSION"
