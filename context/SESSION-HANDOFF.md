@@ -11,7 +11,7 @@
 ## First thing next session
 
 1. T-020 merged 2026-12-17 18:23 UTC as `1005cdf` ("Merge done"). The owner still has to run `docs/install/03-core.md` on brook (checked 2026-12-17: `/srv/media` not made yet); ask for the results and record them in PR #8, here and the tracker (T-020 owner-test → done).
-2. T-021 slice plan `docs/phases/T-021-storage-plan.md` (draft, narrowed by D-020: system disk; pool/mover/add-a-drive → T-029) waits for the owner's OK. Once approved: `git switch main && git pull --ff-only && git switch -c feat/T-021-storage`.
+2. T-021 slice plan `docs/phases/T-021-storage-plan.md` (draft, narrowed by D-020: system disk; pool/mover/add-a-drive → T-029) approved 2026-12-17 ("Continue the build"). In progress: `git switch main && git pull --ff-only && git switch -c feat/T-021-storage`.
 3. Ask the owner to confirm package `corner-hub` is **Private** on GitHub (Packages tab): the gh token here lacks `read:packages`.
 4. T-018 (any time): GitHub Actions off Node 20 (release run warned).
 5. T-012 only when the owner has a network cable.

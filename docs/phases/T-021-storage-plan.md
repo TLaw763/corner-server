@@ -1,6 +1,6 @@
 # Slice plan: T-021 storage on brook (system disk)
 
-> Draft 2026-12-17, waits for the owner's OK. Phase 1 slice 2 ([Phase 1 plan](01-core-media-plan.md)). Narrowed by D-020: media on brook's system disk; the two-tier pool, mover and add-a-drive move to T-029 (waits for a drive).
+> Approved 2026-12-17, owner: "Continue the build". Phase 1 slice 2 ([Phase 1 plan](01-core-media-plan.md)). Narrowed by D-020: media on brook's system disk; the two-tier pool, mover and add-a-drive move to T-029 (waits for a drive).
 
 - **Tracker item / phase:** T-021 · Phase 1
 - **Decisions it depends on:** D-003 (data in `/srv/corner`, media paths from `site.toml`), D-018 (root steps are commands the owner runs), D-020 (system disk), ADR-0003 (module contract: amended here, see Changes). All Accepted.

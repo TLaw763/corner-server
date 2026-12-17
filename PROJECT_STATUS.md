@@ -18,7 +18,7 @@
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
 1. Owner: run `docs/install/03-core.md` on brook (core services up)
-2. T-021 storage (system disk, D-020): plan waits for the owner's OK
+2. T-021 storage (system disk, D-020): in progress, plan approved 2026-12-17
 3. Owner: check `corner-hub` package is Private on GitHub
 
 ## Waiting on the owner (at home)

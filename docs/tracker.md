@@ -19,7 +19,7 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 |---|---|---|---|---|---|---|---|
 | T-006 | Release workflow: build hub image to private GHCR on tag | build | P1 | done | Both | D-002, [releases](process/releases.md) | test tag v0.1.0-rc.1 released 2026-12-17 (run 50102519044): ghcr.io/tlaw763/corner-hub:0.1.0-rc.1 pushed, pulled back and ran |
 | T-012 | Run `core/host/network-to-nm.sh` on brook (Wi-Fi → NetworkManager), then plug in Ethernet | chore | P2 | blocked | Owner | [install 02 §3](install/02-host.md) | 2026-12-16 owner: "hold off on 1 until i get a cable" — waits for a network cable |
-| T-021 | Storage on brook (D-020: system disk): media folder tree per module, `corner doctor` storage checks, Samba share of the media folder | feat | P1 | planned | AI | [plan](phases/T-021-storage-plan.md) | slice 2; plan waits for owner OK |
+| T-021 | Storage on brook (D-020: system disk): media folder tree per module, `corner doctor` storage checks, Samba share of the media folder | feat | P1 | in progress | AI | [plan](phases/T-021-storage-plan.md) | slice 2; plan approved 2026-12-17 |
 | T-029 | Two-tier pool (mergerfs), nightly mover, add-a-drive (from Clarence, inventory §2) | feat | P3 | blocked | AI | D-020 | waits for a second drive in brook (owner will say) |
 | T-020 | Core services + `corner up/down/status` (+ T-017): merged 2026-12-17 `1005cdf`; owner runs `docs/install/03-core.md` on brook | feat | P1 | owner-test | Owner | PR #8 | results go in PR #8 and the handoff |
 | T-022 | Hub login with Jellyfin, sessions, SQLite with numbered migrations | feat | P1 | planned | AI | [Phase 1 plan](phases/01-core-media-plan.md) | slice 3 |
