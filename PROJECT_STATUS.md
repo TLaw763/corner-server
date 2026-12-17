@@ -17,14 +17,13 @@
 - Nothing open.
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. Phase 0 exit gate: owner's inventory review (T-002) and D-005, then mark Phase 0 done
+1. Phase 0 exit gate: owner's inventory review (T-002), then mark Phase 0 done (D-005 accepted 2026-12-17)
 2. Plan Phase 1: core + media on brook, hub in compose (T-017)
 3. Follow-up PR: GitHub Actions off Node 20
 
 ## Waiting on the owner (at home)
 - Review `docs/inventory.md` (T-002)
 - T-012: Wi-Fi → NetworkManager on brook once a network cable is there
-- D-005 testing strategy: accept or adjust
 
 ## Known risks
 - Hub parity: Clarence's hub can only switch once every feature it uses is ported; its assistant keeps adding features meanwhile.

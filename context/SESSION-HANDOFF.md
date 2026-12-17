@@ -10,7 +10,7 @@
 
 ## First thing next session
 
-1. Phase 0 exit check (`docs/roadmap.md`): build items T-003..T-006 and T-015 are done. Left for the gate: owner reviews `docs/inventory.md` (T-002, status owner-test) and accepts or adjusts D-005. Ask for both; once done, mark Phase 0 complete and plan Phase 1 (core + media on brook, hub in compose, T-017).
+1. Phase 0 exit check (`docs/roadmap.md`): build items T-003..T-006 and T-015 are done. D-005 Accepted 2026-12-17 (`6477135`). Left for the gate: owner reviews `docs/inventory.md` (T-002, status owner-test). Ask for it; once done, mark Phase 0 complete and plan Phase 1 (core + media on brook, hub in compose, T-017).
 2. Ask the owner to confirm package `corner-hub` is **Private** on GitHub (Packages tab): the gh token here lacks `read:packages`.
 3. Small follow-up PR (any time): bump `actions/checkout@v4` / `actions/setup-python@v5` off Node 20 (release run warned).
 4. T-012 only when the owner has a network cable.
@@ -33,7 +33,8 @@
 - The hub reaching a plugin by service name in compose (Phase 1; the hub isn't in compose yet). Owner checklist in PR #7 for brook after Phase 1.
 
 **Owner decisions**
-- None this session (the T-015 plan was already approved).
+- PR #7 merged: "Merge done".
+- D-005 testing strategy, option A (layers 1+2 in CI = verified; brook checklists; no browser tests yet): "We can proceed with your recomendation." Recorded in the register and `docs/process/testing-and-verification.md`.
 
 **Notes**
 - A test script's exit trap under `set -e` stopped early (a false `[[ … ]] &&` at the end of a function) and left the hub running; the next runs silently tested the old build. Fixed with plain ifs and a "port already in use" guard (gotchas).
