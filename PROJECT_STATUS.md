@@ -14,11 +14,11 @@
 | **Repo** | https://github.com/TLaw763/corner-server (private) |
 
 ## In flight
-- PR #8 T-020 core services + `corner up` (+ T-017): CI green, review fixes in, waits for the owner's merge
+- Nothing open. T-020 merged (`1005cdf`), waits for the owner's run of install 03 on brook.
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. Merge PR #8, then the owner runs `docs/install/03-core.md` on brook
-2. T-021 storage on brook (slice plan first; which disk is the media drive?)
+1. Owner: run `docs/install/03-core.md` on brook (core services up)
+2. T-021 storage (system disk, D-020): plan waits for the owner's OK
 3. Owner: check `corner-hub` package is Private on GitHub
 
 ## Waiting on the owner (at home)

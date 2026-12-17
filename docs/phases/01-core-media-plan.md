@@ -51,7 +51,7 @@ Not in Phase 1 (Phase 2, roadmap): games modules, `tv-samsung`, `launcher-androi
 
 ## Checks
 - **Data or schema changes:** `hub.json` moves to `<data>/hub/`. No install runs the hub yet, so nothing to migrate; render removes a stale `<data>/hub.json`.
-- **Security:** the hub mounts only its own folder read-only; it never sees `.env`. No Docker socket in any core container (Homepage without it, as on Clarence). Ports on the LAN only (host firewall allows private ranges, `core/host/setup.sh`). GHCR token read-only, stored by Docker, never printed.
+- **Security:** the hub mounts only its own folder read-only; it never sees `.env`. No Docker socket in any core container (Homepage without it, as on Clarence). Ports Docker publishes bypass ufw (noted in `core/host/setup.sh`): they answer on every network brook is on. Fine on the home LAN while the router forwards nothing to brook; *corrected 2026-12-17: this said "LAN only" before.* GHCR token read-only, stored by Docker, never printed.
 - **Platforms:** brook (Debian 13, Docker, Compose 5.8.1); CI (ubuntu-latest). The Fedora laptop can't run `corner up` (no Compose provider); its unit tests use a fake runner.
 - **Effect on existing users:** brook only; Clarence untouched (R-004/R-005).
 

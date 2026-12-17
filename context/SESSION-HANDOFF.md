@@ -10,8 +10,8 @@
 
 ## First thing next session
 
-1. PR #8 (T-020 core compose + `corner up`): if not merged, give `gh pr merge 8 --squash --delete-branch -R TLaw763/corner-server` after `gh pr view 8 --json mergeable`. After the merge: record the SHA (tracker T-020 → owner-test), then the owner runs `docs/install/03-core.md` on brook (copy files, `sudo install -d … /srv/media`, classic token with only `read:packages` + `docker login ghcr.io`, site.toml with `hub_tag = "0.1.0-rc.1"`, `corner up`); record results in PR #8 and here.
-2. Next slice: T-021 storage on brook. Write its short slice plan in `docs/phases/` from the Phase 1 plan row and get the owner's OK first. Ask the owner about the media drive (which disk, mounted where) before planning.
+1. T-020 merged 2026-12-17 18:23 UTC as `1005cdf` ("Merge done"). The owner still has to run `docs/install/03-core.md` on brook (checked 2026-12-17: `/srv/media` not made yet); ask for the results and record them in PR #8, here and the tracker (T-020 owner-test → done).
+2. T-021 slice plan `docs/phases/T-021-storage-plan.md` (draft, narrowed by D-020: system disk; pool/mover/add-a-drive → T-029) waits for the owner's OK. Once approved: `git switch main && git pull --ff-only && git switch -c feat/T-021-storage`.
 3. Ask the owner to confirm package `corner-hub` is **Private** on GitHub (Packages tab): the gh token here lacks `read:packages`.
 4. T-018 (any time): GitHub Actions off Node 20 (release run warned).
 5. T-012 only when the owner has a network cable.
@@ -41,6 +41,7 @@
 - PR #7 merged: "Merge done".
 - T-002 inventory: "inventory OK". Phase 0 gate accepted with carry-overs (`docs/phases/00-phase-gate.md`).
 - Phase 1 plan: "looks good proceed :)" (2026-12-17).
+- PR #8 merged: "Merge done". Storage: "use the system disk, if there is a new drive I will let you know." → D-020.
 - D-005 testing strategy, option A (layers 1+2 in CI = verified; brook checklists; no browser tests yet): "We can proceed with your recomendation." Recorded in the register and `docs/process/testing-and-verification.md`.
 
 **Notes**
