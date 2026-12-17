@@ -18,7 +18,7 @@
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
 1. Owner: run `docs/install/03-core.md` on brook (core services up)
-2. T-021 storage (system disk, D-020): in progress, plan approved 2026-12-17
+2. T-021 storage (system disk, D-020): PR #9 ready for merge 2026-12-17 (CI green, review fixed); install 04 (`corner doctor`, Samba) after install 03
 3. Owner: check `corner-hub` package is Private on GitHub
 
 ## Waiting on the owner (at home)
