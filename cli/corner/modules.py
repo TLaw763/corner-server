@@ -16,14 +16,18 @@ KINDS = ("module", "hardware", "core")
 _TOP_KEYS = {
     "id", "name", "version", "kind", "core", "summary",
     "requires", "optional", "provides", "conflicts",
-    "compose", "settings", "detect", "setup", "hub", "db", "host",
+    "compose", "settings", "detect", "setup", "hub", "db", "host", "storage",
 }
 _TABLE_KEYS = {
     "compose": {"file", "ports"},
     "hub": {"mode", "entry", "api_aliases", "url", "panels"},
     "db": {"migrations"},
     "host": {"units"},
+    "storage": {"media"},
 }
+# A media folder a module needs, relative to the install's media_dir (T-021):
+# plain names joined by "/", no "." or "..".
+_MEDIA_FOLDER = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9._ -]*(/[A-Za-z0-9_-][A-Za-z0-9._ -]*)*$")
 _SETUP_KEYS = {"id", "run", "interactive", "root"}
 _DETECT_METHODS = {"mdns", "ssdp", "http", "tcp", "mac-vendor"}
 # A service module's address inside the compose network (D-019): plain http to
@@ -54,6 +58,7 @@ class Module:
     hub: dict = field(default_factory=dict)
     db: dict = field(default_factory=dict)
     host: dict = field(default_factory=dict)
+    media: list = field(default_factory=list)      # [storage] media: folders under media_dir
 
     @property
     def schema(self):
@@ -136,6 +141,16 @@ def load_module(folder: Path) -> Module:
     ):
         p.add(where, "[compose] 'ports' must be a list of port numbers or \"{setting.key}\"")
         ports = []
+
+    storage = data.get("storage", {}) if isinstance(data.get("storage"), dict) else {}
+    media = storage.get("media", [])
+    if not isinstance(media, list) or not all(isinstance(m, str) for m in media):
+        p.add(where, "[storage] 'media' must be a list of folder names like [\"tv\", \"downloads/tv\"]")
+        media = []
+    for item in media:
+        if not _MEDIA_FOLDER.match(item) or any(part in (".", "..") or part != part.strip() for part in item.split("/")):
+            p.add(where, f"[storage] media folder '{item}' must be a plain relative path like \"downloads/tv\" "
+                         "(no leading /, no . or .., no spaces at either end of a name)")
 
     settings = data.get("settings", [])
     if not isinstance(settings, list):
@@ -226,7 +241,7 @@ def load_module(folder: Path) -> Module:
         id=mid, name=data["name"], version=data["version"], kind=kind, core=core,
         summary=data["summary"], path=folder.resolve(), compose_file=compose_file,
         ports=ports, settings=settings, detect=detect, setup=setup,
-        hub=hub, db=data.get("db", {}), host=data.get("host", {}), **lists,
+        hub=hub, db=data.get("db", {}), host=data.get("host", {}), media=media, **lists,
     )
 
 

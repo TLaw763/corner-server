@@ -16,8 +16,9 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import doctor as doc
 from .errors import CornerError
-from .render import address, host_facts, render
+from .render import address, host_facts, plan, render, render_plan
 
 HEALTH_WAIT = 300  # seconds; Jellyfin's first start on an i3 is slow
 
@@ -54,8 +55,10 @@ def parse_ps(text):
     if not text:
         return []
     if text.startswith("["):
-        return json.loads(text)
-    return [json.loads(line) for line in text.splitlines() if line.strip()]
+        rows = json.loads(text)
+    else:
+        rows = [json.loads(line) for line in text.splitlines() if line.strip()]
+    return [row for row in rows if isinstance(row, dict)]   # one row per container; anything else is noise
 
 
 def service_state(row):
@@ -177,10 +180,38 @@ def addresses(config, hostname):
     return [(label, address(hostname, by_service[s])) for s, label in CORE_SERVICES if s in by_service]
 
 
+def make_media_folders(ordered, values):
+    """The media folders enabled modules need ([storage] media), made as this user."""
+    media = doc.media_dir(values)
+    made = []
+    if media is None:
+        return made
+    folders = doc.media_folders(ordered, values)
+    blocked = sorted({p for f in folders for p in doc.blockers(media, f)})
+    if blocked:
+        raise CornerError([f"{b} is a file or a broken link where a media folder is needed: move it away"
+                           for b in blocked])
+    for folder in sorted(folders):
+        target = media / folder
+        if not target.is_dir():
+            target.mkdir(parents=True, exist_ok=True)
+            made.append(target)
+    return made
+
+
 def up(site, search_paths, *, pull=False, timeout=HEALTH_WAIT, runner=run, probe=port_in_use,
-       say=print, sleep=time.sleep, clock=time.monotonic):
-    """Render, prepare, start and wait. Returns the service rows."""
-    render(site, search_paths)
+       say=print, sleep=time.sleep, clock=time.monotonic, usage=None):
+    """Render, check storage, prepare, start and wait. Returns the service rows."""
+    _, ordered, values = render_plan(site, search_paths)
+    storage = doc.storage_checks(site, ordered, values, media_tree=False, **({"usage": usage} if usage else {}))
+    for finding in storage:
+        if finding.level == "warn":
+            say(finding.line())
+    failed = [f.message for f in storage if f.level == "fail"]
+    if failed:
+        raise CornerError(failed)
+    for folder in make_media_folders(ordered, values):
+        say(f"made folder {folder}")
     stack = Stack(site.path.parent)
     config = json.loads(compose_json(stack, runner, "config", "--format", "json"))
     services = sorted((config.get("services") or {}).keys())
@@ -206,6 +237,41 @@ def up(site, search_paths, *, pull=False, timeout=HEALTH_WAIT, runner=run, probe
     for name, url in addresses(config, host_facts()["hostname"]):
         say(f"{name:12} {url}")
     return rows
+
+
+def doctor(site, search_paths, *, runner=run, probe=port_in_use, say=print, usage=None,
+           docker_config=None):
+    """Check the install without changing anything. Returns 'ok', 'warn' or 'fail'.
+    Every check runs and prints its line, even when Docker is down."""
+    # Plugins' compose checks need Docker: they run below, as their own check.
+    ordered, values = plan(site, search_paths, check_plugins=False)
+    findings = doc.storage_checks(site, ordered, values, **({"usage": usage} if usage else {}))
+    docker_ok, detail = doc.docker_reachable(runner)
+    findings += doc.docker_checks(values, runner, reachable=(docker_ok, detail),
+                                  **({"docker_config": docker_config} if docker_config else {}))
+    if docker_ok:
+        plugins_dir = (site.data_dir / "modules").resolve()
+        if any(m.path.parent == plugins_dir for m in ordered):
+            try:
+                plan(site, search_paths)
+                findings.append(doc.Finding("ok", "installed plugins pass their checks"))
+            except CornerError as exc:
+                findings += [doc.Finding("fail", line) for line in exc.problems]
+        ours = set()
+        stack = Stack(site.path.parent)
+        if (stack.out_dir / "compose.generated.yml").is_file():
+            code, out = runner(stack.cmd("ps", "--format", "json"))
+            if code == 0:
+                ours = our_ports(parse_ps(out))
+        findings += doc.port_checks(ordered, values, ours, probe)
+    else:
+        findings.append(doc.Finding("warn", "ports and plugins not checked: they need Docker"))
+    for finding in findings:
+        say(finding.line())
+    result = doc.worst(findings)
+    say({"ok": "all good", "warn": "works, with warnings above",
+         "fail": "fix the FAIL lines above, then run corner doctor again"}[result])
+    return result
 
 
 def down(site, runner=run, say=print):

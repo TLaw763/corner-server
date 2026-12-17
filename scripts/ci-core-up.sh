@@ -32,16 +32,20 @@ check() {  # check <message> <command…>
 }
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 
-for p in $hub_port $jellyfin_port $homepage_port $kuma_port; do
+for p in $hub_port $jellyfin_port $homepage_port $kuma_port 18090; do
   if curl -s -o /dev/null "http://127.0.0.1:$p/"; then echo "port $p is already in use"; exit 1; fi
 done
 
-mkdir -p "$data" "$tmp/media/tv"
+mkdir -p "$data" "$tmp/media/tv" "$tmp/modules"
+# Only example-web as a checkout module: example-plugin must stay an *installed* plugin
+# (install refuses an id the checkout already has).
+cp -r sites/examples/modules/example-web "$tmp/modules/"
 cat > "$data/site.toml" <<EOF
 [site]
 name = "CI core"
 data_dir = "$data"
 compose_project = "$project"
+module_paths = ["$tmp/modules"]
 
 [core]
 hub_image = "${image%:*}"
@@ -51,6 +55,11 @@ jellyfin_port = $jellyfin_port
 homepage_port = $homepage_port
 kuma_port = $kuma_port
 media_dir = "$tmp/media"
+min_free_gb = 1      # CI runners have little disk; the defaults (10 / 60) are for real installs
+warn_free_gb = 1
+
+[modules.example-web]   # a built-in example module with media folders ([storage], T-021)
+web.port = 18090
 EOF
 
 echo "== install the example plugin, then corner up"
@@ -63,12 +72,23 @@ check "hub health lists the plugin" grep -q '"services":\[{"id":"example-plugin"
 check "hub reaches the plugin by service name (/m/example-plugin/panel → 200)" test "$(code "http://127.0.0.1:$hub_port/m/example-plugin/panel")" = 200
 check "hub home frames the plugin" grep -q 'src="/m/example-plugin/panel"' <<<"$(curl -s "http://127.0.0.1:$hub_port/")"
 # 200 with "Healthy" or "Degraded" (ASP.NET health checks; a fresh, unconfigured Jellyfin may say Degraded).
+# Docker can call it healthy while /health still says "loading" (seen in CI): wait up to 60 s.
+for _ in $(seq 1 30); do
+  if [ "$(code "http://127.0.0.1:$jellyfin_port/health")" = 200 ]; then break; fi
+  sleep 2
+done
 jelly_body=$(curl -s "http://127.0.0.1:$jellyfin_port/health")
 check "Jellyfin /health → 200 (says: $jelly_body)" test "$(code "http://127.0.0.1:$jellyfin_port/health")" = 200
 check "Homepage answers on localhost (allowed host)" test "$(code "http://localhost:$homepage_port/")" = 200
 check "Homepage shows the generated tile" grep -q 'Jellyfin' "$data/homepage/services.yaml"
 check "Uptime Kuma answers" bash -c '[[ $(curl -s -o /dev/null -w "%{http_code}" "$1") =~ ^(200|302)$ ]]' _ "http://127.0.0.1:$kuma_port/"
 check "corner status: all running" cli/bin/corner status --site "$data/site.toml"
+
+echo "== storage (T-021)"
+check "corner up made example-web's media folders" test -d "$tmp/media/web" -a -d "$tmp/media/downloads/web"
+check "media folders belong to this user" test "$(stat -c %u "$tmp/media/downloads/web")" = "$(id -u)"
+check "corner doctor passes" cli/bin/corner doctor --site "$data/site.toml"
+check "example-web serves" test "$(code "http://127.0.0.1:18090/")" != 000
 
 echo "== what the hub container sees"
 hub_ls=$(docker compose -p "$project" exec -T hub ls -A /data)

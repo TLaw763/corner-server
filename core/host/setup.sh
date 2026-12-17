@@ -5,6 +5,7 @@
 #   sudo ./core/host/setup.sh firewall docker  # only the named steps
 #
 # Steps (in order): packages, system, firewall, docker, tailscale.
+# Optional, by name only: samba (share the media folder on the LAN, T-021).
 # Every step is safe to run again. Nothing here is tied to one household or
 # network: the firewall allows the private address ranges, so a machine can be
 # set up in one place and moved. Narrow it with LAN_CIDRS="192.168.10.0/24".
@@ -16,6 +17,8 @@ set -euo pipefail
 ALL_STEPS=(packages system firewall docker tailscale)
 LAN_CIDRS="${LAN_CIDRS:-10.0.0.0/8 172.16.0.0/12 192.168.0.0/16}"
 CORNER_DATA="${CORNER_DATA:-/srv/corner}"
+CORNER_MEDIA="${CORNER_MEDIA:-/srv/media}"
+HOST_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOG_DIR=/var/log/corner
 ADMIN_USER="${SUDO_USER:-}"
 
@@ -152,10 +155,37 @@ step_tailscale() {
   echo "log in later, with the account of whoever looks after this install: sudo tailscale up"
 }
 
+step_samba() {
+  say "samba: share $CORNER_MEDIA as 'media' (LAN only, sambashare members, no guests)"
+  [[ -n "$ADMIN_USER" ]] || die "run with sudo from the install's user account (SUDO_USER is empty)"
+  [[ -d "$CORNER_MEDIA" ]] || die "$CORNER_MEDIA doesn't exist: make it first (docs/install/03-core.md §2)"
+  DEBIAN_FRONTEND=noninteractive apt-get install -y samba
+  local group conf=/etc/samba/smb.conf
+  group="$(id -gn "$ADMIN_USER")"
+  # Keep Debian's own file once, the first time.
+  [[ -f "$conf.debian" || ! -f "$conf" ]] || cp -p "$conf" "$conf.debian"
+  sed -e "s|@MEDIA@|$CORNER_MEDIA|" -e "s|@USER@|$ADMIN_USER|" -e "s|@GROUP@|$group|" \
+    "$HOST_DIR/smb.conf" > "$conf.new"
+  testparm -s "$conf.new" >/dev/null || die "the generated smb.conf doesn't pass testparm; $conf left unchanged"
+  mv "$conf.new" "$conf"
+  getent group sambashare >/dev/null || groupadd --system sambashare
+  usermod -aG sambashare "$ADMIN_USER"
+  local cidr
+  for cidr in $LAN_CIDRS; do
+    ufw allow from "$cidr" to any port 445 proto tcp comment 'corner: Samba (LAN)'
+  done
+  systemctl disable --now nmbd 2>/dev/null || true   # no NetBIOS: SMB2 over 445 + mDNS names
+  systemctl enable smbd
+  systemctl restart smbd
+  echo "next, set $ADMIN_USER's Samba password (asked twice, never stored in the repo):"
+  echo "  sudo smbpasswd -a $ADMIN_USER"
+  echo "then open smb://$(hostname).local/media in Files"
+}
+
 steps=("$@")
 [[ ${#steps[@]} -gt 0 ]] || steps=("${ALL_STEPS[@]}")
 for s in "${steps[@]}"; do
-  declare -F "step_$s" >/dev/null || die "unknown step '$s' (steps: ${ALL_STEPS[*]})"
+  declare -F "step_$s" >/dev/null || die "unknown step '$s' (steps: ${ALL_STEPS[*]} samba)"
 done
 for s in "${steps[@]}"; do
   "step_$s"

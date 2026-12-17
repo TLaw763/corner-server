@@ -7,6 +7,9 @@ kind = "core"
 core = ">=0.1 <1.0"
 summary = "The hub, Jellyfin, Homepage and Uptime Kuma."
 
+[storage]
+media = []   # the core reads media_dir as a whole; modules add their folders
+
 [compose]
 file = "compose.yml"
 ports = ["{hub_port}", "{jellyfin_port}", "{homepage_port}", "{kuma_port}"]
@@ -44,6 +47,22 @@ key = "media_dir"
 type = "path"
 label = "Media folder (Jellyfin reads it; must exist)"
 default = "/srv/media"
+step = "Core"
+
+[[settings]]
+key = "warn_free_gb"
+type = "int"
+label = "Warn when a disk has less free space than this (GB)"
+default = 60
+validate = { min = 1, max = 100000 }
+step = "Core"
+
+[[settings]]
+key = "min_free_gb"
+type = "int"
+label = "corner up refuses to start below this much free space (GB); the OS needs room too"
+default = 10
+validate = { min = 1, max = 100000 }
 step = "Core"
 
 [[settings]]
