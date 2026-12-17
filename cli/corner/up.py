@@ -55,8 +55,10 @@ def parse_ps(text):
     if not text:
         return []
     if text.startswith("["):
-        return json.loads(text)
-    return [json.loads(line) for line in text.splitlines() if line.strip()]
+        rows = json.loads(text)
+    else:
+        rows = [json.loads(line) for line in text.splitlines() if line.strip()]
+    return [row for row in rows if isinstance(row, dict)]   # one row per container; anything else is noise
 
 
 def service_state(row):
@@ -184,7 +186,12 @@ def make_media_folders(ordered, values):
     made = []
     if media is None:
         return made
-    for folder in sorted(doc.media_folders(ordered, values)):
+    folders = doc.media_folders(ordered, values)
+    blocked = sorted({p for f in folders for p in doc.blockers(media, f)})
+    if blocked:
+        raise CornerError([f"{b} is a file or a broken link where a media folder is needed: move it away"
+                           for b in blocked])
+    for folder in sorted(folders):
         target = media / folder
         if not target.is_dir():
             target.mkdir(parents=True, exist_ok=True)
@@ -196,7 +203,7 @@ def up(site, search_paths, *, pull=False, timeout=HEALTH_WAIT, runner=run, probe
        say=print, sleep=time.sleep, clock=time.monotonic, usage=None):
     """Render, check storage, prepare, start and wait. Returns the service rows."""
     _, ordered, values = render_plan(site, search_paths)
-    storage = doc.storage_checks(site, ordered, values, **({"usage": usage} if usage else {}))
+    storage = doc.storage_checks(site, ordered, values, media_tree=False, **({"usage": usage} if usage else {}))
     for finding in storage:
         if finding.level == "warn":
             say(finding.line())
@@ -234,18 +241,31 @@ def up(site, search_paths, *, pull=False, timeout=HEALTH_WAIT, runner=run, probe
 
 def doctor(site, search_paths, *, runner=run, probe=port_in_use, say=print, usage=None,
            docker_config=None):
-    """Check the install without changing anything. Returns 'ok', 'warn' or 'fail'."""
-    ordered, values = plan(site, search_paths)
+    """Check the install without changing anything. Returns 'ok', 'warn' or 'fail'.
+    Every check runs and prints its line, even when Docker is down."""
+    # Plugins' compose checks need Docker: they run below, as their own check.
+    ordered, values = plan(site, search_paths, check_plugins=False)
     findings = doc.storage_checks(site, ordered, values, **({"usage": usage} if usage else {}))
-    findings += doc.docker_checks(values, runner, **({"docker_config": docker_config} if docker_config else {}))
-    ours = set()
-    stack = Stack(site.path.parent)
-    if (stack.out_dir / "compose.generated.yml").is_file() and not any(
-            f.level == "fail" and "Docker" in f.message for f in findings):
-        code, out = runner(stack.cmd("ps", "--format", "json"))
-        if code == 0:
-            ours = our_ports(parse_ps(out))
-    findings += doc.port_checks(ordered, values, ours, probe)
+    docker_ok, detail = doc.docker_reachable(runner)
+    findings += doc.docker_checks(values, runner, reachable=(docker_ok, detail),
+                                  **({"docker_config": docker_config} if docker_config else {}))
+    if docker_ok:
+        plugins_dir = (site.data_dir / "modules").resolve()
+        if any(m.path.parent == plugins_dir for m in ordered):
+            try:
+                plan(site, search_paths)
+                findings.append(doc.Finding("ok", "installed plugins pass their checks"))
+            except CornerError as exc:
+                findings += [doc.Finding("fail", line) for line in exc.problems]
+        ours = set()
+        stack = Stack(site.path.parent)
+        if (stack.out_dir / "compose.generated.yml").is_file():
+            code, out = runner(stack.cmd("ps", "--format", "json"))
+            if code == 0:
+                ours = our_ports(parse_ps(out))
+        findings += doc.port_checks(ordered, values, ours, probe)
+    else:
+        findings.append(doc.Finding("warn", "ports and plugins not checked: they need Docker"))
     for finding in findings:
         say(finding.line())
     result = doc.worst(findings)

@@ -72,6 +72,11 @@ check "hub health lists the plugin" grep -q '"services":\[{"id":"example-plugin"
 check "hub reaches the plugin by service name (/m/example-plugin/panel → 200)" test "$(code "http://127.0.0.1:$hub_port/m/example-plugin/panel")" = 200
 check "hub home frames the plugin" grep -q 'src="/m/example-plugin/panel"' <<<"$(curl -s "http://127.0.0.1:$hub_port/")"
 # 200 with "Healthy" or "Degraded" (ASP.NET health checks; a fresh, unconfigured Jellyfin may say Degraded).
+# Docker can call it healthy while /health still says "loading" (seen in CI): wait up to 60 s.
+for _ in $(seq 1 30); do
+  if [ "$(code "http://127.0.0.1:$jellyfin_port/health")" = 200 ]; then break; fi
+  sleep 2
+done
 jelly_body=$(curl -s "http://127.0.0.1:$jellyfin_port/health")
 check "Jellyfin /health → 200 (says: $jelly_body)" test "$(code "http://127.0.0.1:$jellyfin_port/health")" = 200
 check "Homepage answers on localhost (allowed host)" test "$(code "http://localhost:$homepage_port/")" = 200

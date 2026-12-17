@@ -377,3 +377,72 @@ class DoctorTests(UpBase):
     def test_doctor_writes_nothing(self):
         self.doctor()
         self.assertFalse((self.data / "corner.env").exists())
+
+
+class DoctorRobustnessTests(DoctorTests):
+    """Code review of PR #9: doctor must print every check even when Docker is
+    missing or down, and a file where a media folder belongs must not crash up."""
+
+    def test_docker_missing_or_no_permission_is_a_fail_line_not_a_crash(self):
+        cfg = self.root / "docker-config.json"
+        cfg.write_text("{}")
+
+        def runner(cmd, capture=True):
+            raise CornerError("Docker said 'permission denied': add this user to the docker group")
+        result = up_mod.doctor(self.site, [CORE], runner=runner, probe=lambda p: True, say=self.said.append,
+                               usage=fake_usage(400), docker_config=cfg)
+        self.assertEqual(result, "fail")
+        text = "\n".join(self.said)
+        self.assertIn("FAIL: Docker said 'permission denied'", text)
+        self.assertIn("free on the disk", text)                         # storage still checked
+        self.assertIn("ports and plugins not checked", text)
+        self.assertNotIn("in use by another program", text)            # no blame without Docker
+
+    def test_installed_plugin_with_docker_down_still_reports(self):
+        plugin = self.data / "modules" / "plug"
+        plugin.mkdir(parents=True)
+        (plugin / "module.toml").write_text(
+            'id = "plug"\nname = "P"\nversion = "1.0.0"\ncore = ">=0.1 <1.0"\nsummary = "p"\n'
+            '[compose]\nfile = "compose.yml"\n')
+        (plugin / "compose.yml").write_text('services:\n  plug:\n    image: x\n    profiles: ["plug"]\n')
+        self.site_path.write_text(self.site_path.read_text() + "\n[modules.plug]\n")
+        self.site = load_site(self.site_path)
+        paths = [CORE, self.data / "modules"]
+        cfg = self.root / "docker-config.json"
+        cfg.write_text("{}")
+        result = up_mod.doctor(self.site, paths, runner=lambda cmd, capture=True: (1, ""),
+                               probe=lambda p: False, say=self.said.append, usage=fake_usage(400), docker_config=cfg)
+        self.assertEqual(result, "fail")
+        self.assertIn("can't reach Docker", "\n".join(self.said))
+
+    def test_file_where_a_media_folder_belongs(self):
+        self.module("series", extra='\n[storage]\nmedia = ["tv", "downloads/tv"]\n')
+        self.site_path.write_text(self.site_path.read_text().replace(
+            "[core]", 'module_paths = ["../modules"]\n[core]', 1) + "\n[modules.series]\n")
+        self.site = load_site(self.site_path)
+        (self.media / "tv").write_text("copied in by mistake")
+        (self.media / "downloads").symlink_to(self.root / "nowhere")
+        clock = iter(range(0, 10_000, 3))
+        with self.assertRaises(CornerError) as ctx:
+            up_mod.up(self.site, [CORE, self.mods], runner=FakeDocker(self.config, [[]]), probe=lambda p: False,
+                      say=self.said.append, sleep=lambda s: None, clock=lambda: next(clock), usage=fake_usage(400))
+        self.assertEqual(len(ctx.exception.problems), 2)
+        self.assertTrue(all("move it away" in p for p in ctx.exception.problems))
+        self.said.clear()
+        cfg = self.root / "docker-config.json"
+        cfg.write_text("{}")
+        self.assertEqual(up_mod.doctor(self.site, [CORE, self.mods], runner=lambda c, capture=True: (0, "29\n"),
+                                       probe=lambda p: False, say=self.said.append, usage=fake_usage(400),
+                                       docker_config=cfg), "fail")
+        self.assertEqual(sum("move it away" in line for line in self.said), 2)
+
+    def test_up_does_not_warn_about_folders_it_is_about_to_make(self):
+        self.module("series", extra='\n[storage]\nmedia = ["tv"]\n')
+        self.site_path.write_text(self.site_path.read_text().replace(
+            "[core]", 'module_paths = ["../modules"]\n[core]', 1) + "\n[modules.series]\n")
+        self.site = load_site(self.site_path)
+        clock = iter(range(0, 10_000, 3))
+        up_mod.up(self.site, [CORE, self.mods], runner=FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin")]]),
+                  probe=lambda p: False, say=self.said.append, sleep=lambda s: None, clock=lambda: next(clock),
+                  usage=fake_usage(400))
+        self.assertFalse(any("not made yet" in line for line in self.said))

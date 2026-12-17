@@ -10,6 +10,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from .errors import CornerError
 from .modules import port_numbers
 from .render import CORE
 
@@ -46,9 +47,10 @@ def media_folders(ordered, values):
     return out
 
 
-def storage_checks(site, ordered, values, usage=shutil.disk_usage):
-    """Data folder, media folder, free space, and whether downloads and the
-    library share a filesystem (hardlinks)."""
+def storage_checks(site, ordered, values, usage=shutil.disk_usage, media_tree=True):
+    """Data folder, media folder, free space, and (media_tree) the modules'
+    media folders: made, really folders, and on one filesystem (hardlinks).
+    corner up leaves media_tree out: it makes those folders right after."""
     found = []
     core = values.get(CORE) or {}
     warn_free = core.get("warn_free_gb", WARN_FREE_GB) * GB
@@ -81,9 +83,12 @@ def storage_checks(site, ordered, values, usage=shutil.disk_usage):
         else:
             found.append(Finding("ok", f"{_gb(free)} free on the disk of {path}"))
 
-    if media is not None and media.is_dir():
+    if media_tree and media is not None and media.is_dir():
         folders = media_folders(ordered, values)
-        missing = sorted(f for f in folders if not (media / f).is_dir())
+        for path in sorted({p for f in folders for p in blockers(media, f)}):
+            found.append(Finding("fail", f"{path} is a file or a broken link where a media folder is needed: "
+                                         "move it away"))
+        missing = sorted(f for f in folders if not (media / f).exists() and not (media / f).is_symlink())
         if missing:
             found.append(Finding("warn", f"media folders not made yet: {', '.join(missing)} (corner up makes them)"))
         devices = {}
@@ -98,14 +103,34 @@ def storage_checks(site, ordered, values, usage=shutil.disk_usage):
     return found
 
 
-def docker_checks(values, runner, docker_config=Path.home() / ".docker" / "config.json"):
-    found = []
-    code, out = runner(["docker", "info", "--format", "{{.ServerVersion}}"])
+def blockers(media, folder):
+    """Paths on the way to media/folder that exist but aren't folders (a file
+    copied in over Samba, a broken link): mkdir would fail on them."""
+    out, path = [], Path(media)
+    for part in Path(folder).parts:
+        path = path / part
+        if (path.exists() or path.is_symlink()) and not path.is_dir():
+            out.append(path)
+            break
+    return out
+
+
+def docker_reachable(runner):
+    """(True, version) or (False, what to do). Never raises."""
+    try:
+        code, out = runner(["docker", "info", "--format", "{{.ServerVersion}}"])
+    except CornerError as exc:   # not installed, or permission denied (not in the docker group yet)
+        return False, exc.problems[0]
     if code != 0:
-        found.append(Finding("fail", "can't reach Docker: is it running, and is this user in the docker group? "
-                                     "(log out and in after host setup)"))
-    else:
-        found.append(Finding("ok", f"Docker {out.strip()}"))
+        return False, ("can't reach Docker: is it running, and is this user in the docker group? "
+                       "(log out and in after host setup)")
+    return True, out.strip()
+
+
+def docker_checks(values, runner, docker_config=Path.home() / ".docker" / "config.json", reachable=None):
+    found = []
+    ok, detail = reachable if reachable is not None else docker_reachable(runner)
+    found.append(Finding("ok", f"Docker {detail}") if ok else Finding("fail", detail))
     core = values.get(CORE) or {}
     image = core.get("hub_image", "")
     if image.startswith("ghcr.io/"):
