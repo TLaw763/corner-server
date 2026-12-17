@@ -13,7 +13,6 @@ import json
 import os
 import re
 import subprocess
-from pathlib import Path
 
 from .errors import CornerError
 from .modules import port_numbers, service_host
@@ -39,24 +38,48 @@ _VAR = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)")
 
 
 def referenced_vars(text):
-    """Variables a compose file interpolates; `$$` is a literal $ and doesn't count."""
+    """Variables a string interpolates; `$$` is a literal $ and doesn't count."""
     return set(_VAR.findall(text.replace("$$", "")))
 
 
-def check_raw(module, text):
-    """Checks on the file as written. Returns problems."""
+def _strings(value):
+    """Every key and string value in a parsed compose file."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield str(key)
+            yield from _strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+
+
+def check_raw(module, raw):
+    """Checks on Compose's view of the file *before* interpolation (`config
+    --no-interpolate --no-normalize`): YAML is parsed (flow style, quoting and
+    escapes can't hide anything), `include` and `extends` are merged in, and
+    `${…}` and `env_file` are still as written. Returns problems.
+    """
     out = []
     own = f"CORNER_{env_key(module.id)}__"
-    for var in sorted(referenced_vars(text)):
+    found = set()
+    for text in _strings(raw):
+        found |= referenced_vars(text)
+    for var in sorted(found):
         if var not in SITE_VARS and not var.startswith(own):
             out.append(f"uses ${{{var}}}: a plugin may only read its own settings ({own}…) and "
                        f"{', '.join(sorted(SITE_VARS))}; write $$ for a literal $")
-    if re.search(r"^\s+env_file\s*:", text, re.M):
-        out.append("uses 'env_file': a plugin gets its settings through ${CORNER_…} variables instead")
-    if re.search(r"^include\s*:", text, re.M):
-        out.append("uses 'include': a plugin's services must all be in its own compose file")
-    if re.search(r"^\s+extends\s*:", text, re.M):
-        out.append("uses 'extends': a plugin's services must all be in its own compose file")
+    for name, svc in sorted((raw.get("services") or {}).items()):
+        where = f"service '{name}'"
+        if svc.get("env_file"):
+            out.append(f"{where}: uses 'env_file': a plugin gets its settings through ${{CORNER_…}} variables instead")
+        env = svc.get("environment") or {}
+        bare = ([k for k, v in env.items() if v is None] if isinstance(env, dict)
+                else [e for e in env if isinstance(e, str) and "=" not in e])
+        for key in sorted(bare):
+            out.append(f"{where}: environment '{key}' has no value, so Docker would copy it from the "
+                       "server's environment; give it a value")
     return out
 
 
@@ -111,9 +134,16 @@ def check_compose(module, config, *, data_dir, project, allowed_ports):
             out.append(f"{where}: needs a prebuilt 'image'")
         if svc.get("profiles") != [module.id]:
             out.append(f"{where}: must have profiles: [\"{module.id}\"]")
-        for net in (svc.get("networks") or {}):
+        for net, attach in (svc.get("networks") or {}).items():
             if net != "default":
                 out.append(f"{where}: may only join the default network")
+            elif attach:
+                # aliases or fixed addresses could take another service's name on the shared network
+                out.append(f"{where}: network settings ({', '.join(sorted(attach))}) aren't allowed for a plugin")
+        env = svc.get("environment") or {}
+        if isinstance(env, dict):
+            for key in sorted(k for k, v in env.items() if v is None):
+                out.append(f"{where}: environment '{key}' has no value; give it one")
 
         for vol in svc.get("volumes") or []:
             kind, source = vol.get("type"), vol.get("source") or ""
@@ -185,8 +215,10 @@ def _env_text(value):
     return str(value)
 
 
-def compose_config(module, *, data_dir, site_name, values, project, docker="docker"):
+def compose_config(module, *, data_dir, site_name, values, project, raw=False, docker="docker"):
     """Run `docker compose config` on the module's file alone. Returns parsed JSON.
+
+    raw=True: the view before interpolation and normalisation (see check_raw).
 
     The environment is built from scratch (not the caller's), so the result
     doesn't depend on who runs it, and only the module's own settings exist.
@@ -206,6 +238,8 @@ def compose_config(module, *, data_dir, site_name, values, project, docker="dock
             env[env_name(module.id, key)] = "secret-placeholder"
     cmd = [docker, "compose", "--project-name", project, "--project-directory", str(module.path),
            "-f", str(module.compose_file), "config", "--format", "json"]
+    if raw:
+        cmd[-2:-2] = ["--no-interpolate", "--no-normalize"]  # after "config"
     try:
         result = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=60)
     except FileNotFoundError:
@@ -223,20 +257,49 @@ def compose_config(module, *, data_dir, site_name, values, project, docker="dock
         raise CornerError("`docker compose config` didn't return JSON; Docker Compose 2.20 or newer is needed")
 
 
-def check_plugin(module, *, data_dir, site_name, answers, loader=compose_config):
-    """Every compose check for an installed module. Raises CornerError listing all problems.
+def check_plugin(module, *, data_dir, site_name, answers, loader=None):
+    """Every compose check for an installed module. Raises CornerError listing
+    all problems; returns Compose's (normalised) view of its file.
 
-    `loader` runs Docker; tests pass a fake.
+    `loader` runs Docker (default compose_config); tests pass a fake.
     """
+    loader = loader or compose_config
     where = f"module '{module.id}'"
     if module.compose_file is None:
-        return  # nothing runs, nothing to check
-    problems = [f"{where}: {line}" for line in check_raw(module, Path(module.compose_file).read_text(encoding="utf-8"))]
+        raise CornerError(f"{where}: a plugin needs a [compose] file")
     values = check_values(module, answers)
     project = f"corner-check-{module.id}"
-    config = loader(module, data_dir=data_dir, site_name=site_name, values=values, project=project)
+    kw = dict(data_dir=data_dir, site_name=site_name, values=values, project=project)
+    problems = [f"{where}: {line}" for line in check_raw(module, loader(module, raw=True, **kw))]
+    if problems:
+        # Stop here: the normalised view would read env files and fill in values.
+        raise CornerError(problems)
+    config = loader(module, **kw)
     allowed = set(port_numbers(module, values))
     problems += [f"{where}: {line}" for line in
                  check_compose(module, config, data_dir=data_dir, project=project, allowed_ports=allowed)]
     if problems:
         raise CornerError(problems)
+    return config
+
+
+def names_in_use(modules, *, data_dir, site_name, loader=None):
+    """Service and volume names other modules' compose files use: they share one
+    compose project with a plugin (compose.generated.yml includes them all).
+    Modules whose file Compose can't read are skipped (they are checked elsewhere)."""
+    loader = loader or compose_config
+    services, volumes = {}, {}
+    for module in modules:
+        if module.compose_file is None:
+            continue
+        values = check_values(module, {})
+        try:
+            config = loader(module, data_dir=data_dir, site_name=site_name, values=values,
+                            project=f"corner-check-{module.id}")
+        except CornerError:
+            continue
+        for name in config.get("services") or {}:
+            services.setdefault(name, module.id)
+        for name in config.get("volumes") or {}:
+            volumes.setdefault(name, module.id)
+    return services, volumes

@@ -12,13 +12,13 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from corner import REPO_ROOT, install as install_mod
+from corner import REPO_ROOT, compose_rules, install as install_mod
 from corner.cli import main
 from corner.compose_rules import check_compose, check_plugin, check_raw, referenced_vars
 from corner.errors import CornerError
 from corner.install import check_installed, extract_zip, install, remove
 from corner.modules import load_module
-from corner.render import render
+from corner.render import plan, render
 from corner.site import load_site
 
 from tests.helpers import TempTree
@@ -40,13 +40,14 @@ default = 8080
 '''
 
 
-def fixture(name, module_dir, data_dir):
-    text = (FIXTURES / f"compose-{name}.json").read_text(encoding="utf-8")
+def fixture(name, module_dir, data_dir, raw=False):
+    text = (FIXTURES / f"compose-{name}{'.raw' if raw else ''}.json").read_text(encoding="utf-8")
     return json.loads(text.replace("@MODULE@", str(module_dir)).replace("@DATA@", str(data_dir)))
 
 
-def good_loader(module, *, data_dir, site_name, values, project):
-    """What Compose says about a well-behaved plugin with one service named after it."""
+def good_loader(module, *, data_dir, site_name, values, project, raw=False):
+    """What Compose says about a well-behaved plugin with one service named after it
+    (the same for the raw view: nothing in it is interpolated)."""
     return {
         "name": project,
         "networks": {"default": {"name": f"{project}_default", "ipam": {}}},
@@ -151,7 +152,7 @@ class ComposeRulesTests(TempTree):
         config = fixture("example-plugin", EXAMPLE, self.data)
         self.assertEqual(check_compose(module, config, data_dir=self.data,
                                        project="corner-check-example-plugin", allowed_ports=set()), [])
-        self.assertEqual(check_raw(module, (EXAMPLE / "compose.yml").read_text()), [])
+        self.assertEqual(check_raw(module, fixture("example-plugin", EXAMPLE, self.data, raw=True)), [])
 
     def test_bad_plugin_refused_for_each_reason(self):
         folder = self.module("bad", '[compose]\nports = [8099]\n', compose=False)
@@ -184,19 +185,34 @@ class ComposeRulesTests(TempTree):
         self.assertIn("top-level 'secrets'", text)
 
     def test_raw_checks(self):
-        module = load_module(self.module("my-app"))
+        """Recorded on brook from a compose file using flow style, a quoted key,
+        a YAML escape (\\u0024), include, extends and a bare environment entry."""
+        folder = self.module("sneaky", compose=False)
+        module = load_module(folder)
         self.assertEqual(referenced_vars("a: $$HOME ${CORNER_DATA} $X"), {"CORNER_DATA", "X"})
-        problems = check_raw(module, "include:\n  - x.yml\nservices:\n  a:\n    extends:\n      file: b.yml\n"
-                                     "    env_file: /srv/corner/.env\n    environment:\n"
-                                     "      A: ${CORNER_TV_SAMSUNG__PASSWORD}\n      B: ${CORNER_MY_APP__KEY}\n"
-                                     "      C: $$literal\n      D: ${CORNER_SITE_NAME}\n")
-        text = "\n".join(problems)
-        self.assertIn("${CORNER_TV_SAMSUNG__PASSWORD}", text)
-        self.assertNotIn("uses ${CORNER_MY_APP__KEY}", text)
-        self.assertNotIn("uses ${CORNER_SITE_NAME}", text)
-        self.assertIn("'include'", text)
-        self.assertIn("'extends'", text)
-        self.assertIn("'env_file'", text)
+        text = "\n".join(check_raw(module, fixture("sneaky", folder, self.data, raw=True)))
+        self.assertIn("uses ${CORNER_TV_SAMSUNG__PASSWORD}", text)    # from the included/extended file
+        self.assertIn("uses ${CORNER_JELLYFIN__API_KEY}", text)       # hidden behind \\u0024
+        self.assertIn("service 'sneaky': uses 'env_file'", text)      # flow style, quoted key
+        self.assertIn("environment 'CORNER_TV_SAMSUNG__TOKEN' has no value", text)
+        self.assertNotIn("LITERAL", text)                              # $$ is a literal $
+        self.assertNotIn("uses ${CORNER_SNEAKY__CITY}", text)
+        self.assertNotIn("uses ${CORNER_DATA}", text)
+
+    def test_network_settings_and_valueless_env_refused(self):
+        module = load_module(self.module("p", SERVICE_HUB.format(mid="p")))
+        config = good_loader(module, data_dir=self.data, site_name="x", values={}, project="pr")
+        config["services"]["p"]["networks"]["default"] = {"aliases": ["hub"]}
+        config["services"]["p"]["environment"] = {"CORNER_TV__PW": None, "OK": "1"}
+        text = "\n".join(check_compose(module, config, data_dir=self.data, project="pr", allowed_ports=set()))
+        self.assertIn("network settings (aliases) aren't allowed", text)
+        self.assertIn("environment 'CORNER_TV__PW' has no value", text)
+        self.assertNotIn("'OK'", text)
+
+    def test_service_module_needs_compose_file(self):
+        folder = self.module("nc", SERVICE_HUB.format(mid="nc"), compose=False)
+        with self.assertRaisesRegex(CornerError, "needs a \\[compose\\] file"):
+            load_module(folder)
 
     def test_loader_gets_only_own_values_and_no_secrets(self):
         folder = self.module("p", SERVICE_HUB.format(mid="p") +
@@ -253,14 +269,14 @@ class InstallTests(TempTree):
         self.assertTrue((self.root / "data" / "site.toml.bak").is_file())
         self.assertEqual(self.site().enabled, ["weather"])
         out = io.StringIO()
-        with redirect_stdout(out):
+        with redirect_stdout(out), mock.patch.object(compose_rules, "compose_config", good_loader):
             self.assertEqual(main(["check", "--site", str(self.site_path)]), 0)
             self.assertEqual(main(["modules", "--site", str(self.site_path)]), 0)
         self.assertIn("weather 1.0.0", out.getvalue())
         self.assertIn("(installed plugin)", out.getvalue())
         # Enabling again leaves the file alone.
         lines = self.run_install(self.plugin(version="1.1.0"), upgrade=True, enable=True)
-        self.assertIn("already has [modules.weather]", "\n".join(lines))
+        self.assertIn("already turns on [modules.weather]", "\n".join(lines))
         self.assertEqual(self.site_path.read_text().count("[modules.weather]"), 1)
 
     def test_upgrade_keeps_previous(self):
@@ -360,6 +376,57 @@ class InstallTests(TempTree):
             remove("taken", self.site(), [self.repo])
         with self.assertRaisesRegex(CornerError, "no installed module"):
             remove("../data", self.site(), [self.repo])
+
+    def test_enable_refuses_a_turned_off_table(self):
+        self.site_path.write_text(self.site_path.read_text() + "\n[modules.weather]\nenabled = false\n")
+        with self.assertRaisesRegex(CornerError, "enabled = false"):
+            self.run_install(self.plugin(), enable=True)
+        lines = self.run_install(self.plugin(), upgrade=True)
+        self.assertIn("turn it on", lines[-1])
+
+    def test_name_clashes_with_other_modules(self):
+        self.run_install(self.plugin("weather"))
+
+        def as_service(name, volume=None):
+            def loader(module, **kw):
+                config = good_loader(module, **kw)
+                if module.id == "radar":
+                    config["services"] = {name: config["services"]["radar"]}
+                    if volume:
+                        config["volumes"] = {volume: {"name": f"{kw['project']}_{volume}"}}
+                elif volume:
+                    config["volumes"] = {volume: {"name": f"{kw['project']}_{volume}"}}
+                return config
+            return loader
+        # Fix the [hub] url so only the clash is reported.
+        for name, reason in (("weather", "service name 'weather' is already used by weather"),
+                             ("hub", "service name 'hub' is already used by the core")):
+            folder = self.plugin("radar")
+            text = (folder / "module.toml").read_text().replace("http://radar:", f"http://{name}:")
+            (folder / "module.toml").write_text(text)
+            with self.subTest(name=name), self.assertRaisesRegex(CornerError, reason):
+                install(folder, self.site(), [self.repo], loader=as_service(name))
+        with self.assertRaisesRegex(CornerError, "volume name 'media' is already used by weather"):
+            install(self.plugin("radar"), self.site(), [self.repo], loader=as_service("radar", "media"))
+
+    def test_remove_refused_while_another_needs_it(self):
+        self.run_install(self.plugin("maps", 'provides = ["map-tiles"]\n'))
+        self.run_install(self.plugin("radar", 'requires = ["map-tiles"]\n'), enable=True)
+        with self.assertRaisesRegex(CornerError, "'radar' is turned on and requires map-tiles"):
+            remove("maps", self.site(), [self.repo])
+
+    def test_render_rechecks_installed_plugins_with_real_values(self):
+        self.run_install(self.plugin(), enable=True)
+
+        def strict_loader(module, **kw):
+            config = good_loader(module, **kw)
+            if kw["values"].get("web.port") == 9999:   # stands in for a setting that ends up in a mount
+                config["services"][module.id]["privileged"] = True
+            return config
+        plan(self.site(), [self.repo, self.root / "data" / "modules"], plugin_loader=strict_loader)
+        self.site_path.write_text(self.site_path.read_text() + "web.port = 9999\n")
+        with self.assertRaisesRegex(CornerError, "'privileged' isn't allowed"):
+            plan(self.site(), [self.repo, self.root / "data" / "modules"], plugin_loader=strict_loader)
 
     def test_check_installed(self):
         self.run_install(self.plugin())

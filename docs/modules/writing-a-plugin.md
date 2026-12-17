@@ -45,7 +45,7 @@ Not allowed in a plugin (they need a hub release or would change the server): `[
 
 ## compose.yml rules
 
-`corner module install` asks Docker Compose for its view of the file and refuses anything outside these rules:
+`corner module install` asks Docker Compose for its view of the file (twice: as written, and as it would run) and refuses anything outside these rules. `corner render` and `corner check` run the same checks again with the site's real setting values, so they need Docker once a plugin is installed.
 
 | Allowed | Refused |
 |---|---|
@@ -54,9 +54,13 @@ Not allowed in a plugin (they need a hub release or would change the server): `[
 | bind mounts from its own folder, read-only (`./app:/app:ro`) | writable mounts of its folder; any other host path; the Docker socket |
 | its data folder `${CORNER_DATA}/<id>` as a whole (writable) | a folder *inside* it (the container could swap it for a link to anywhere) |
 | its own named volumes | `external` volumes, custom volume names, volume drivers |
-| the default network | other networks, `network_mode`, host network |
+| the default network, as is | other networks, `network_mode`, host network; `aliases` or fixed addresses on it |
+| service and volume names nobody else uses | a name another module (or the core's `hub`) already uses: all modules share one compose project |
+| every `environment` entry with a value | `- NAME` with no value (Docker would copy it from the server's environment) |
 | published ports listed in `[compose] ports` | any other published port |
-| everyday keys: `environment`, `command`, `user`, `read_only`, `healthcheck`, `restart`, `expose`, `tmpfs`, `mem_limit`, `cpus`, … | `privileged`, `cap_add`, `devices`, `deploy`, `pid`, `ipc`, `security_opt`, `container_name`, `env_file`, `include`, `extends`, `secrets`, `configs`, … |
+| everyday keys: `environment`, `command`, `user`, `read_only`, `healthcheck`, `restart`, `expose`, `tmpfs`, `mem_limit`, `cpus`, … | `privileged`, `cap_add`, `devices`, `deploy`, `pid`, `ipc`, `security_opt`, `container_name`, `env_file`, `secrets`, `configs`, … |
+
+`include` and `extends` work, but whatever they bring in is checked by the same rules.
 
 The full list is `SERVICE_KEYS` in [`cli/corner/compose_rules.py`](../../cli/corner/compose_rules.py).
 

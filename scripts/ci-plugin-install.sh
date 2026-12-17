@@ -55,6 +55,11 @@ cases=(
   "host folder|t = t.replace('      - ./app:/app:ro\n', '      - ./app:/app:ro\n      - /etc:/host-etc:ro\n')|is outside the module's folder"
   "undeclared port|t = t.replace('    expose:\n', '    ports: [\"8099:8080\"]\n    expose:\n')|publishes port 8099"
   "other module's secret|t = t.replace('      SITE_NAME:', '      STOLEN: \${CORNER_TV_SAMSUNG__PASSWORD}\n      SITE_NAME:')|CORNER_TV_SAMSUNG__PASSWORD"
+  "env_file in flow style|t = t.replace('    expose:\n', '    \"env_file\": [./app/server.py]\n    expose:\n')|uses 'env_file'"
+  "bare env entry|t = t.replace('      SITE_NAME:', '      CORNER_TV_SAMSUNG__TOKEN:\n      SITE_NAME:')|has no value"
+  "escaped variable|t = t.replace('      SITE_NAME:', '      X: \"\\\\u0024{CORNER_JELLYFIN__API_KEY}\"\n      SITE_NAME:')|CORNER_JELLYFIN__API_KEY"
+  "network alias|t = t.replace('    expose:\n', '    networks: {default: {aliases: [hub]}}\n    expose:\n')|network settings (aliases)"
+  "service named hub|t = t + '  hub:\n    image: x\n    profiles: [\"example-plugin\"]\n'|service name 'hub'"
   "host network|t = t.replace('    read_only: true\n', '    read_only: true\n    network_mode: host\n')|'network_mode' isn't allowed"
 )
 for case in "${cases[@]}"; do

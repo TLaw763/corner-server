@@ -1,0 +1,36 @@
+{
+  "services": {
+    "example-plugin": {
+      "command": [
+        "python3",
+        "-I",
+        "/app/server.py"
+      ],
+      "environment": {
+        "GREETING": "${CORNER_EXAMPLE_PLUGIN__GREETING}",
+        "SITE_NAME": "${CORNER_SITE_NAME}"
+      },
+      "expose": [
+        "8080"
+      ],
+      "image": "public.ecr.aws/docker/library/python:3.13-alpine",
+      "profiles": [
+        "example-plugin"
+      ],
+      "read_only": true,
+      "restart": "unless-stopped",
+      "user": "65534:65534",
+      "volumes": [
+        {
+          "bind": {
+            "create_host_path": true
+          },
+          "read_only": true,
+          "source": "@MODULE@/app",
+          "target": "/app",
+          "type": "bind"
+        }
+      ]
+    }
+  }
+}

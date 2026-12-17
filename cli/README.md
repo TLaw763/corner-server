@@ -14,6 +14,8 @@ Reads an install's `site.toml`, checks it against the modules' `module.toml` fil
 | `corner module remove ID [--site FILE]` | Moves an installed plugin to `<data_dir>/modules/.previous/`; refused while `site.toml` still names it. |
 | `corner module check ID [--site FILE]` | Re-runs the install checks on an installed plugin. |
 
+Once a plugin is installed and turned on, `check` and `render` re-run its plugin checks with the site's real values (a setting can end up in a mount or port), so they need Docker on that machine.
+
 `--site` defaults to `/srv/corner/site.toml`. Exit code 1 and one plain line per problem when something is wrong.
 
 Run from a checkout: `cli/bin/corner …`. On an install: `ln -s ~/corner-server/cli/bin/corner ~/.local/bin/corner`.

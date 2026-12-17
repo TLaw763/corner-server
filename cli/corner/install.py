@@ -19,7 +19,7 @@ import zipfile
 from pathlib import Path
 
 from . import core_version, versions
-from .compose_rules import check_plugin, compose_config
+from .compose_rules import check_plugin, names_in_use
 from .errors import CornerError
 from .modules import MODULE_ID, load_module, scan
 from .settings import flatten
@@ -30,6 +30,8 @@ SKIP_DIRS = {".git", "__pycache__", "__MACOSX"}
 # A plugin's data folder is <data_dir>/<id>, so these ids would hand it a
 # folder the install itself uses.
 RESERVED_IDS = {"modules", "backups", "hub", "core", "corner", "bridge"}
+# Service names the core uses on the shared compose network.
+RESERVED_SERVICES = {"hub"}
 
 
 def installed_dir(site) -> Path:
@@ -168,7 +170,7 @@ def stage(source, staging_root):
 
 # ---- checks ----------------------------------------------------------------
 
-def check_installable(module, site, repo_paths, loader=compose_config):
+def check_installable(module, site, repo_paths, loader=None):
     """Everything that must hold before a module may be installed. Raises CornerError."""
     problems = []
     where = f"module '{module.id}'"
@@ -202,7 +204,19 @@ def check_installable(module, site, repo_paths, loader=compose_config):
     if problems:
         raise CornerError(problems)
     answers = flatten(site.answers.get(module.id, {}), module.schema)
-    check_plugin(module, data_dir=site.data_dir, site_name=site.name, answers=answers, loader=loader)
+    config = check_plugin(module, data_dir=site.data_dir, site_name=site.name, answers=answers, loader=loader)
+    others = [m for m in available.values() if m.id != module.id]
+    services, volumes = names_in_use(others, data_dir=site.data_dir, site_name=site.name, loader=loader)
+    for name in RESERVED_SERVICES:
+        services.setdefault(name, "the core")
+    for name in sorted(config.get("services") or {}):
+        if name in services:
+            problems.append(f"{where}: service name '{name}' is already used by {services[name]}; rename it")
+    for name in sorted(config.get("volumes") or {}):
+        if name in volumes:
+            problems.append(f"{where}: volume name '{name}' is already used by {volumes[name]}; rename it")
+    if problems:
+        raise CornerError(problems)
 
 
 # ---- site.toml -------------------------------------------------------------
@@ -214,8 +228,11 @@ def enable_in_site(site, mid):
     and keeps a copy of the old file as site.toml.bak.
     """
     path = Path(site.path)
+    if mid in site.enabled:
+        return f"site.toml already turns on [modules.{mid}]; left it as it is"
     if mid in site.answers:
-        return f"site.toml already has [modules.{mid}]; left it as it is"
+        raise CornerError(f"{path} has [modules.{mid}] with enabled = false: "
+                          "change it to enabled = true (installed, but not turned on)")
     text = path.read_text(encoding="utf-8")
     new = text + ("" if text.endswith("\n") or not text else "\n") + f"\n[modules.{mid}]\n"
     try:
@@ -232,7 +249,7 @@ def enable_in_site(site, mid):
 
 # ---- commands --------------------------------------------------------------
 
-def install(source, site, repo_paths, *, upgrade=False, enable=False, loader=compose_config):
+def install(source, site, repo_paths, *, upgrade=False, enable=False, loader=None):
     """Check and install a module from a folder or zip. Returns lines to print."""
     base = installed_dir(site)
     base.mkdir(parents=True, exist_ok=True)
@@ -263,9 +280,11 @@ def install(source, site, repo_paths, *, upgrade=False, enable=False, loader=com
             lines.append(f"installed {module.id} {module.version} in {target}")
     finally:
         shutil.rmtree(work, ignore_errors=True)
+    on = module.id in site.enabled
     if enable:
         lines.append(enable_in_site(site, module.id))
-    if enable or module.id in site.enabled:
+        on = True
+    if on:
         lines.append(f"next: corner render --site {site.path}")
         lines.append(f"then: docker compose --env-file {site.path.parent / 'corner.env'} "
                      f"-f {site.path.parent / 'compose.generated.yml'} up -d")
@@ -288,6 +307,15 @@ def remove(mid, site, repo_paths):
     if mid in site.answers:
         raise CornerError(f"{site.path} still has [modules.{mid}]: remove that table first, "
                           "run corner render and docker compose up -d --remove-orphans, then try again")
+    module = load_module(target)
+    available, _ = scan(list(repo_paths) + [base])
+    names = {mid, *module.provides}
+    others = {n for m in available.values() if m.id != mid and m.id in site.enabled for n in (m.id, *m.provides)}
+    for other in sorted(m for m in site.enabled if m in available and m != mid):
+        lost = [n for n in available[other].requires if n in names and n not in others]
+        if lost:
+            raise CornerError(f"'{other}' is turned on and requires {', '.join(lost)}, which '{mid}' provides; "
+                              f"turn '{other}' off first")
     previous = base / ".previous" / mid
     previous.parent.mkdir(exist_ok=True)
     if previous.exists():
@@ -302,7 +330,7 @@ def remove(mid, site, repo_paths):
     return lines
 
 
-def check_installed(mid, site, repo_paths, loader=compose_config):
+def check_installed(mid, site, repo_paths, loader=None):
     """Re-run the install checks on an installed module. Returns lines to print."""
     target = installed_dir(site) / mid
     if not MODULE_ID.match(mid) or not (target / "module.toml").is_file():

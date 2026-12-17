@@ -238,6 +238,8 @@ def _check_service_hub(hub, data, known_keys, types, where, p):
             p.add(where, f"[hub] '{key}' is only for built-in modules; a service module serves its own UI and API")
     if data.get("db"):
         p.add(where, "[db] is only for built-in modules; a service module keeps its data in its own container")
+    if not isinstance(data.get("compose"), dict) or "file" not in data["compose"]:
+        p.add(where, "a service module needs a [compose] file: its container serves the panels and API")
     url = hub.get("url")
     m = SERVICE_URL.match(url) if isinstance(url, str) else None
     if m is None:
