@@ -10,7 +10,7 @@
 
 ## First thing next session
 
-1. Phase 1 plan `docs/phases/01-core-media-plan.md` (draft 2026-12-17: 9 slices T-020..T-028, T-020 planned in full) waits for the owner's OK. Once approved: `git switch main && git pull --ff-only && git switch -c feat/T-020-core-compose` and build T-020 per the plan.
+1. Phase 1 plan `docs/phases/01-core-media-plan.md` (draft 2026-12-17: 9 slices T-020..T-028, T-020 planned in full) approved 2026-12-17 ("looks good proceed :)"). Build in progress: `git switch main && git pull --ff-only && git switch -c feat/T-020-core-compose` and build T-020 per the plan.
 2. Ask the owner to confirm package `corner-hub` is **Private** on GitHub (Packages tab): the gh token here lacks `read:packages`.
 3. T-018 (any time): GitHub Actions off Node 20 (release run warned).
 4. T-012 only when the owner has a network cable.

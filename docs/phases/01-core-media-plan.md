@@ -1,6 +1,6 @@
 # Phase 1 plan: core + media on brook
 
-> Draft 2026-12-17, waits for the owner's OK. Phase goal and exit gate from [roadmap.md](../roadmap.md): brook runs corner-server for real; **exit:** the owner uses it for a week, and an update and a rollback both worked on it.
+> Approved 2026-12-17, owner: "looks good proceed :)". Phase goal and exit gate from [roadmap.md](../roadmap.md): brook runs corner-server for real; **exit:** the owner uses it for a week, and an update and a rollback both worked on it.
 >
 > Phase 1 is too big for one slice plan, so this file gives the **order of slices** (one PR each, about a day to two days each) and plans the **first slice in full**. Each later slice gets its own short plan in this folder before it starts, from [slice-plan.md](../templates/slice-plan.md), using the inventory (`docs/inventory.md`) refreshed from Clarence right before each port (inventory §10).
 

@@ -17,7 +17,7 @@
 - Nothing open.
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. Owner: approve the Phase 1 plan (`docs/phases/01-core-media-plan.md`), then T-020 core compose + `corner up`
+1. T-020 core compose + `corner up` (in progress; Phase 1 plan approved 2026-12-17)
 2. Owner: check `corner-hub` package is Private on GitHub
 3. T-018: GitHub Actions off Node 20
 
