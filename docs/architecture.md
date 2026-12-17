@@ -10,7 +10,9 @@ site.toml + .env (per install, in the data folder)
         │
    corner render ──► compose.generated.yml (includes each module's compose.yml)
         │         ├► corner.env (COMPOSE_PROFILES + CORNER_* settings) ──► docker compose --env-file corner.env up
-        │         └► hub.json (enabled modules + their settings)   ──► hub container reads it
+        │         ├► hub/hub.json (enabled modules + their settings) ──► hub container reads it (only that folder)
+        │         └► homepage/*.yaml (dashboard tiles)              ──► Homepage
+   corner up ──► render → make app folders → check ports → docker compose up -d → wait for health
         │
    corner update ──► fetch release tag → back up → render → pull images → up → health check → (rollback)
 ```
@@ -21,7 +23,7 @@ cli/corner/            Python 3.11+ stdlib only; check, render, modules today (T
 cli/bin/corner         entry point, runs the package from the checkout
 core/host/             Debian setup: setup.sh (packages, never sleep, updates, avahi, firewall for private ranges, Docker, Tailscale logged out), network-to-nm.sh; Samba comes with storage
 core/storage/          optional two-tier pool (mergerfs SSD + HDD) and nightly mover
-core/compose/          core services: hub, Jellyfin, Homepage, Uptime Kuma
+core/module.toml, core/compose.yml   core services, always on (T-020): hub (GHCR), Jellyfin, Homepage, Uptime Kuma; settings in site.toml [core]
 modules/<id>/
   module.toml          id, name, version, requires, services, settings (schema + defaults), hub panels, host units
   compose.yml          services, each with `profiles: ["<id>"]`
@@ -69,7 +71,7 @@ Settings that are household values today (HDMI numbers, console addresses, names
 - Database: one SQLite file; each module owns its tables and ships numbered migrations; Clarence's existing tables are the starting schema, not renamed.
 
 ## Data (D-003)
-Per install, outside the repo, default `/srv/corner` (Clarence keeps `/srv/apps/entertainment`): `site.toml`, `.env` (secrets, incl. the GHCR read token), app config volumes, hub DB, `backups/`. Every update backs up the hub DB and the config files the enabled modules list before changing anything. Media paths come from `site.toml`.
+Per install, outside the repo, default `/srv/corner` (Clarence keeps `/srv/apps/entertainment`): `site.toml`, `.env` (secrets), rendered files (`corner.env`, `compose.generated.yml`, `hub/hub.json`, `homepage/`), app data in `apps/<app>/` (bind mounts written as the install's user), installed plugins in `modules/`, later the hub DB and `backups/`. The GHCR read login lives in the user's Docker config, not in `.env` ([install 03](install/03-core.md)). The hub container sees only `hub/`, read-only. Every update backs up the hub DB and the config files the enabled modules list before changing anything. Media paths come from `site.toml`.
 
 ## Releases and updates (D-002, D-013)
 - PR → `main`; a release is a git tag `v<VERSION>`. CI builds the hub image (`hub/Dockerfile`) into the private GHCR as `ghcr.io/tlaw763/corner-hub`, then pulls and checks it (T-006, `docs/process/releases.md`). Android/Tizen app builds get attached later.

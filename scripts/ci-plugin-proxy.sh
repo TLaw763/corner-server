@@ -71,7 +71,7 @@ start_plugin
 # hub.json: the two-modules example plus the example plugin as corner render
 # writes it (ci-plugin-install.sh checks that part), its url on the published port.
 cli/bin/corner render --site sites/examples/two-modules/site.toml --out "$tmp/site" >/dev/null
-python3 - "$tmp/site/hub.json" "$tmp/hub.json" "http://127.0.0.1:$plugin_port" <<'PY'
+python3 - "$tmp/site/hub/hub.json" "$tmp/hub.json" "http://127.0.0.1:$plugin_port" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
 d["modules"].append({

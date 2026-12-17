@@ -1,0 +1,67 @@
+# Core services (T-020). Rendered by `corner render`; values come from
+# corner.env (CORNER_*). Versions are pinned: images change only with a
+# corner-server release (D-013). All images come from GHCR (lscr.io is
+# linuxserver's front for it), not Docker Hub.
+#
+# Folders: ${CORNER_DATA}/apps/<app> holds each app's own state (backed up,
+# T-027); ${CORNER_RENDERED} is where corner render writes (hub.json,
+# Homepage's config). The hub only ever sees its own folder (T-017).
+services:
+  hub:
+    image: ${CORNER_CORE__HUB_IMAGE}:${CORNER_CORE__HUB_TAG:-${CORNER_CORE_VERSION}}
+    profiles: ["core"]
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/hub/.next/cache
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ${CORNER_RENDERED}/hub:/data:ro
+    ports:
+      - "${CORNER_CORE__HUB_PORT}:3080"
+
+  jellyfin:
+    image: lscr.io/linuxserver/jellyfin:10.11.11
+    profiles: ["core"]
+    restart: unless-stopped
+    environment:
+      PUID: ${CORNER_UID}
+      PGID: ${CORNER_GID}
+      TZ: ${CORNER_TZ}
+    volumes:
+      - ${CORNER_DATA}/apps/jellyfin:/config
+      - ${CORNER_CORE__MEDIA_DIR}:/data/media:ro
+    ports:
+      - "${CORNER_CORE__JELLYFIN_PORT}:8096"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8096/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+  homepage:
+    image: ghcr.io/gethomepage/homepage:v1.13.2
+    profiles: ["core"]
+    restart: unless-stopped
+    environment:
+      PUID: ${CORNER_UID}
+      PGID: ${CORNER_GID}
+      # Homepage answers only to these Host headers (DNS rebinding guard).
+      HOMEPAGE_ALLOWED_HOSTS: ${CORNER_HOSTNAME}.local:${CORNER_CORE__HOMEPAGE_PORT},${CORNER_HOSTNAME}:${CORNER_CORE__HOMEPAGE_PORT},localhost:${CORNER_CORE__HOMEPAGE_PORT},127.0.0.1:${CORNER_CORE__HOMEPAGE_PORT}
+    volumes:
+      - ${CORNER_RENDERED}/homepage:/app/config
+    ports:
+      - "${CORNER_CORE__HOMEPAGE_PORT}:3000"
+
+  uptime-kuma:
+    image: ghcr.io/louislam/uptime-kuma:2.5.13
+    profiles: ["core"]
+    restart: unless-stopped
+    user: "${CORNER_UID}:${CORNER_GID}"
+    volumes:
+      - ${CORNER_DATA}/apps/uptime-kuma:/app/data
+    ports:
+      - "${CORNER_CORE__KUMA_PORT}:3001"

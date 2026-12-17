@@ -41,7 +41,7 @@ url = "http://weather-web:8080"     # one of its services, inside the compose ne
 panels = [{ id = "today", title = "Weather", path = "/panel" }]
 ```
 
-Not allowed in a plugin (they need a hub release or would change the server): `[hub] entry`, `api_aliases`, `[db]`, `[[setup]]`, `[host]`, a `.env` file, and the ids `modules`, `backups`, `hub`, `core`, `corner`, `bridge`.
+Not allowed in a plugin (they need a hub release or would change the server): `[hub] entry`, `api_aliases`, `[db]`, `[[setup]]`, `[host]`, a `.env` file, and the ids `modules`, `backups`, `hub`, `core`, `corner`, `bridge`, `apps`, `homepage` (folders the install uses). Service names `hub`, `jellyfin`, `homepage` and `uptime-kuma` belong to the core services.
 
 ## compose.yml rules
 

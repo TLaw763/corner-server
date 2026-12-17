@@ -11,7 +11,7 @@ From the repo root (an npm workspace, so module code outside `hub/` resolves its
 ```bash
 npm install
 cli/bin/corner render --site sites/examples/two-modules/site.toml --out /tmp/corner-example
-HUB_CONFIG=/tmp/corner-example/hub.json npm -w hub run dev        # http://localhost:3080
+HUB_CONFIG=/tmp/corner-example/hub/hub.json npm -w hub run dev    # http://localhost:3080
 ```
 
 | What | Command (repo root) |

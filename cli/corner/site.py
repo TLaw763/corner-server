@@ -8,6 +8,9 @@ site.toml layout:
     compose_project = "corner"     # optional; Clarence keeps "entertainment"
     module_paths = ["../modules"]  # optional, relative to site.toml; for examples and tests
 
+    [core]                         # settings of the core services (always on, T-020)
+    hub_port = 80
+
     [modules.tv-samsung]           # a table turns the module on
     tv.host = "192.168.1.20"       # answers to the module's [[settings]]
 
@@ -36,6 +39,7 @@ class Site:
     module_paths: list = field(default_factory=list)
     enabled: list = field(default_factory=list)     # module ids, in file order
     answers: dict = field(default_factory=dict)     # id -> raw table (minus 'enabled')
+    core: dict = field(default_factory=dict)        # the [core] table: core services' settings
 
 
 def load_site(path) -> Site:
@@ -50,8 +54,12 @@ def load_site(path) -> Site:
         raise CornerError(f"{where}: not valid TOML ({exc})")
 
     p = Problems()
-    for key in sorted(set(data) - {"site", "modules"}):
-        p.add(where, f"unknown table or key '{key}' (expected [site] and [modules.<id>])")
+    for key in sorted(set(data) - {"site", "core", "modules"}):
+        p.add(where, f"unknown table or key '{key}' (expected [site], [core] and [modules.<id>])")
+    core = data.get("core", {})
+    if not isinstance(core, dict):
+        p.add(where, "[core] must be a table of the core services' settings")
+        core = {}
     site = data.get("site")
     if not isinstance(site, dict):
         p.add(where, "a [site] table is required")
@@ -84,6 +92,9 @@ def load_site(path) -> Site:
         if not MODULE_ID.match(mid):
             p.add(where, f"[modules.{mid}]: not a valid module id")
             continue
+        if mid == "core":
+            p.add(where, "[modules.core]: the core is always on; put its settings in a [core] table")
+            continue
         if not isinstance(table, dict):
             p.add(where, f"[modules.{mid}] must be a table")
             continue
@@ -99,7 +110,7 @@ def load_site(path) -> Site:
     return Site(
         path=path, name=name, data_dir=Path(data_dir), compose_project=project,
         module_paths=[(path.parent / x).resolve() for x in paths],
-        enabled=enabled, answers=answers,
+        enabled=enabled, answers=answers, core=core,
     )
 
 

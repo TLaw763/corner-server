@@ -27,7 +27,7 @@ cli/bin/corner module check example-plugin --site "$tmp/data/site.toml"
 python3 - "$tmp" <<'PY' || fail=1
 import json, sys
 tmp = sys.argv[1]
-hub = {m["id"]: m for m in json.load(open(f"{tmp}/data/hub.json"))["modules"]}
+hub = {m["id"]: m for m in json.load(open(f"{tmp}/data/hub/hub.json"))["modules"]}
 config = json.load(open(f"{tmp}/config.json"))
 ok = True
 def check(cond, message):

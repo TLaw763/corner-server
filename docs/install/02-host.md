@@ -53,3 +53,6 @@ Success: `OK: screen blanks after 60s idle (0 = never)` and `OK: will power on a
 
 ## 5. Tailscale login (later, owner's account)
 `ssh -t brook sudo tailscale up`, open the link, approve; in the admin console disable key expiry.
+
+## Next
+[03-core](03-core.md): start the core services with `corner up`.

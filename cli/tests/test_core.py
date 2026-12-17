@@ -1,0 +1,261 @@
+"""Core services (T-020): [core] in site.toml, always on, rendered files, and
+corner up/down/status with a fake Docker."""
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from corner import REPO_ROOT, up as up_mod
+from corner.errors import CornerError
+from corner.render import local_timezone, plan, render
+from corner.site import load_site
+
+from .helpers import TempTree
+
+CORE = REPO_ROOT / "core"
+
+
+class CoreSiteTests(TempTree):
+    def paths(self):
+        return [CORE, self.mods]
+
+    def test_core_is_always_on_first_with_defaults(self):
+        self.module("web")
+        ordered, values = plan(load_site(self.site("[modules.web]\n")), self.paths())
+        self.assertEqual([m.id for m in ordered], ["core", "web"])
+        self.assertEqual(values["core"]["hub_port"], 80)
+        self.assertEqual(values["core"]["hub_tag"], "")
+
+    def test_core_table_answers_its_settings(self):
+        site = load_site(self.write("data/site.toml", f'''
+            [site]
+            name = "T"
+            data_dir = "{self.root / 'data'}"
+            [core]
+            hub_port = 8080
+            media_dir = "/mnt/media"
+        '''))
+        _, values = plan(site, self.paths())
+        self.assertEqual((values["core"]["hub_port"], values["core"]["media_dir"]), (8080, "/mnt/media"))
+
+    def test_bad_core_values_and_typos_are_refused(self):
+        site = load_site(self.write("data/site.toml", f'''
+            [site]
+            name = "T"
+            data_dir = "{self.root / 'data'}"
+            [core]
+            hub_port = 70000
+            media_dir = "relative"
+            hub_prot = 1
+        '''))
+        with self.assertRaises(CornerError) as ctx:
+            plan(site, self.paths())
+        text = "\n".join(ctx.exception.problems)
+        self.assertIn("[core]", text)
+        for word in ("hub_port", "media_dir", "hub_prot"):
+            self.assertIn(word, text)
+
+    def test_modules_core_table_is_refused(self):
+        with self.assertRaises(CornerError) as ctx:
+            load_site(self.site("[modules.core]\n"))
+        self.assertIn("[core] table", ctx.exception.problems[0])
+
+    def test_core_settings_without_core_module(self):
+        site = load_site(self.write("data/site.toml", f'''
+            [site]
+            name = "T"
+            data_dir = "{self.root / 'data'}"
+            [core]
+            hub_port = 81
+        '''))
+        with self.assertRaises(CornerError) as ctx:
+            plan(site, [self.mods])
+        self.assertIn("no core services", ctx.exception.problems[0])
+
+    def test_module_port_clashing_with_the_hub(self):
+        self.module("web", extra='''
+            [[settings]]
+            key = "port"
+            type = "port"
+            label = "Port"
+            default = 80
+        ''', compose=False)
+        mt = self.mods / "web" / "module.toml"
+        mt.write_text(mt.read_text().replace('summary = "Test module web."', 'summary = "Test module web."\n[compose]\nfile = "compose.yml"\nports = ["{port}"]'))
+        self.write("modules/web/compose.yml", 'services:\n  web:\n    image: busybox\n    profiles: ["web"]\n')
+        with self.assertRaises(CornerError) as ctx:
+            plan(load_site(self.site("[modules.web]\n")), self.paths())
+        self.assertIn("port 80 is already used by 'core'", "\n".join(ctx.exception.problems))
+
+    def test_render_layout_hub_folder_homepage_and_no_stale_hub_json(self):
+        self.module("web")
+        out = self.root / "data"
+        out.mkdir(exist_ok=True)
+        (out / "hub.json").write_text("{}")   # where it lived before T-017
+        site = load_site(self.site("[modules.web]\n", name="Brook"))
+        written = render(site, self.paths())
+        self.assertEqual(sorted(written), ["compose.generated.yml", "corner.env", "homepage/services.yaml",
+                                           "homepage/settings.yaml", "hub/hub.json"])
+        self.assertFalse((out / "hub.json").exists())
+        self.assertEqual(sorted(p.name for p in (out / "hub").iterdir()), ["hub.json"])
+        env = (out / "corner.env").read_text()
+        for line in (f"CORNER_RENDERED='{out}'", f"CORNER_UID={os.getuid()}", f"CORNER_GID={os.getgid()}",
+                     "CORNER_HOSTNAME=", "CORNER_TZ=", "CORNER_CORE__HUB_PORT='80'"):
+            self.assertIn(line, env)
+        settings = json.loads((out / "homepage" / "settings.yaml").read_text().split("\n", 1)[1])
+        self.assertEqual(settings["title"], "Brook")
+        compose = (out / "compose.generated.yml").read_text()
+        self.assertIn(json.dumps(str(CORE / "compose.yml")), compose)
+
+
+class TimezoneTests(unittest.TestCase):
+    def test_reads_etc_timezone_then_localtime_link(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            etc = Path(tmp)
+            self.assertEqual(local_timezone(etc), "Etc/UTC")
+            os.symlink("/usr/share/zoneinfo/Africa/Johannesburg", etc / "localtime")
+            self.assertEqual(local_timezone(etc), "Africa/Johannesburg")
+            (etc / "timezone").write_text("Europe/Lisbon\n")
+            self.assertEqual(local_timezone(etc), "Europe/Lisbon")
+
+
+def ps_row(service, state="running", health="", ports=()):
+    return {"Service": service, "State": state, "Health": health,
+            "Publishers": [{"PublishedPort": p, "TargetPort": 1} for p in ports]}
+
+
+class FakeDocker:
+    """Answers the compose commands corner up/down/status run."""
+    def __init__(self, config, ps_sequence, up_code=0):
+        self.config = config
+        self.ps_sequence = list(ps_sequence)
+        self.up_code = up_code
+        self.calls = []
+
+    def __call__(self, cmd, capture=True):
+        self.calls.append(cmd)
+        args = cmd[cmd.index("compose") + 5:]
+        if args[:1] == ["config"]:
+            return 0, json.dumps(self.config)
+        if args[:1] == ["ps"]:
+            rows = self.ps_sequence.pop(0) if len(self.ps_sequence) > 1 else self.ps_sequence[0]
+            return 0, "\n".join(json.dumps(r) for r in rows)
+        if args[:1] == ["up"]:
+            return self.up_code, ""
+        if args[:1] == ["down"]:
+            return 0, ""
+        raise AssertionError(cmd)
+
+
+class UpTests(TempTree):
+    def setUp(self):
+        super().setUp()
+        self.media = self.root / "media"
+        self.media.mkdir()
+        self.data = self.root / "data"
+        self.site_path = self.write("data/site.toml", f'''
+            [site]
+            name = "T"
+            data_dir = "{self.data}"
+            [core]
+            media_dir = "{self.media}"
+        ''')
+        self.site = load_site(self.site_path)
+        self.config = {"services": {
+            "hub": {"ports": [{"published": "80", "target": 3080}],
+                    "volumes": [{"type": "bind", "source": str(self.data / "hub"), "target": "/data"}]},
+            "jellyfin": {"ports": [{"published": "8096", "target": 8096}],
+                         "volumes": [{"type": "bind", "source": str(self.data / "apps" / "jellyfin"), "target": "/config"},
+                                     {"type": "bind", "source": str(self.media), "target": "/data/media"}]},
+        }}
+        self.said = []
+
+    def up(self, docker, probe=lambda port: False, **kw):
+        clock = iter(range(0, 10_000, 3))
+        return up_mod.up(self.site, [CORE], runner=docker, probe=probe, say=self.said.append,
+                         sleep=lambda s: None, clock=lambda: next(clock), **kw)
+
+    def test_up_renders_makes_folders_starts_and_waits_for_health(self):
+        docker = FakeDocker(self.config, [
+            [],                                                        # before up: nothing runs
+            [ps_row("hub", health="starting"), ps_row("jellyfin", health="starting")],
+            [ps_row("hub", health="healthy", ports=[80]), ps_row("jellyfin", health="healthy", ports=[8096])],
+        ])
+        self.up(docker)
+        self.assertTrue((self.data / "apps" / "jellyfin").is_dir())
+        self.assertTrue((self.data / "hub" / "hub.json").is_file())
+        up_call = next(c for c in docker.calls if "up" in c)
+        self.assertEqual(up_call[:6], ["docker", "compose", "--env-file", str(self.data / "corner.env"),
+                                       "-f", str(self.data / "compose.generated.yml")])
+        self.assertEqual(up_call[6:], ["up", "-d", "--remove-orphans"])
+        self.assertTrue(any(line.startswith("hub ") and line.rstrip().endswith("80") for line in self.said))
+        self.assertTrue(any("http://" in line and ".local/" in line for line in self.said))
+
+    def test_pull_flag(self):
+        docker = FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin")]])
+        self.up(docker, pull=True)
+        self.assertIn(["up", "-d", "--remove-orphans", "--pull", "always"],
+                      [c[6:] for c in docker.calls])
+
+    def test_missing_media_folder_is_an_error_not_created(self):
+        self.media.rmdir()
+        with self.assertRaises(CornerError) as ctx:
+            self.up(FakeDocker(self.config, [[]]))
+        self.assertIn("media_dir", ctx.exception.problems[0])
+        self.assertFalse(self.media.exists())
+
+    def test_port_held_by_another_program(self):
+        docker = FakeDocker(self.config, [[]])
+        with self.assertRaises(CornerError) as ctx:
+            self.up(docker, probe=lambda port: port == 80)
+        self.assertIn("port 80 (for 'hub') is already in use", ctx.exception.problems[0])
+        self.assertFalse(any("up" in c for c in docker.calls))
+
+    def test_port_held_by_our_own_running_hub_is_fine(self):
+        running = [ps_row("hub", health="healthy", ports=[80]), ps_row("jellyfin", health="healthy", ports=[8096])]
+        self.up(FakeDocker(self.config, [running, running]), probe=lambda port: True)
+
+    def test_unhealthy_service_stops_with_its_name(self):
+        docker = FakeDocker(self.config, [[], [ps_row("hub", health="healthy"), ps_row("jellyfin", health="unhealthy")]])
+        with self.assertRaises(CornerError) as ctx:
+            self.up(docker)
+        self.assertIn("'jellyfin' is unhealthy", ctx.exception.problems[0])
+
+    def test_timeout_names_the_slow_service(self):
+        docker = FakeDocker(self.config, [[], [ps_row("hub", health="healthy"), ps_row("jellyfin", health="starting")]])
+        with self.assertRaises(CornerError) as ctx:
+            self.up(docker, timeout=10)
+        self.assertIn("'jellyfin' is still starting after 10 s", ctx.exception.problems[0])
+
+    def test_compose_up_failing(self):
+        with self.assertRaises(CornerError) as ctx:
+            self.up(FakeDocker(self.config, [[]], up_code=1))
+        self.assertIn("docker compose up failed", ctx.exception.problems[0])
+
+    def test_down_and_status(self):
+        with self.assertRaises(CornerError):
+            up_mod.down(self.site, runner=FakeDocker(self.config, [[]]), say=self.said.append)
+        render(self.site, [CORE])
+        docker = FakeDocker(self.config, [[ps_row("hub", health="healthy", ports=[80]), ps_row("jellyfin", state="exited")]])
+        self.assertFalse(up_mod.status(self.site, runner=docker, say=self.said.append))
+        self.assertTrue(any("exited" in line for line in self.said))
+        up_mod.down(self.site, runner=docker, say=self.said.append)
+        self.assertEqual(docker.calls[-1][6:], ["down"])
+
+
+class ParseTests(unittest.TestCase):
+    def test_ps_formats(self):
+        self.assertEqual(up_mod.parse_ps(""), [])
+        self.assertEqual(up_mod.parse_ps('[{"Service": "a"}]'), [{"Service": "a"}])
+        self.assertEqual(up_mod.parse_ps('{"Service": "a"}\n{"Service": "b"}\n'), [{"Service": "a"}, {"Service": "b"}])
+
+    def test_states(self):
+        self.assertEqual(up_mod.service_state(ps_row("a")), "running")
+        self.assertEqual(up_mod.service_state(ps_row("a", health="healthy")), "healthy")
+        self.assertEqual(up_mod.service_state(ps_row("a", state="exited", health="healthy")), "exited")
+
+    def test_addresses_skip_port_80(self):
+        config = {"services": {"hub": {"ports": [{"published": "80"}]}, "jellyfin": {"ports": [{"published": "8096"}]}}}
+        self.assertEqual(up_mod.addresses(config, "brook"),
+                         [("hub", "http://brook.local/"), ("Jellyfin", "http://brook.local:8096/")])

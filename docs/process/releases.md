@@ -23,7 +23,7 @@ The tag must be `v` + `VERSION`, optionally with `-<suffix>`, on a commit that i
 | `v0.1.0` | `0.1.0`, `0.1`, `latest` |
 | `v0.1.0-rc.1` | `0.1.0-rc.1` only (never `latest`) |
 
-- Mount at `/data` a folder that holds **only `hub.json`**, never the install's data folder: that one also has `.env` with every secret. A single-file mount would miss updates, since `corner render` replaces the file. Wiring this into compose is Phase 1 (`corner render` will write hub.json into its own subfolder).
+- Mount at `/data` a folder that holds **only `hub.json`**, never the install's data folder: that one also has `.env` with every secret. A single-file mount would miss updates, since `corner render` replaces the file. The core's compose file does this: `corner render` writes `hub/hub.json` and the hub mounts `hub/` read-only (T-017, T-020).
 - Image: `node:22-slim` (CI pulls it from the official AWS mirror, `public.ecr.aws/docker/library`, to avoid Docker Hub rate limits) + the Next.js standalone server, about 280 MB, `linux/amd64`. Runs as user `node` (the code is root-owned, read-only to it), listens on 3080, reads `/data/hub.json` (`HUB_CONFIG`). Has a Docker healthcheck on `/api/health`.
 - The package is private, like the repo (D-008): it is linked to the repo by its `org.opencontainers.image.source` label.
 - Checked by `.github/workflows/release.yml` → `scripts/ci-image-check.sh`: pulls by digest, runs it against the example site, checks panel, API, non-root user and version label.
@@ -31,7 +31,7 @@ The tag must be `v` + `VERSION`, optionally with `-<suffix>`, on a commit that i
 
 ## Pulling on an install
 
-The registry is private, so each install logs in once with a **read-only** token (D-002). It goes in the install's secrets, never in the repo. Setting this up on brook comes with the hub service in compose (Phase 1); until then, the image can be tried by hand with `docker login ghcr.io` and `docker run`.
+The registry is private, so each install logs in once with a **read-only** token (D-002): a classic token with only `read:packages`, given to `docker login ghcr.io`, which keeps it in the user's Docker config. Never in the repo or `.env`. Steps: [install 03 §3](../install/03-core.md). The hub tag comes from the checkout's `VERSION`, or `[core] hub_tag` to pin another (e.g. an rc).
 
 ## Build it locally
 

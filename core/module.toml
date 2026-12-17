@@ -1,0 +1,61 @@
+# The core services every install runs (Phase 1, T-020). Always on: a site
+# answers its settings in a [core] table, not [modules.core].
+id = "core"
+name = "Core services"
+version = "0.1.0"
+kind = "core"
+core = ">=0.1 <1.0"
+summary = "The hub, Jellyfin, Homepage and Uptime Kuma."
+
+[compose]
+file = "compose.yml"
+ports = ["{hub_port}", "{jellyfin_port}", "{homepage_port}", "{kuma_port}"]
+
+[[settings]]
+key = "hub_port"
+type = "port"
+label = "Port for the hub (80 = http://<name>.local with no port)"
+default = 80
+step = "Core"
+
+[[settings]]
+key = "jellyfin_port"
+type = "port"
+label = "Port for Jellyfin"
+default = 8096
+step = "Core"
+
+[[settings]]
+key = "homepage_port"
+type = "port"
+label = "Port for the Homepage dashboard"
+default = 3000
+step = "Core"
+
+[[settings]]
+key = "kuma_port"
+type = "port"
+label = "Port for Uptime Kuma"
+default = 3001
+step = "Core"
+
+[[settings]]
+key = "media_dir"
+type = "path"
+label = "Media folder (Jellyfin reads it; must exist)"
+default = "/srv/media"
+step = "Core"
+
+[[settings]]
+key = "hub_image"
+type = "string"
+label = "Hub image (developers and CI only)"
+default = "ghcr.io/tlaw763/corner-hub"
+step = "Core"
+
+[[settings]]
+key = "hub_tag"
+type = "string"
+label = "Hub image tag; empty = this checkout's version (VERSION)"
+default = ""
+step = "Core"
