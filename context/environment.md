@@ -24,7 +24,7 @@ Facts the assistant needs to build, test and run things on each machine. **No se
 | Network | Wi-Fi `wls1` (Atheros AR928X, ath9k), 192.168.10.123 by DHCP; Ethernet `enp2s0` unused (no cable yet) | 2026-12-16 |
 | Fans | ODD ~1000, HDD ~1100, CPU ~1200 RPM at idle: no full-speed drive fan, unlike Clarence | 2026-12-16 |
 | OS | Debian 13 (trixie), kernel 6.12.122, headless (SSH + standard utilities) | 2026-12-16 |
-| Access | `ssh brook` (key `~/.ssh/id_ed25519_brook`, user `enigmic`); sudo needs the owner's password (R-006) | 2026-12-16 |
+| Access | `ssh brook` (user `enigmic`): key `~/.ssh/id_ed25519_brook` on fedora, `~/.ssh/id_ed25519` on the Zorin laptop (alias `brook` → `brook.local`, added 2026-12-17); sudo needs the owner's password (R-006) | 2026-12-17 |
 
 ## Machine: `clarence` (Clarence's owner's server, live; reference + future install)
 

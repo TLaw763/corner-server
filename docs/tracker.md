@@ -18,8 +18,8 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 | ID | Item | Type | Pri | Status | Who | Link | Notes |
 |---|---|---|---|---|---|---|---|
 | T-002 | Clarence feature inventory → `docs/inventory.md`: each feature, target module, API paths, DB tables, host units, household values to turn into settings | spike | P0 | owner-test | Both | D-010, [inventory](inventory.md) | written 2026-12-13 from media-imac `ede9bfc`; owner reviews |
-| T-015 | Installable service modules (D-019): `corner module install <folder\|zip>` into the install's modules folder, `[hub] mode = "service"` in the contract + validator, hub proxy `/api/m/<id>/…` → module container, framed panels with theme tokens, sample plugin; slice plan first | feat | P1 | todo | AI | D-019 | after T-005 |
-| T-006 | Release workflow: build hub image to private GHCR on tag | build | P1 | review | Both | D-002, [releases](process/releases.md) | first tag needs owner OK |
+| T-015 | Installable service modules (D-019): `corner module install <folder\|zip>` into the install's modules folder, `[hub] mode = "service"` in the contract + validator, hub proxy `/api/m/<id>/…` → module container, framed panels with theme tokens, sample plugin; [slice plan](phases/T-015-service-modules-plan.md) approved 2026-12-17; PR A = PR #6 (review fixes in, CI green, waits for owner merge) | feat | P1 | in progress | AI | D-019 | two PRs (A install, B hub proxy), after PR #5 |
+| T-006 | Release workflow: build hub image to private GHCR on tag | build | P1 | review | Both | D-002, [releases](process/releases.md) | test tag v0.1.0-rc.1 OK'd by owner 2026-12-17, pushed after merge |
 | T-012 | Run `core/host/network-to-nm.sh` on brook (Wi-Fi → NetworkManager), then plug in Ethernet | chore | P2 | blocked | Owner | [install 02 §3](install/02-host.md) | 2026-12-16 owner: "hold off on 1 until i get a cable" — waits for a network cable |
 
 ## Inbox / ideas
@@ -32,7 +32,7 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 
 | ID | Item | Done (date) | PR / SHA |
 |---|---|---|---|
-| T-016 | iMac screen blank after 60 s (as on Clarence); run on brook by the owner, `consoleblank` = 60 checked 2026-12-16 | 2026-12-16 | PR #3, 323accb |
+| T-016 | iMac screen blank after 60 s (as on Clarence); run on brook by the owner, `consoleblank` = 60 checked 2026-12-16; owner confirmed 2026-12-17 the backlight goes fully dark | 2026-12-16 | PR #3, 323accb |
 | T-005 | Hub shell: reads `hub.json`, module panels + `/api/m/<module>`, health; npm workspace; `corner hub-registry`; CI build + smoke test | 2026-12-16 | PR #4, db2f76a |
 | T-004 | `corner` CLI: check, render, modules; example sites; 41 unit tests; CI renders + `docker compose config` | 2026-12-16 | PR #2, 50f2fec |
 | T-003 | Module contract: `module.toml` (ADR-0003 Accepted) | 2026-12-16 | main |
