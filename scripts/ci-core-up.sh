@@ -36,13 +36,16 @@ for p in $hub_port $jellyfin_port $homepage_port $kuma_port 18090; do
   if curl -s -o /dev/null "http://127.0.0.1:$p/"; then echo "port $p is already in use"; exit 1; fi
 done
 
-mkdir -p "$data" "$tmp/media/tv"
+mkdir -p "$data" "$tmp/media/tv" "$tmp/modules"
+# Only example-web as a checkout module: example-plugin must stay an *installed* plugin
+# (install refuses an id the checkout already has).
+cp -r sites/examples/modules/example-web "$tmp/modules/"
 cat > "$data/site.toml" <<EOF
 [site]
 name = "CI core"
 data_dir = "$data"
 compose_project = "$project"
-module_paths = ["$PWD/sites/examples/modules"]
+module_paths = ["$tmp/modules"]
 
 [core]
 hub_image = "${image%:*}"
