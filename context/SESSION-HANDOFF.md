@@ -1,6 +1,6 @@
 # Session handoff
 
-**Last updated:** 2026-12-17 · **Latest session:** 2026-12-17 T-015 plan + PR A, #5/#6 merged, v0.1.0-rc.1 released (fedora)
+**Last updated:** 2026-12-17 · **Latest session:** 2026-12-17 T-015 PR B hub proxy (PR #7, green) (fedora)
 
 > Rules for this file (assistant):
 > - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
@@ -10,13 +10,35 @@
 
 ## First thing next session
 
-1. T-015 PR B: `git switch main && git pull --ff-only && git switch -c feat/T-015b-hub-proxy`; follow `docs/phases/T-015-service-modules-plan.md` (PR B): hub proxy `/m/<id>/…` + `/api/m/<id>/…`, sandboxed frames, `/api/theme.css`, CI smoke with the running example plugin. PR #5 and #6 are both on main.
-2. Ask the owner to confirm package `corner-hub` is **Private** on GitHub (Packages tab): the gh token here lacks `read:packages`, so it wasn't checked.
+1. Check PR #7 (T-015 PR B): if the owner hasn't merged it, give `gh pr merge 7 --squash --delete-branch -R TLaw763/corner-server`. Before giving it, run `gh pr view 7 --json mergeable` (lessons). After the merge: `git switch main && git pull --ff-only`, then record the merged SHA in `docs/tracker.md` (T-015 → Done) and here.
+2. Ask the owner to confirm package `corner-hub` is **Private** on GitHub (Packages tab): the gh token here lacks `read:packages`.
 3. Small follow-up PR (any time): bump `actions/checkout@v4` / `actions/setup-python@v5` off Node 20 (release run warned).
-4. Phase 0 gate still needs the owner: T-002 inventory review, D-005.
+4. Phase 0 gate still needs the owner: T-002 inventory review, D-005. With T-015 merged, Phase 0's build items are done: propose the Phase 0 exit check (`docs/roadmap.md`) next.
 5. T-012 only when the owner has a network cable.
 
 ## Sessions
+
+### 2026-12-17 (later): T-015 PR B hub proxy (fedora)
+
+**Shipped**
+- `b0e90c6` on the PR branch: two lessons committed (mergeability check before merge commands; gh lacks `read:packages`).
+- PR #7 `feat/T-015b-hub-proxy` (CI green at the second commit, mergeable, waits for the owner): hub proxy `/m/<id>/…` → plugin `/…`, `/api/m/<id>/…` → plugin `/api/…` (`hub/src/core/proxy.ts`); sandboxed panel frames (`hub/src/app/frame.tsx`); `GET /api/theme.css` (`hub/src/core/theme.ts`); health lists `services`; `scripts/ci-plugin-proxy.sh` in the CI hub job (Docker); plugin guide corrected (API path) and extended; plan "PR B as built". Tracker T-015 → review (in the PR).
+
+**Verified**
+- Local: build + typecheck clean (Next 16.5.2, Node 22.23.4); Vitest 86/86; Python 78/78 (`cli/` unchanged); `ci-hub-smoke.sh` 17/17; `ci-plugin-proxy.sh` 36/36 with `PLUGIN_RUNNER=python`, back-to-back runs, ports freed.
+- CI (run 50106290746): all jobs green; proxy check ran with Docker, 36/36.
+- `/code-review medium`: 8 findings (chunked bodies, double prefix on redirects, wrong API X-Forwarded-Prefix, slow uploads hitting the timeout, built-in HEAD/OPTIONS lost, `panels` not a list crashing the hub, `..` panel paths, deny-list response headers). All fixed in the second commit, listed in a PR #7 comment.
+
+**Not verified**
+- No real browser: sandbox, resize and the `Origin: null` fetch were checked by headers only.
+- The hub reaching a plugin by service name in compose (Phase 1; the hub isn't in compose yet). Owner checklist in PR #7 for brook after Phase 1.
+
+**Owner decisions**
+- None this session (the T-015 plan was already approved).
+
+**Notes**
+- A test script's exit trap under `set -e` stopped early (a false `[[ … ]] &&` at the end of a function) and left the hub running; the next runs silently tested the old build. Fixed with plain ifs and a "port already in use" guard (gotchas).
+- Node's fetch refuses the `Expect` header, so curl uploads over 1 MB failed until the proxy dropped it.
 
 ### 2026-12-17: T-015 plan and PR A plugin installs (fedora)
 
@@ -46,34 +68,7 @@
 - Compose's `config --format json` inlines `env_file` and drops the key; `--no-interpolate --no-normalize` keeps it and `${…}` as written while still parsing YAML and merging include/extends: that's what the plugin variable checks use.
 - brook has a stale `~/corner-server` checkout (only `core`, `hardware`); tests ran from `/tmp` copies.
 
-### 2026-12-16: T-004 corner CLI (fedora)
-
-**Shipped**
-- PR #2 `feat/T-004-corner-cli`, CI green at `380fd47`, owner merged 2026-12-16 20:06 UTC as `50f2fec`: `cli/corner/` (Python 3.11+ stdlib) with `check`, `render`, `modules`; `cli/bin/corner`; `VERSION` 0.1.0; `sites/examples/` (two sites, two example modules); `hardware/imac/module.toml` (root step, D-018); CI job `corner` (unit tests on Python 3.11 + `scripts/ci-render-examples.sh`); `cli/README.md`, architecture, environment.
-
-**Verified**
-- 41 unit tests pass locally (Python 3.15.2) and in CI (3.11).
-- CI renders both example sites and checks Compose v5.1.3's own view: the right services per site (disabled module left out), `'` and `$` kept literally, port/list/data-path settings arrive.
-- `/code-review medium` found 8 issues; all fixed in `a2a42eb`, each with a regression test.
-
-**Not verified**
-- Not run on brook yet (no checkout there); no containers started (render only).
-
-**Design choices made (not owner decisions; within ADR-0003)**
-- `compose.generated.yml` uses Compose `include` of each module's own file instead of merging YAML (keeps the CLI stdlib-only); settings reach compose as `CORNER_<MODULE>__<KEY>` in `corner.env`; start with `docker compose --env-file corner.env -f compose.generated.yml up -d`.
-- A `[modules.<id>]` table turns a module on; `enabled = false` keeps answers but turns it off.
-- render needs the data folder to exist and creates an empty 0600 `.env` there if missing.
-
-**Owner decisions**
-- T-004 merged by the owner ("merge done you can proceed").
-- D-019 plugins: asked "Is there a way to build a module, then install it on the hub site? kinda like wordpress plugins?"; chose hybrid: "We can go with your recomendation as it look like that would be the safest for clarence." Recorded in the register, ADR-0001 and ADR-0003 amended (`6e21e2d`); T-015 added. T-005 plan approved with it.
-- Screen blank: "can we do the same screen dimming that we done on the imac server?" → T-016.
-
-**Later the same session**
-- PR #3 T-016 (`feat/T-016-imac-screen-blank`): `hardware/imac/setup.sh` adds `consoleblank=60` through `/etc/default/grub.d/corner-consoleblank.cfg` (as on Clarence, media-imac docs/01), applied now with `setterm`; `BLANK_SECONDS` override; `--remove`. CI green (one stuck job status fixed by a re-run). brook checked read-only: `consoleblank` was 0. Not run on brook (needs sudo, R-006).
-- PR #4 T-005 (`feat/T-005-hub-shell`): hub in `hub/` (Next.js 16.5.2, React 19.3.1); repo root is now an npm workspace so module hub code in `modules/<id>/hub` resolves `react` (Turbopack doesn't resolve outside its root); `corner hub-registry` writes the committed registry. Verified: build + typecheck clean, Vitest 20/20, Python 46/46, smoke 17/17 locally; code review found 3 issues, fixed in `25998e2`. CI green; owner merged 2026-12-16 20:50 UTC: PR #4 `db2f76a`, PR #3 `323accb`. On brook: grub.d drop-in present, `consoleblank` = 60, power-on service enabled (checked read-only).
-- PR #5 T-006 (`build/T-006-release-workflow`): `hub/Dockerfile` (node:22-slim, non-root, read-only code, healthcheck), `release.yml` on `v*` tags (tag must match VERSION and be on main; `latest`/`x.y` only forward; pull by digest + `scripts/ci-image-check.sh`), `image.yml` on PRs touching the build. Verified: local Podman build + 6/6 checks; CI Docker build + 6/6 at `25fafb1`. First CI run hit a Docker Hub 429 → no setup-buildx, node base from `public.ecr.aws/docker/library` in CI. Code review: 3 findings fixed; T-017 added (hub.json in its own folder). Not verified until a tag: GHCR push, pull, package visibility.
-
 ## Archive
+- [2026-12-16 corner CLI](../docs/session-notes/2026-12-16-corner-cli.md)
 - [2026-12-16 brook install](../docs/session-notes/2026-12-16-brook-install.md)
 - [2026-12-13 bootstrap](../docs/session-notes/2026-12-13-bootstrap.md)
