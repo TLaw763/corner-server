@@ -11,7 +11,7 @@
 ## First thing next session
 
 1. T-020 merged 2026-12-17 18:23 UTC as `1005cdf` ("Merge done"). The owner still has to run `docs/install/03-core.md` on brook (checked 2026-12-17: `/srv/media` not made yet); ask for the results and record them in PR #8, here and the tracker (T-020 owner-test → done).
-2. T-021 built: PR #9 (branch `feat/T-021-storage`, head aa3503c), CI green, `/code-review medium` 5 findings all fixed. Waiting on the owner's merge: `gh pr merge 9 --squash --delete-branch -R TLaw763/corner-server`. After merge: record the SHA in the tracker (T-021 → owner-test), then the owner runs `docs/install/04-storage.md` on brook after install 03 (checklist in PR #9). Not verified: the Samba step on a real machine (CI checks only its config with testparm).
+2. T-021 merged 2026-12-17 as 8e71f91 (PR #9; CI core job 27/27; `/code-review medium` 5 findings all fixed). T-021 is owner-test: the owner runs `docs/install/04-storage.md` on brook after install 03 (checklist in PR #9). Not verified: the Samba step on a real machine (CI checks only its config with testparm).
 3. Ask the owner to confirm package `corner-hub` is **Private** on GitHub (Packages tab): the gh token here lacks `read:packages`.
 4. T-018 (any time): GitHub Actions off Node 20 (release run warned).
 5. T-012 only when the owner has a network cable.
