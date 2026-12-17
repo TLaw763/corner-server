@@ -17,9 +17,9 @@
 - Nothing open.
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. Phase 1 slice plan (owner's OK first): hub in compose (T-017), core services, first media modules from the inventory
+1. Owner: approve the Phase 1 plan (`docs/phases/01-core-media-plan.md`), then T-020 core compose + `corner up`
 2. Owner: check `corner-hub` package is Private on GitHub
-3. Follow-up PR: GitHub Actions off Node 20
+3. T-018: GitHub Actions off Node 20
 
 ## Waiting on the owner (at home)
 - T-012: Wi-Fi → NetworkManager on brook once a network cable is there

@@ -19,6 +19,16 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 |---|---|---|---|---|---|---|---|
 | T-006 | Release workflow: build hub image to private GHCR on tag | build | P1 | done | Both | D-002, [releases](process/releases.md) | test tag v0.1.0-rc.1 released 2026-12-17 (run 50102519044): ghcr.io/tlaw763/corner-hub:0.1.0-rc.1 pushed, pulled back and ran |
 | T-012 | Run `core/host/network-to-nm.sh` on brook (Wi-Fi → NetworkManager), then plug in Ethernet | chore | P2 | blocked | Owner | [install 02 §3](install/02-host.md) | 2026-12-16 owner: "hold off on 1 until i get a cable" — waits for a network cable |
+| T-020 | Core compose (hub from GHCR, Jellyfin, Homepage, Kuma) + `corner up/down/status`; includes T-017 | feat | P1 | planned | AI | [Phase 1 plan](phases/01-core-media-plan.md) | slice 1; plan waits for owner OK |
+| T-021 | Storage on brook: media tree per module, optional pool + mover, `corner doctor` storage | feat | P1 | planned | AI | [Phase 1 plan](phases/01-core-media-plan.md) | slice 2 |
+| T-022 | Hub login with Jellyfin, sessions, SQLite with numbered migrations | feat | P1 | planned | AI | [Phase 1 plan](phases/01-core-media-plan.md) | slice 3 |
+| T-023 | Hub look (Clarence shell, tokens, moods) + admin skeleton | feat | P1 | planned | AI | [Phase 1 plan](phases/01-core-media-plan.md) | slice 4 |
+| T-024 | `series` + `movies` modules (Sonarr/Radarr, setup steps, panels) | feat | P1 | planned | AI | [Phase 1 plan](phases/01-core-media-plan.md) | slice 5 |
+| T-025 | `downloads` module (qBittorrent, Prowlarr, FlareSolverr, Seerr, requests, activity) | feat | P1 | planned | AI | [Phase 1 plan](phases/01-core-media-plan.md) | slice 6 |
+| T-026 | `anime` + `jellyfin-theme` modules | feat | P1 | planned | AI | [Phase 1 plan](phases/01-core-media-plan.md) | slice 7 |
+| T-027 | `corner update/rollback/backup`, host bridge, Update button | feat | P1 | planned | AI | D-013, D-018 | slice 8 |
+| T-028 | Install from blank Debian runbook + Phase 1 gate (week of use, update, rollback) | chore | P1 | planned | Both | [roadmap](roadmap.md) | slice 9 |
+| T-018 | GitHub Actions off Node 20 (checkout, setup-python, setup-node) | build | P3 | planned | AI | | small follow-up, any time |
 
 ## Inbox / ideas
 
