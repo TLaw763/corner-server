@@ -62,7 +62,9 @@ check "hub /api/health → 200" test "$(code "http://127.0.0.1:$hub_port/api/hea
 check "hub health lists the plugin" grep -q '"services":\[{"id":"example-plugin"' <<<"$(curl -s "http://127.0.0.1:$hub_port/api/health")"
 check "hub reaches the plugin by service name (/m/example-plugin/panel → 200)" test "$(code "http://127.0.0.1:$hub_port/m/example-plugin/panel")" = 200
 check "hub home frames the plugin" grep -q 'src="/m/example-plugin/panel"' <<<"$(curl -s "http://127.0.0.1:$hub_port/")"
-check "Jellyfin /health → Healthy" grep -q Healthy <<<"$(curl -s "http://127.0.0.1:$jellyfin_port/health")"
+# 200 with "Healthy" or "Degraded" (ASP.NET health checks; a fresh, unconfigured Jellyfin may say Degraded).
+jelly_body=$(curl -s "http://127.0.0.1:$jellyfin_port/health")
+check "Jellyfin /health → 200 (says: $jelly_body)" test "$(code "http://127.0.0.1:$jellyfin_port/health")" = 200
 check "Homepage answers on localhost (allowed host)" test "$(code "http://localhost:$homepage_port/")" = 200
 check "Homepage shows the generated tile" grep -q 'Jellyfin' "$data/homepage/services.yaml"
 check "Uptime Kuma answers" bash -c '[[ $(curl -s -o /dev/null -w "%{http_code}" "$1") =~ ^(200|302)$ ]]' _ "http://127.0.0.1:$kuma_port/"
