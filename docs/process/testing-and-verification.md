@@ -1,6 +1,23 @@
 # Testing and verification
 
-What the assistant can verify alone, what needs the owner, and how results are reported, so "it works" always means the same thing. Fill in the real commands and layers at bootstrap (D-005).
+What the assistant can verify alone, what needs the owner, and how results are reported, so "it works" always means the same thing. Strategy accepted 2026-12-17 (D-005, option A): **"verified" in a PR means layers 1 and 2 green in CI**; installs are layer 4, run by the owner from a checklist.
+
+## This project's commands (repo root)
+
+| Layer | Command | Needs | CI job |
+|---|---|---|---|
+| 1 | `npm ci && npm -w hub run build && npm -w hub run typecheck` | Node 22 | Hub |
+| 1 | `bash scripts/ci-render-examples.sh` | Python 3.11+, Docker Compose (CI or brook) | corner CLI |
+| 1 | `bash scripts/ci-hub-smoke.sh` | a finished hub build | Hub |
+| 1 | `bash scripts/ci-plugin-install.sh` | Docker Compose >= 2.20 (CI or brook, from a /tmp copy) | corner CLI |
+| 1 | `bash scripts/ci-plugin-proxy.sh` | a finished hub build; Docker, or `PLUGIN_RUNNER=python` on the laptop | Hub |
+| 1 | `bash scripts/ci-image-check.sh` | Docker or Podman (`--format docker`) | Hub image |
+| 1 | `shellcheck scripts/*.sh hardware/**/*.sh`, `bash scripts/check-context.sh` | shellcheck | Shell scripts, Context |
+| 2 | `npm -w hub test` (Vitest) | Node 22 | Hub |
+| 2 | `python3 -m unittest discover -s cli/tests -t cli` | Python 3.11+ | corner CLI |
+| 4 | Checklist in the PR, run on brook (then Clarence per module, with its owner) | the owner | none |
+
+Not covered yet: a real browser (plugin frame sandbox, resize, clicks). Add browser tests when Phase 1 has real hub pages (D-005 revisit trigger).
 
 ## Layers
 
