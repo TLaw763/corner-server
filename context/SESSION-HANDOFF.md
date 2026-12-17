@@ -1,6 +1,6 @@
 # Session handoff
 
-**Last updated:** 2026-12-17 · **Latest session:** 2026-12-17 T-015 PR B hub proxy (PR #7, green) (fedora)
+**Last updated:** 2026-12-17 · **Latest session:** 2026-12-17 T-015 PR B hub proxy, PR #7 merged `4650c50` (fedora)
 
 > Rules for this file (assistant):
 > - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
@@ -10,11 +10,10 @@
 
 ## First thing next session
 
-1. Check PR #7 (T-015 PR B): if the owner hasn't merged it, give `gh pr merge 7 --squash --delete-branch -R TLaw763/corner-server`. Before giving it, run `gh pr view 7 --json mergeable` (lessons). After the merge: `git switch main && git pull --ff-only`, then record the merged SHA in `docs/tracker.md` (T-015 → Done) and here.
+1. Phase 0 exit check (`docs/roadmap.md`): build items T-003..T-006 and T-015 are done. Left for the gate: owner reviews `docs/inventory.md` (T-002, status owner-test) and accepts or adjusts D-005. Ask for both; once done, mark Phase 0 complete and plan Phase 1 (core + media on brook, hub in compose, T-017).
 2. Ask the owner to confirm package `corner-hub` is **Private** on GitHub (Packages tab): the gh token here lacks `read:packages`.
 3. Small follow-up PR (any time): bump `actions/checkout@v4` / `actions/setup-python@v5` off Node 20 (release run warned).
-4. Phase 0 gate still needs the owner: T-002 inventory review, D-005. With T-015 merged, Phase 0's build items are done: propose the Phase 0 exit check (`docs/roadmap.md`) next.
-5. T-012 only when the owner has a network cable.
+4. T-012 only when the owner has a network cable.
 
 ## Sessions
 
@@ -22,7 +21,7 @@
 
 **Shipped**
 - `b0e90c6` on the PR branch: two lessons committed (mergeability check before merge commands; gh lacks `read:packages`).
-- PR #7 `feat/T-015b-hub-proxy` (CI green at the second commit, mergeable, waits for the owner): hub proxy `/m/<id>/…` → plugin `/…`, `/api/m/<id>/…` → plugin `/api/…` (`hub/src/core/proxy.ts`); sandboxed panel frames (`hub/src/app/frame.tsx`); `GET /api/theme.css` (`hub/src/core/theme.ts`); health lists `services`; `scripts/ci-plugin-proxy.sh` in the CI hub job (Docker); plugin guide corrected (API path) and extended; plan "PR B as built". Tracker T-015 → review (in the PR).
+- PR #7 `feat/T-015b-hub-proxy`, owner merged 2026-12-17 16:57 UTC as `4650c50` ("Merge done"): hub proxy `/m/<id>/…` → plugin `/…`, `/api/m/<id>/…` → plugin `/api/…` (`hub/src/core/proxy.ts`); sandboxed panel frames (`hub/src/app/frame.tsx`); `GET /api/theme.css` (`hub/src/core/theme.ts`); health lists `services`; `scripts/ci-plugin-proxy.sh` in the CI hub job (Docker); plugin guide corrected (API path) and extended; plan "PR B as built". Tracker T-015 → Done.
 
 **Verified**
 - Local: build + typecheck clean (Next 16.5.2, Node 22.23.4); Vitest 86/86; Python 78/78 (`cli/` unchanged); `ci-hub-smoke.sh` 17/17; `ci-plugin-proxy.sh` 36/36 with `PLUGIN_RUNNER=python`, back-to-back runs, ports freed.

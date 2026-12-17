@@ -7,18 +7,18 @@
 | | |
 |---|---|
 | **Project** | corner-server: a modular base for home entertainment servers like Clarence; core + per-household modules, one repo, updates to every install |
-| **Status** | brook runs Debian 13 + host setup and screen blank; `corner` CLI, hub shell, hub image (v0.1.0-rc.1 released) and plugin installs merged; hub proxy for plugins in PR #7 |
+| **Status** | brook runs Debian 13 + host setup and screen blank; `corner` CLI, hub shell, hub image (v0.1.0-rc.1 released) and plugins (T-015: installs + hub proxy, PR #7 `4650c50`) merged; Phase 0 build items done |
 | **Phase** | Phase 0: Foundations and spikes ([roadmap](docs/roadmap.md)) |
 | **Stack** | Next.js 16 hub + `node:sqlite`, Docker Compose profiles, `corner` CLI in Python stdlib (D-001) |
 | **Runs on / hosting** | Debian 13 iMacs with Docker; releases = tags, hub image from private GHCR; manual update button (D-002, D-013) |
 | **Repo** | https://github.com/TLaw763/corner-server (private) |
 
 ## In flight
-- PR #7 T-015 PR B (hub proxy + framed plugin panels + theme.css): CI green, review fixes in, waits for the owner's merge
+- Nothing open.
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. Merge PR #7: last Phase 0 build item
-2. Phase 0 exit check: owner's inventory review (T-002) and D-005
+1. Phase 0 exit gate: owner's inventory review (T-002) and D-005, then mark Phase 0 done
+2. Plan Phase 1: core + media on brook, hub in compose (T-017)
 3. Follow-up PR: GitHub Actions off Node 20
 
 ## Waiting on the owner (at home)
