@@ -6,7 +6,7 @@ After [03-core](03-core.md). brook keeps its media on the system disk (D-020): `
 
 ## 1. Check the install (laptop, no sudo)
 ```bash
-ssh brook corner doctor
+ssh brook .local/bin/corner doctor
 ```
 One line per check, ending with `all good`, or `works, with warnings above`. Each `warn` or `FAIL` line says what to do. It checks:
 - the data folder (`/srv/corner`) and the media folder (`/srv/media`) exist and are writable by you;

@@ -8,12 +8,12 @@ After [02-host](02-host.md). Starts the core on the machine: the hub (`http://<n
 ```bash
 cd ~/Documents/[01]code-projects/corner-server
 tar -cf - VERSION cli core modules hardware | ssh brook 'rm -rf corner-server && mkdir corner-server && tar -xf - -C corner-server'
-ssh brook 'mkdir -p ~/.local/bin && ln -sf ~/corner-server/cli/bin/corner ~/.local/bin/corner && corner --version'
+ssh brook 'mkdir -p ~/.local/bin && ln -sf ~/corner-server/cli/bin/corner ~/.local/bin/corner && ~/.local/bin/corner --version'
 ```
-Success: `corner 0.1.0`. (Private repo, so a copy instead of `git clone`; `corner update` takes this over in T-027.)
+Success: `corner 0.1.0`. A command sent as `ssh brook …` doesn't get `~/.local/bin` on its path (Debian adds it only for login shells), so the commands below call `.local/bin/corner` (relative to the home folder). After you log in with `ssh brook`, plain `corner` works too. (Private repo, so a copy instead of `git clone`; `corner update` takes this over in T-027.)
 
 ## 2. Media folder (owner, sudo once)
-Jellyfin reads media from `/srv/media` (setting `media_dir` in `[core]`). Until the media drive is in (T-021), make it on the system disk, owned by the normal user:
+Jellyfin reads media from `/srv/media` (setting `media_dir` in `[core]`), on the system disk (D-020), owned by the normal user:
 ```bash
 ssh -t brook sudo install -d -o enigmic -g enigmic /srv/media
 ```
@@ -40,13 +40,13 @@ name = "brook"
 media_dir = "/srv/media"
 hub_tag = "0.1.0-rc.1"   # the only hub release so far; remove once v0.1.0 is released
 EOF
-ssh brook corner check
+ssh brook .local/bin/corner check
 ```
 Success: `ok: /srv/corner/site.toml (1 module)`. Every `[core]` setting and its default: `core/module.toml` (ports 80, 8096, 3000, 3001).
 
 ## 5. Start it
 ```bash
-ssh brook corner up
+ssh brook .local/bin/corner up
 ```
 `corner up` renders the files, makes the app folders under `/srv/corner/apps/`, checks that no other program holds the ports, pulls the images (about 1.5 GB the first time; slow on Wi-Fi), starts everything and waits until each service is healthy (up to 5 minutes; Jellyfin's first start is the slow one). It ends with a table and the addresses:
 
