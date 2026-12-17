@@ -29,4 +29,18 @@ HUB_CONFIG=/tmp/corner-example/hub.json npm -w hub run dev        # http://local
 
 Example: `sites/examples/modules/example-web/hub/index.tsx`. Import only *types* from `@corner/hub`.
 
-Every built-in module is compiled into the one hub image (D-002), the examples included; `hub.json` decides which are shown. Modules installed at runtime (service mode, D-019) come with T-015. Not here yet: login, theme, admin, hub database, Clarence's old device paths (`api_aliases`).
+Every built-in module is compiled into the one hub image (D-002), the examples included; `hub.json` decides which are shown.
+
+## Plugins (service mode, D-019)
+
+A module installed at runtime (`corner module install`) runs in its own container; `hub.json` gives its `url` and `panels` (`mode = "service"`). The hub doesn't load its code: it proxies to it (`src/core/proxy.ts`) and frames its panels (`src/app/frame.tsx`).
+
+- `/m/<id>/<path>` → the plugin's `/<path>`; `/api/m/<id>/<path>` → its `/api/<path>`.
+- Credentials never go to a plugin; only content and caching headers come back (an allow list); bodies are buffered (10 MB) and sent with a length; every proxied response is CSP-sandboxed, so a plugin page is an opaque origin even on the hub's address. Details for plugin authors: `docs/modules/writing-a-plugin.md`.
+- `GET /api/theme.css`: the design tokens as CSS variables (`src/core/theme.ts`), for the hub and plugin panels.
+- A plugin that's down gives 502 on its own paths only; the home page and `/api/health` don't call plugins. Health lists them under `services`.
+- `bash scripts/ci-plugin-proxy.sh` runs the example plugin (Docker, or local `python3` without Docker) behind the built hub and checks all of this.
+
+The hub can reach a plugin by its service name once the hub itself runs in the same compose project (Phase 1); until then, test against a published port as the script does.
+
+Not here yet: login, admin, hub database, Clarence's old device paths (`api_aliases`), installing plugins from the hub (Store).

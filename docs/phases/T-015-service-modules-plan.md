@@ -88,6 +88,17 @@ Tighter than the table above, found while building; all within D-019:
 - Service keys are an allowlist (`SERVICE_KEYS`), not a denylist.
 - Fixtures of Compose's JSON recorded on brook (Compose v5.8.1) in `cli/tests/fixtures/`.
 
+### PR B as built (2026-12-17)
+- **API path:** `/api/m/<id>/<path>` goes to the plugin's `/api/<path>` (pages: `/m/<id>/<path>` → `/<path>`), so a framed page reaches its API with a relative `api/…`. The plugin guide said `/<path>` for both before; corrected. The plugin's root on the hub is `/m/<id>` for both, and that is what `X-Forwarded-Prefix` says.
+- **CORS** for `Origin: null` only when the `Referer` is one of that plugin's pages on this hub (any sandboxed frame on any site sends `Origin: null`). Preflights from its own frames are answered by the hub.
+- **Also dropped going in:** `Expect` (Node's fetch refuses it, so curl uploads over 1 MB failed).
+- **Bodies are buffered** (10 MB at most) and sent with a `Content-Length`: Python's `http.server` and `wsgiref` can't read chunked bodies (code review). The timeout starts once the body is in and covers waiting for the plugin's answer to start: neither a slow upload nor a long download counts.
+- **Response headers are an allow list** (`ALLOW_RESPONSE`), not a deny list (code review: HSTS, `Alt-Svc`, `Link` would apply to the hub's whole origin).
+- Redirects already under `/m/<id>/` or `/api/m/<id>/` are not prefixed again. Built-in module APIs answer `HEAD` (as GET, no body) and `OPTIONS` (204) as Next did before the route exported them.
+- **Fallback:** the proxy answers a page request with a small sandboxed HTML page ("isn't responding") shown in the frame, so the frame needs no script to detect a dead plugin.
+- `skipTrailingSlashRedirect` in `next.config.ts` (Next redirected `/m/<id>/` to `/m/<id>`, breaking relative links); `/m/<id>` redirects 308 to `/m/<id>/`.
+- `hub.json` panel paths and URLs are checked again in the hub (one leading `/`, no `.`/`..` segments, http(s) only, no credentials, `panels` a list); unusable plugins appear in `missing` with the reason, and a broken entry can't take the hub down.
+
 ## Checks
 - **Data or schema changes:** none in the hub DB. hub.json gains fields, keeps `schema = 1`. Installed plugins live in `<data_dir>/modules/`; their data in their own named volumes, so backups (later) must include both.
 - **Security:**

@@ -5,4 +5,5 @@ Lessons observed while working on this project, each backed by evidence: the own
 This file is not the place for rules the owner set (`working-rules.md`), traps with a symptom and a fix (`gotchas.md`) or progress (the handoff). When the owner confirms a lesson as a rule, move it to `working-rules.md`.
 
 Format: `- <imperative lesson>. (evidence: <few words>; seen N×; last YYYY-MM-DD)`
-
+- Notes/handoff commits pushed straight to main while a PR is open can conflict in `docs/tracker.md` (same rows edited on both sides). Before giving merge commands, check each open PR with `gh pr view N --json mergeable` and `git merge-tree` between PR branches; if it conflicts, merge main into the PR branch and keep the newer text per row. (evidence: user's `gh pr merge 5` failed with merge conflicts on tracker.md; fixed by merging main in; seen 1×; last 2026-12-17)
+- `gh` here lacks permission to read GitHub packages, so the visibility of the `corner-hub` image can't be checked from the CLI. Ask the user to check the Packages tab instead. (evidence: package versions API call refused; seen 1×; last 2026-12-17)

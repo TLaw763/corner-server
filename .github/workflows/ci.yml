@@ -60,3 +60,6 @@ jobs:
       - run: npm -w hub run typecheck
       - run: npm -w hub test
       - run: bash scripts/ci-hub-smoke.sh
+      - run: bash scripts/ci-plugin-proxy.sh   # example plugin in Docker behind the built hub (T-015 PR B)
+        env:
+          PLUGIN_RUNNER: docker

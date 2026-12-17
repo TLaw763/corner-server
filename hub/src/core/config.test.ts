@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { activeModules, configPath, loadConfig, missingModules, parseConfig, type HubJson } from "./config";
+import { activeModules, configPath, loadConfig, missingModules, parseConfig, serviceModules, type HubJson } from "./config";
 import type { Registry } from "./module";
 
 const meta = (id: string, hub: HubJson["modules"][number]["hub"] = { entry: "hub/index.tsx" }) => ({
@@ -63,5 +63,54 @@ describe("activeModules", () => {
     config.modules.push(meta("nohub", null));
     config.modules.push(meta("aliases-only", { entry: null, api_aliases: ["/api/x"] }));
     expect(missingModules(config, registry)).toEqual(["new", "wrong (its hub part says id 'other')"]);
+  });
+});
+
+describe("service modules (D-019)", () => {
+  const service = (id: string, hub: Record<string, unknown>) => ({ ...meta(id), hub: { mode: "service" as const, ...hub } });
+  const config: HubJson = {
+    schema: 1, core: "0.1.0", site: { name: "Test" },
+    modules: [
+      meta("a"),
+      service("weather", {
+        url: "http://weather:8080/",
+        panels: [
+          { id: "main", title: "Weather", path: "/panel" },
+          { id: "bad1", title: "x", path: "//evil.example/x" },
+          { id: "bad2", title: "x", path: "http://evil.example/" },
+          { id: "bad3", title: "x", path: "/a\\b" },
+          { id: "bad4", title: "x", path: "panel" },
+          { id: "bad5", title: "x", path: "/../other/panel" },
+          { id: "bad6", title: "x", path: "/a/%2E%2e/b" },
+          { id: "bad7", title: "x", path: "/./x" },
+          { id: "ok2", title: "x", path: "/a..b/c?x=../y" },
+        ],
+      }),
+      service("noscheme", { url: "file:///etc/passwd", panels: [] }),
+      service("nourl", { panels: [] }),
+      service("creds", { url: "http://u:p@x:1", panels: [] }),
+      service("onepanel", { url: "http://x:1", panels: { id: "main", title: "x", path: "/p" } }),
+    ],
+  };
+  it("lists the usable ones with safe panel paths only, url without trailing slash", () => {
+    const services = serviceModules(config);
+    expect(services.map((s) => s.meta.id)).toEqual(["weather"]);
+    expect(services[0].url).toBe("http://weather:8080");
+    expect(services[0].panels.map((p) => p.id)).toEqual(["main", "ok2"]);
+  });
+  it("never treats a service module as built-in, even if an id is in the registry", () => {
+    expect(activeModules(config, { a: { id: "a" }, weather: { id: "weather" } }).map((m) => m.meta.id)).toEqual(["a"]);
+  });
+  it("reports unusable ones as missing, with the reason", () => {
+    const missing = missingModules(config, { a: { id: "a" } });
+    expect(missing).toEqual([
+      "noscheme (its url 'file:///etc/passwd' isn't http)",
+      "nourl (it has no url)",
+      "creds (its url 'http://u:p@x:1' has more than a host and path)",
+      "onepanel (its panels aren't a list)",
+    ]);
+  });
+  it("reads hub.json from before T-015 (no mode) as built-in", () => {
+    expect(serviceModules(hubJson(["a"]))).toEqual([]);
   });
 });

@@ -1,12 +1,18 @@
 """Example plugin server (D-019, T-015): Python standard library only.
 
-The hub forwards /m/example-plugin/<path> and /api/m/example-plugin/<path> here
-as /<path>. Pages use relative links, so they work under any prefix.
+The hub forwards /m/example-plugin/<path> here as /<path>, and
+/api/m/example-plugin/<path> as /api/<path>. Pages use relative links, so
+they work under any prefix.
 
     GET /panel            the panel the hub shows in a frame
     GET /api/ping         {"ok": true}
-    GET /api/headers      the request headers this server got (lets CI check
-                          the hub never forwards its cookies); remove in a real plugin
+
+Test paths, so CI can check what the hub's proxy does (remove in a real plugin):
+
+    GET  /api/headers     the request headers this server got, and tries to set
+                          a cookie (the hub must forward neither its cookies nor this)
+    POST /api/echo        the size of the request body it got
+    GET  /go              a redirect to its own address (the hub rewrites it)
 """
 import html
 import json
@@ -52,9 +58,11 @@ PANEL = """<!doctype html>
 class Handler(BaseHTTPRequestHandler):
     server_version = "example-plugin/0.1"
 
-    def _send(self, status, body, content_type):
+    def _send(self, status, body, content_type, extra=()):
         data = body.encode("utf-8")
         self.send_response(status)
+        for key, value in extra:
+            self.send_header(key, value)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
@@ -68,9 +76,22 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/ping":
             self._send(200, json.dumps({"ok": True, "site": SITE_NAME}), "application/json")
         elif path == "/api/headers":
-            self._send(200, json.dumps({k.lower(): v for k, v in self.headers.items()}), "application/json")
+            self._send(200, json.dumps({k.lower(): v for k, v in self.headers.items()}), "application/json",
+                       [("Set-Cookie", "plugin=1; Path=/")])
+        elif path == "/go":
+            host = self.headers.get("Host", "localhost")
+            self._send(302, "", "text/plain", [("Location", f"http://{host}/panel?from=go")])
         else:
             self._send(404, json.dumps({"error": "not_found"}), "application/json")
+
+    def do_POST(self):
+        path = self.path.split("?", 1)[0]
+        if path != "/api/echo":
+            self._send(404, json.dumps({"error": "not_found"}), "application/json")
+            return
+        # The hub always sends a Content-Length, never a chunked body.
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self._send(200, json.dumps({"length": len(body)}), "application/json")
 
     def log_message(self, fmt, *args):
         print(f"{self.address_string()} {fmt % args}", flush=True)
