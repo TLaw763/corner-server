@@ -62,6 +62,9 @@ def plan(site, search_paths, version=None, plugin_loader=None):
         if mid not in available:
             p.add("site.toml", f"[modules.{mid}] names an unknown module")
     p.raise_if_any()
+    if CORE in broken:
+        # Never carry on without the core: `up --remove-orphans` would stop it.
+        raise CornerError(["the core services can't load, so nothing was rendered:"] + broken[CORE])
     enabled = list(site.enabled)
     if CORE in available:
         enabled.insert(0, CORE)

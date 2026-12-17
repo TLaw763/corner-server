@@ -97,7 +97,8 @@ def prepare_folders(sources, own_roots):
     for src in sources:
         if src.exists():
             continue
-        if any(src == r or r in src.parents for r in roots):
+        real = src.resolve()  # the data folder may be reached through a symlink
+        if any(real == r or r in real.parents for r in roots):
             src.mkdir(parents=True, exist_ok=True)
             made.append(src)
         else:
@@ -211,8 +212,10 @@ def down(site, runner=run, say=print):
     stack = Stack(site.path.parent)
     if not (stack.out_dir / "compose.generated.yml").is_file():
         raise CornerError(f"nothing rendered in {stack.out_dir}: run corner up first")
-    say("$ " + " ".join(stack.cmd("down")))
-    code, _ = runner(stack.cmd("down"), capture=False)
+    # --remove-orphans: containers of a module turned off since the last up are gone too.
+    args = ["down", "--remove-orphans"]
+    say("$ " + " ".join(stack.cmd(*args)))
+    code, _ = runner(stack.cmd(*args), capture=False)
     if code != 0:
         raise CornerError(f"docker compose down failed (exit {code})")
 

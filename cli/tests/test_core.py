@@ -61,6 +61,16 @@ class CoreSiteTests(TempTree):
             load_site(self.site("[modules.core]\n"))
         self.assertIn("[core] table", ctx.exception.problems[0])
 
+    def test_broken_core_stops_render_instead_of_dropping_it(self):
+        broken = self.root / "core"
+        broken.mkdir()
+        (broken / "module.toml").write_text((CORE / "module.toml").read_text().replace('kind = "core"', 'kind = "nope"'))
+        (broken / "compose.yml").write_text((CORE / "compose.yml").read_text())
+        with self.assertRaises(CornerError) as ctx:
+            plan(load_site(self.site("")), [broken, self.mods])
+        self.assertIn("core services can't load", ctx.exception.problems[0])
+        self.assertIn("kind", "\n".join(ctx.exception.problems))
+
     def test_core_settings_without_core_module(self):
         site = load_site(self.write("data/site.toml", f'''
             [site]
@@ -241,7 +251,16 @@ class UpTests(TempTree):
         self.assertFalse(up_mod.status(self.site, runner=docker, say=self.said.append))
         self.assertTrue(any("exited" in line for line in self.said))
         up_mod.down(self.site, runner=docker, say=self.said.append)
-        self.assertEqual(docker.calls[-1][6:], ["down"])
+        self.assertEqual(docker.calls[-1][6:], ["down", "--remove-orphans"])
+
+    def test_app_folders_made_through_a_symlinked_data_dir(self):
+        real = self.root / "real-data"
+        real.mkdir()
+        link = self.root / "linked"
+        link.symlink_to(real)
+        made = up_mod.prepare_folders([link / "apps" / "jellyfin", self.media], [link])
+        self.assertEqual(made, [link / "apps" / "jellyfin"])
+        self.assertTrue((real / "apps" / "jellyfin").is_dir())
 
 
 class ParseTests(unittest.TestCase):

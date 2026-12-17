@@ -323,7 +323,8 @@ def scan(search_paths):
             try:
                 module = load_module(folder)
             except CornerError as exc:
-                broken.setdefault(folder.name, []).extend(exc.problems)
+                # core/ is its own search path, so key it by its id rather than its parent folder name.
+                broken.setdefault("core" if folder == base and folder.name == "core" else folder.name, []).extend(exc.problems)
                 continue
             if module.id in found:
                 broken.setdefault(module.id, []).append(

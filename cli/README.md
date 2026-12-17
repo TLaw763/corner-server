@@ -9,7 +9,7 @@ Reads an install's `site.toml`, checks it against the modules' `module.toml` fil
 | `corner check [--site FILE]` | Checks `site.toml`, every module it turns on, settings, secrets, dependencies and ports. Writes nothing. Lists modules with a root step (D-018). |
 | `corner render [--site FILE] [--out DIR]` | Same checks, then writes `compose.generated.yml`, `corner.env`, `hub/hub.json` and Homepage's `homepage/*.yaml` (default: next to `site.toml`). Writes nothing if any check fails, and replaces the files together. The data folder must exist; an empty owner-only `.env` is created there if missing. |
 | `corner up [--site FILE] [--pull] [--timeout S]` | Renders (next to `site.toml`), makes missing mount folders under the install's folders as this user (a missing folder elsewhere, like the media folder, is an error), refuses ports another program holds, runs `docker compose up -d --remove-orphans` and waits until every service is healthy; prints a status table and the addresses. T-020, [install 03](../docs/install/03-core.md). |
-| `corner down [--site FILE]` | `docker compose down`: containers go, data stays. |
+| `corner down [--site FILE]` | `docker compose down --remove-orphans`: containers go (also those of modules turned off since the last `up`), data stays. |
 | `corner status [--site FILE]` | Each service's state, health and ports; exit 1 if any isn't running. |
 | `corner hub-registry [--check]` | Developers: writes `hub/src/generated/registry.ts` from modules' `[hub] entry` (T-005); `--check` fails if it is stale. |
 | `corner modules [--site FILE]` | Lists the modules this checkout has (and, with `--site`, the installed plugins), and fails listing any broken `module.toml`. |
