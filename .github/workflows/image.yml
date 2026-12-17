@@ -1,0 +1,44 @@
+name: Hub image
+
+# Build and check the hub image on PRs that change how it is built, so a
+# broken Dockerfile shows up before a release tag. Not pushed anywhere.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - hub/Dockerfile
+      - .dockerignore
+      - package.json
+      - package-lock.json
+      - hub/package.json
+      - hub/next.config.ts
+      - scripts/ci-image-check.sh
+      - .github/workflows/image.yml
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build hub image (no push) and check it runs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      # No setup-buildx: the runner's built-in builder needs no BuildKit image
+      # from Docker Hub (rate-limited on shared runners, 429 seen 2026-12-16).
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: hub/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: corner-hub:pr
+          build-args: |
+            VERSION=0.0.0-pr
+            NODE_IMAGE=public.ecr.aws/docker/library/node:22-slim
+      - run: bash scripts/ci-image-check.sh corner-hub:pr 0.0.0-pr
