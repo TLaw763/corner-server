@@ -63,7 +63,7 @@ Settings that are household values today (HDMI numbers, console addresses, names
 
 ## How the hub loads modules
 - Next.js can't add routes at runtime, so **built-in** modules' code is compiled into the one image (D-002) and switched on or off at runtime by `hub.json`.
-- **Service modules** (D-019, T-015) can be installed at runtime: their UI and API run in their own container; the hub proxies `/api/m/<id>/…` to it and frames its panels with the hub's theme tokens. No plugin code runs in the hub process.
+- **Service modules** (D-019, T-015) can be installed at runtime: their UI and API run in their own container; the hub proxies `/api/m/<id>/…` to it and frames its panels with the hub's theme tokens. No plugin code runs in the hub process. `corner module install` puts them in `<data_dir>/modules/<id>` after checking their compose file against the plugin rules (no privileges, no host paths but their own, only their own settings): [writing a plugin](modules/writing-a-plugin.md).
 - Panels: the deck and Home sections come from the module registry, filtered by `hub.json`.
 - API: module handlers mount under `/api/m/<module>/…`. Paths Clarence's devices already call (`/api/tv/launcher`, `/api/tv/relay`, …) stay as thin aliases so the TV box and Tizen app keep working (D-010).
 - Database: one SQLite file; each module owns its tables and ships numbered migrations; Clarence's existing tables are the starting schema, not renamed.

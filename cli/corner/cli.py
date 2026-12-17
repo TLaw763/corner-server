@@ -6,6 +6,7 @@ from pathlib import Path
 from . import REPO_ROOT, core_version
 from .errors import CornerError
 from .hubregistry import write_or_check
+from .install import check_installed, install, installed_dir, remove
 from .modules import scan
 from .render import plan, render
 from .site import load_site
@@ -13,11 +14,20 @@ from .site import load_site
 DEFAULT_SITE = Path("/srv/corner/site.toml")
 
 
-def search_paths(site=None):
-    """Where modules live: the repo's modules/ and hardware/, plus any the site adds."""
+def repo_paths(site=None):
+    """Modules that come with corner-server: the repo's modules/ and hardware/,
+    plus any folders the site adds (examples and tests)."""
     paths = [REPO_ROOT / "modules", REPO_ROOT / "hardware"]
     if site is not None:
         paths += site.module_paths
+    return paths
+
+
+def search_paths(site=None):
+    """Where modules live: repo_paths, then the install's own installed modules (T-015)."""
+    paths = repo_paths(site)
+    if site is not None:
+        paths.append(installed_dir(site))
     return paths
 
 
@@ -47,10 +57,33 @@ def cmd_modules(args):
     available, broken = scan(search_paths(site))
     if not available and not broken:
         print("no modules found")
+    plugins = installed_dir(site).resolve() if site else None
     for mid, module in sorted(available.items()):
-        print(f"{mid:24} {module.version:8} {module.kind:9} {module.summary}")
+        note = " (installed plugin)" if plugins and module.path.parent == plugins else ""
+        print(f"{mid:24} {module.version:8} {module.kind:9} {module.summary}{note}")
     if broken:
         raise CornerError([line for name in sorted(broken) for line in broken[name]])
+    return 0
+
+
+def cmd_module_install(args):
+    site = load_site(args.site)
+    for line in install(args.source, site, repo_paths(site), upgrade=args.upgrade, enable=args.enable):
+        print(line)
+    return 0
+
+
+def cmd_module_remove(args):
+    site = load_site(args.site)
+    for line in remove(args.id, site, repo_paths(site)):
+        print(line)
+    return 0
+
+
+def cmd_module_check(args):
+    site = load_site(args.site)
+    for line in check_installed(args.id, site, repo_paths(site)):
+        print(line)
     return 0
 
 
@@ -80,6 +113,23 @@ def main(argv=None):
     p = sub.add_parser("modules", help="list the modules this checkout has")
     p.add_argument("--site", type=Path, help="also look in the site's module_paths")
     p.set_defaults(func=cmd_modules)
+
+    p = sub.add_parser("module", help="install, remove or re-check a plugin (service module, D-019)")
+    msub = p.add_subparsers(dest="action", required=True)
+    q = msub.add_parser("install", help="check a module folder or zip and install it into <data_dir>/modules")
+    q.add_argument("source", type=Path, help="module folder or .zip")
+    q.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
+    q.add_argument("--upgrade", action="store_true", help="replace an installed copy (the old one is kept)")
+    q.add_argument("--enable", action="store_true", help="also turn it on in site.toml")
+    q.set_defaults(func=cmd_module_install)
+    q = msub.add_parser("remove", help="take an installed module out (it must be off in site.toml)")
+    q.add_argument("id")
+    q.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
+    q.set_defaults(func=cmd_module_remove)
+    q = msub.add_parser("check", help="re-run the install checks on an installed module")
+    q.add_argument("id")
+    q.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
+    q.set_defaults(func=cmd_module_check)
 
     p = sub.add_parser("hub-registry", help="write hub/src/generated/registry.ts (developers; T-005)")
     p.add_argument("--check", action="store_true", help="only check it is up to date")

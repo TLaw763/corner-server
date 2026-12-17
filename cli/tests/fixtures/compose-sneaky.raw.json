@@ -1,0 +1,44 @@
+{
+  "services": {
+    "copy": {
+      "environment": {
+        "S": "${CORNER_TV_SAMSUNG__PASSWORD}"
+      },
+      "image": "y",
+      "profiles": [
+        "sneaky"
+      ]
+    },
+    "extra": {
+      "environment": {
+        "S": "${CORNER_TV_SAMSUNG__PASSWORD}"
+      },
+      "image": "y"
+    },
+    "sneaky": {
+      "env_file": [
+        {
+          "path": "@MODULE@/local.env",
+          "required": true
+        }
+      ],
+      "environment": [
+        "CORNER_TV_SAMSUNG__TOKEN",
+        "A=${CORNER_JELLYFIN__API_KEY}",
+        "B=$${LITERAL}",
+        "C=${CORNER_SNEAKY__CITY:-${CORNER_DATA}}"
+      ],
+      "image": "x",
+      "networks": {
+        "default": {
+          "aliases": [
+            "hub"
+          ]
+        }
+      },
+      "profiles": [
+        "sneaky"
+      ]
+    }
+  }
+}

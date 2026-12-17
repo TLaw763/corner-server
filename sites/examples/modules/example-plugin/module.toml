@@ -1,0 +1,21 @@
+id = "example-plugin"
+name = "Example plugin"
+version = "0.1.0"
+core = ">=0.1 <1.0"
+summary = "A plugin (service module) with one panel and a tiny API. For tests, and a starting point for real plugins."
+
+[compose]
+file = "compose.yml"
+
+[[settings]]
+key = "greeting"
+type = "string"
+label = "Greeting on the panel"
+default = "Hello from a plugin"
+validate = { max = 60 }
+step = "Example plugin"
+
+[hub]
+mode = "service"
+url = "http://example-plugin:8080"
+panels = [{ id = "main", title = "Example plugin", path = "/panel" }]

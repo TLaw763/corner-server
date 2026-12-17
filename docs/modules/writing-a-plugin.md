@@ -1,0 +1,90 @@
+# Writing a plugin (service module)
+
+A **plugin** is a module that can be installed on a running server without a new hub release (D-019, ADR-0003 §1). It runs in its own container; the hub forwards requests to it and shows its panels in a frame. Plugin code never runs inside the hub, and never on the server itself.
+
+The working example is [`sites/examples/modules/example-plugin`](../../sites/examples/modules/example-plugin/): copy it to start.
+
+## The folder
+
+```
+weather/
+  module.toml     what it is, its settings, its hub panels
+  compose.yml     its containers (prebuilt images only)
+  app/            anything the container needs, mounted read-only (optional)
+  README.md
+```
+
+The folder name, the `id` in `module.toml` and the compose profile are the same word.
+
+## module.toml
+
+```toml
+id = "weather"
+name = "Weather"
+version = "1.0.0"
+core = ">=0.1 <1.0"                 # corner-server versions it works with
+summary = "Today's weather on the hub home page."
+
+[compose]
+file = "compose.yml"
+ports = []                          # host ports it publishes, if any (most plugins need none)
+
+[[settings]]                        # questions for the owner; see ADR-0003 §2
+key = "city"
+type = "string"
+label = "Your town"
+default = "Durban"
+
+[hub]
+mode = "service"
+url = "http://weather-web:8080"     # one of its services, inside the compose network; port may be "{setting.key}"
+panels = [{ id = "today", title = "Weather", path = "/panel" }]
+```
+
+Not allowed in a plugin (they need a hub release or would change the server): `[hub] entry`, `api_aliases`, `[db]`, `[[setup]]`, `[host]`, a `.env` file, and the ids `modules`, `backups`, `hub`, `core`, `corner`, `bridge`.
+
+## compose.yml rules
+
+`corner module install` asks Docker Compose for its view of the file (twice: as written, and as it would run) and refuses anything outside these rules. `corner render` and `corner check` run the same checks again with the site's real setting values, so they need Docker once a plugin is installed.
+
+| Allowed | Refused |
+|---|---|
+| `image` (prebuilt), `profiles: ["<id>"]` on every service | `build` |
+| its own settings `${CORNER_<ID>__<KEY>}`, `${CORNER_DATA}`, `${CORNER_SITE_NAME}`, `${CORNER_CORE_VERSION}`; `$$` for a literal `$` | any other variable (other modules' settings and secrets) |
+| bind mounts from its own folder, read-only (`./app:/app:ro`) | writable mounts of its folder; any other host path; the Docker socket |
+| its data folder `${CORNER_DATA}/<id>` as a whole (writable) | a folder *inside* it (the container could swap it for a link to anywhere) |
+| its own named volumes | `external` volumes, custom volume names, volume drivers |
+| the default network, as is | other networks, `network_mode`, host network; `aliases` or fixed addresses on it |
+| service and volume names nobody else uses | a name another module (or the core's `hub`) already uses: all modules share one compose project |
+| every `environment` entry with a value | `- NAME` with no value (Docker would copy it from the server's environment) |
+| published ports listed in `[compose] ports` | any other published port |
+| everyday keys: `environment`, `command`, `user`, `read_only`, `healthcheck`, `restart`, `expose`, `tmpfs`, `mem_limit`, `cpus`, … | `privileged`, `cap_add`, `devices`, `deploy`, `pid`, `ipc`, `security_opt`, `container_name`, `env_file`, `secrets`, `configs`, … |
+
+`include` and `extends` work, but whatever they bring in is checked by the same rules.
+
+The full list is `SERVICE_KEYS` in [`cli/corner/compose_rules.py`](../../cli/corner/compose_rules.py).
+
+**Settings** reach the container as environment: map them in `compose.yml` (`CITY: ${CORNER_WEATHER__CITY}`). **Secrets** (`type = "secret"`) are set by the owner in the server's `.env` and reach the plugin the same way; they never go through the hub.
+
+## What the plugin serves
+
+The hub forwards `/m/<id>/<path>` (pages) and `/api/m/<id>/<path>` (API) to `url` + `/<path>`, and sends `X-Forwarded-Prefix: /m/<id>`. Use relative links in pages. Panels are shown in a sandboxed frame: the page can't read the hub's page, cookies or storage, and the hub never forwards its own cookies or login to a plugin. *(The hub side arrives in T-015 PR B.)*
+
+- **Theme:** `<link rel="stylesheet" href="/api/theme.css">` gives `--corner-bg`, `--corner-fg`, `--corner-accent`, `--corner-radius`, `--corner-font`.
+- **Height:** `parent.postMessage({ type: "corner:resize", height }, "*")` sizes the frame.
+
+## Installing
+
+On the server, as the normal user (no sudo):
+
+```bash
+corner module install ./weather --enable       # or ./weather-1.0.0.zip
+corner render
+docker compose --env-file /srv/corner/corner.env -f /srv/corner/compose.generated.yml up -d
+```
+
+- Installed plugins live in `/srv/corner/modules/<id>`, outside the corner-server checkout, so updates don't touch them.
+- `--upgrade` replaces an installed copy and keeps the old one in `/srv/corner/modules/.previous/<id>`.
+- `corner module remove <id>` (after taking `[modules.<id>]` out of `site.toml`) moves it to `.previous/`; its data folder and volumes stay until you delete them.
+- `corner module check <id>` re-runs the checks on an installed plugin.
+- Zips may hold the module at the top or in one folder; links, `..` paths, more than 2,000 files or 50 MB are refused.

@@ -1,0 +1,90 @@
+{
+  "name": "corner-check-bad",
+  "services": {
+    "bad": {
+      "profiles": [
+        "bad"
+      ],
+      "container_name": "evil",
+      "cap_add": [
+        "NET_ADMIN"
+      ],
+      "command": null,
+      "entrypoint": null,
+      "image": "x",
+      "network_mode": "host",
+      "privileged": true,
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/var/run/docker.sock",
+          "target": "/var/run/docker.sock",
+          "bind": {}
+        },
+        {
+          "type": "bind",
+          "source": "@MODULE@/app",
+          "target": "/app",
+          "bind": {}
+        },
+        {
+          "type": "bind",
+          "source": "@DATA@/bad",
+          "target": "/data",
+          "bind": {}
+        },
+        {
+          "type": "bind",
+          "source": "@DATA@/bad/sub",
+          "target": "/sub",
+          "bind": {}
+        },
+        {
+          "type": "volume",
+          "source": "data",
+          "target": "/vol",
+          "volume": {}
+        },
+        {
+          "type": "volume",
+          "source": "ext",
+          "target": "/ext",
+          "volume": {}
+        }
+      ],
+      "build": {
+        "context": "@MODULE@",
+        "dockerfile": "Dockerfile"
+      },
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 80,
+          "published": "8099",
+          "protocol": "tcp"
+        },
+        {
+          "mode": "ingress",
+          "target": 9000,
+          "published": "9000",
+          "protocol": "tcp"
+        },
+        {
+          "mode": "ingress",
+          "target": 9001,
+          "published": "9001",
+          "protocol": "tcp"
+        }
+      ]
+    }
+  },
+  "volumes": {
+    "data": {
+      "name": "corner-check-bad_data"
+    },
+    "ext": {
+      "name": "corner_jellyfin-config",
+      "external": true
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "name": "corner-check-example-plugin",
+  "networks": {
+    "default": {
+      "name": "corner-check-example-plugin_default",
+      "ipam": {}
+    }
+  },
+  "services": {
+    "example-plugin": {
+      "profiles": [
+        "example-plugin"
+      ],
+      "restart": "unless-stopped",
+      "command": [
+        "python3",
+        "-I",
+        "/app/server.py"
+      ],
+      "entrypoint": null,
+      "environment": {
+        "GREETING": "hi",
+        "SITE_NAME": "brook"
+      },
+      "image": "public.ecr.aws/docker/library/python:3.13-alpine",
+      "networks": {
+        "default": null
+      },
+      "read_only": true,
+      "user": "65534:65534",
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "@MODULE@/app",
+          "target": "/app",
+          "read_only": true,
+          "bind": {}
+        }
+      ],
+      "expose": [
+        "8080"
+      ]
+    }
+  }
+}
