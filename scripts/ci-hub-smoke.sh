@@ -38,7 +38,7 @@ for site in two-modules minimal; do
 done
 
 echo "== two-modules"
-start "$tmp/two-modules/hub.json"
+start "$tmp/two-modules/hub/hub.json"
 home=$(body /)
 check "home shows the example-web panel with its greeting" grep -q 'Welcome \$USER<!-- --> from <!-- -->Sam&#x27;s corner \$HOME' <<<"$home"
 check "home shows the site name" grep -q "<h1>Sam&#x27;s corner \$HOME</h1>" <<<"$home"
@@ -50,12 +50,12 @@ check "module without a hub part → 404" test "$(status /api/m/example-worker/x
 check "health lists example-web" grep -q '"modules":\["example-web"\]' <<<"$(body /api/health)"
 
 echo "== minimal (example-web on, worker off)"
-start "$tmp/minimal/hub.json"
+start "$tmp/minimal/hub/hub.json"
 check "home shows example-web with its default greeting" grep -q 'Hello<!-- --> from <!-- -->Minimal' <<<"$(body /)"
 
 echo "== a panel that throws"
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); [m["settings"].update(greeting="fail-panel") for m in d["modules"] if m["id"]=="example-web"]; json.dump(d,open(sys.argv[2],"w"))' \
-  "$tmp/two-modules/hub.json" "$tmp/fail.json"
+  "$tmp/two-modules/hub/hub.json" "$tmp/fail.json"
 start "$tmp/fail.json"
 check "page still loads (200)" test "$(status /)" = 200
 check "broken panel shows a notice" grep -q 'data-testid="panel-error"' <<<"$(body /)"
@@ -69,7 +69,7 @@ check "module API → 404" test "$(status /api/m/example-web/ping)" = 404
 
 echo "== example-web turned off"
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d["modules"]=[m for m in d["modules"] if m["id"]!="example-web"]; json.dump(d,open(sys.argv[2],"w"))' \
-  "$tmp/two-modules/hub.json" "$tmp/off.json"
+  "$tmp/two-modules/hub/hub.json" "$tmp/off.json"
 start "$tmp/off.json"
 check "panel hidden" bash -c '! grep -q "data-module=\"example-web\"" <<<"$1"' _ "$(body /)"
 check "its API → 404" test "$(status /api/m/example-web/ping)" = 404

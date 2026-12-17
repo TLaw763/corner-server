@@ -24,7 +24,7 @@ check() {  # check <message> <command…>
 
 cli/bin/corner render --site sites/examples/two-modules/site.toml --out "$tmp/render" >/dev/null
 # Mount a folder with hub.json only, as an install must (no .env or corner.env).
-mkdir "$tmp/data" && cp "$tmp/render/hub.json" "$tmp/data/" && chmod -R a+rX "$tmp/data"
+mkdir "$tmp/data" && cp "$tmp/render/hub/hub.json" "$tmp/data/" && chmod -R a+rX "$tmp/data"
 
 mount_opts=ro
 [[ $engine == podman ]] && mount_opts=ro,z   # SELinux hosts (Fedora) need the relabel

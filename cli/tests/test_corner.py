@@ -3,6 +3,7 @@
     python3 -m unittest discover -s cli/tests -t cli
 """
 import io
+import os
 import json
 import tomllib
 import unittest
@@ -398,7 +399,7 @@ class RenderTests(TempTree):
         site = load_site(self.site("[modules.web]\n[modules.noop]\n", name="Home"))
         out = self.root / "out"
         written = render(site, [self.mods], out)
-        self.assertEqual(sorted(written), ["compose.generated.yml", "corner.env", "hub.json"])
+        self.assertEqual(sorted(written), ["compose.generated.yml", "corner.env", "hub/hub.json"])
         for path in written.values():
             self.assertNotIn("topsecret", path.read_text())
         env = (out / "corner.env").read_text()
@@ -408,7 +409,7 @@ class RenderTests(TempTree):
         self.assertIn(json.dumps(str(self.mods.resolve() / "web" / "compose.yml")), compose)
         self.assertNotIn("noop", compose.split("include:")[1])
         self.assertIn(json.dumps(str(self.root / "data" / ".env")), compose)
-        hub = json.loads((out / "hub.json").read_text())
+        hub = json.loads((out / "hub" / "hub.json").read_text())
         self.assertEqual([m["id"] for m in hub["modules"]], ["noop", "web"])
         self.assertEqual(hub["modules"][1]["settings"], {"title": "Hi"})
         self.assertEqual(hub["core"], core_version())
@@ -476,8 +477,17 @@ class ExampleSiteTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             code, _, err = self.run_cli("render", "--site", str(EXAMPLES / "two-modules/site.toml"), "--out", tmp)
             self.assertEqual(code, 0, err)
-            hub = json.loads(Path(tmp, "hub.json").read_text())
-            self.assertEqual([m["id"] for m in hub["modules"]], ["example-web", "example-worker", "imac"])
+            hub = json.loads(Path(tmp, "hub", "hub.json").read_text())
+            # The core services come first and are always on (T-020).
+            self.assertEqual([m["id"] for m in hub["modules"]], ["core", "example-web", "example-worker", "imac"])
+            self.assertEqual(hub["modules"][0]["settings"]["hub_port"], 80)
+            env = Path(tmp, "corner.env").read_text()
+            self.assertIn("COMPOSE_PROFILES=core,example-web,example-worker,imac\n", env)
+            self.assertIn(f"CORNER_RENDERED='{Path(tmp).resolve()}'\n", env)
+            self.assertIn(f"CORNER_UID={os.getuid()}\n", env)
+            services = json.loads(Path(tmp, "homepage", "services.yaml").read_text().split("\n", 1)[1])
+            tiles = [next(iter(t)) for t in services[0]["Sam's corner $HOME"]]
+            self.assertEqual(tiles, ["Hub", "Jellyfin", "Uptime Kuma"])
 
     def test_repo_modules_load(self):
         code, out, err = self.run_cli("modules")

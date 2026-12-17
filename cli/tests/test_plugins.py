@@ -136,7 +136,7 @@ class RenderServiceTests(TempTree):
         self.write("modules/web/hub/index.ts", "export default {}\n")
         site = load_site(self.site('[modules.svc]\nweb.port = 9000\n[modules.web]\n'))
         render(site, [self.mods])
-        hub = {m["id"]: m["hub"] for m in json.loads((self.root / "data" / "hub.json").read_text())["modules"]}
+        hub = {m["id"]: m["hub"] for m in json.loads((self.root / "data" / "hub" / "hub.json").read_text())["modules"]}
         self.assertEqual(hub["svc"], {"mode": "service", "url": "http://svc:9000",
                                       "panels": [{"id": "main", "title": "Main", "path": "/panel"}]})
         self.assertEqual(hub["web"], {"mode": "builtin", "entry": "hub/index.ts", "api_aliases": []})

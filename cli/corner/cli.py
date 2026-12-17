@@ -10,14 +10,15 @@ from .install import check_installed, install, installed_dir, remove
 from .modules import scan
 from .render import plan, render
 from .site import load_site
+from . import up as up_mod
 
 DEFAULT_SITE = Path("/srv/corner/site.toml")
 
 
 def repo_paths(site=None):
-    """Modules that come with corner-server: the repo's modules/ and hardware/,
-    plus any folders the site adds (examples and tests)."""
-    paths = [REPO_ROOT / "modules", REPO_ROOT / "hardware"]
+    """Modules that come with corner-server: the core services (core/), the
+    repo's modules/ and hardware/, plus any folders the site adds (examples and tests)."""
+    paths = [REPO_ROOT / "core", REPO_ROOT / "modules", REPO_ROOT / "hardware"]
     if site is not None:
         paths += site.module_paths
     return paths
@@ -95,6 +96,21 @@ def cmd_hub_registry(args):
     return 0
 
 
+def cmd_up(args):
+    site = load_site(args.site)
+    up_mod.up(site, search_paths(site), pull=args.pull, timeout=args.timeout)
+    return 0
+
+
+def cmd_down(args):
+    up_mod.down(load_site(args.site))
+    return 0
+
+
+def cmd_status(args):
+    return 0 if up_mod.status(load_site(args.site)) else 1
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="corner", description="Manage a corner-server install.")
     parser.add_argument("--version", action="version", version=f"corner {core_version()}")
@@ -105,10 +121,24 @@ def main(argv=None):
     p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
     p.set_defaults(func=cmd_check)
 
-    p = sub.add_parser("render", help="write compose.generated.yml, corner.env and hub.json")
+    p = sub.add_parser("render", help="write compose.generated.yml, corner.env, hub/hub.json and Homepage's config")
     p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
     p.add_argument("--out", type=Path, help="folder to write to (default: next to site.toml)")
     p.set_defaults(func=cmd_render)
+
+    p = sub.add_parser("up", help="render, then start every service and wait until they're healthy")
+    p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
+    p.add_argument("--pull", action="store_true", help="pull every image again first (updates :latest tags)")
+    p.add_argument("--timeout", type=int, default=up_mod.HEALTH_WAIT, help="seconds to wait for health")
+    p.set_defaults(func=cmd_up)
+
+    p = sub.add_parser("down", help="stop and remove the services' containers (data stays)")
+    p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
+    p.set_defaults(func=cmd_down)
+
+    p = sub.add_parser("status", help="each service's state and health; exit 1 if any isn't running")
+    p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
+    p.set_defaults(func=cmd_status)
 
     p = sub.add_parser("modules", help="list the modules this checkout has")
     p.add_argument("--site", type=Path, help="also look in the site's module_paths")

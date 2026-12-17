@@ -9,7 +9,7 @@ from .errors import CornerError, Problems
 from .settings import check_schema
 
 MODULE_ID = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
-KINDS = ("module", "hardware")
+KINDS = ("module", "hardware", "core")
 
 # Top-level keys and tables a module.toml may hold. Anything else is a typo
 # that would otherwise be ignored silently.
@@ -315,13 +315,16 @@ def scan(search_paths):
         base = Path(base)
         if not base.is_dir():
             continue
-        for folder in sorted(base.iterdir()):
+        # A search path may be one module folder itself (core/, T-020) or hold module folders.
+        folders = [base] if (base / "module.toml").is_file() else sorted(base.iterdir())
+        for folder in folders:
             if not (folder / "module.toml").is_file():
                 continue
             try:
                 module = load_module(folder)
             except CornerError as exc:
-                broken.setdefault(folder.name, []).extend(exc.problems)
+                # core/ is its own search path, so key it by its id rather than its parent folder name.
+                broken.setdefault("core" if folder == base and folder.name == "core" else folder.name, []).extend(exc.problems)
                 continue
             if module.id in found:
                 broken.setdefault(module.id, []).append(

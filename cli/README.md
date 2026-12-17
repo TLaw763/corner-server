@@ -7,7 +7,10 @@ Reads an install's `site.toml`, checks it against the modules' `module.toml` fil
 | Command | What it does |
 |---|---|
 | `corner check [--site FILE]` | Checks `site.toml`, every module it turns on, settings, secrets, dependencies and ports. Writes nothing. Lists modules with a root step (D-018). |
-| `corner render [--site FILE] [--out DIR]` | Same checks, then writes `compose.generated.yml`, `corner.env` and `hub.json` (default: next to `site.toml`). Writes nothing if any check fails, and replaces the three files together. The data folder must exist; an empty owner-only `.env` is created there if missing. |
+| `corner render [--site FILE] [--out DIR]` | Same checks, then writes `compose.generated.yml`, `corner.env`, `hub/hub.json` and Homepage's `homepage/*.yaml` (default: next to `site.toml`). Writes nothing if any check fails, and replaces the files together. The data folder must exist; an empty owner-only `.env` is created there if missing. |
+| `corner up [--site FILE] [--pull] [--timeout S]` | Renders (next to `site.toml`), makes missing mount folders under the install's folders as this user (a missing folder elsewhere, like the media folder, is an error), refuses ports another program holds, runs `docker compose up -d --remove-orphans` and waits until every service is healthy; prints a status table and the addresses. T-020, [install 03](../docs/install/03-core.md). |
+| `corner down [--site FILE]` | `docker compose down --remove-orphans`: containers go (also those of modules turned off since the last `up`), data stays. |
+| `corner status [--site FILE]` | Each service's state, health and ports; exit 1 if any isn't running. |
 | `corner hub-registry [--check]` | Developers: writes `hub/src/generated/registry.ts` from modules' `[hub] entry` (T-005); `--check` fails if it is stale. |
 | `corner modules [--site FILE]` | Lists the modules this checkout has (and, with `--site`, the installed plugins), and fails listing any broken `module.toml`. |
 | `corner module install SOURCE [--site FILE] [--upgrade] [--enable]` | Checks a plugin folder or zip (contract, then Docker Compose's view of its `compose.yml` against the plugin rules) and installs it into `<data_dir>/modules/<id>`. `--enable` adds `[modules.<id>]` to `site.toml` (old copy kept as `site.toml.bak`). Needs Docker. T-015, [writing a plugin](../docs/modules/writing-a-plugin.md). |
@@ -20,19 +23,14 @@ Once a plugin is installed and turned on, `check` and `render` re-run its plugin
 
 Run from a checkout: `cli/bin/corner …`. On an install: `ln -s ~/corner-server/cli/bin/corner ~/.local/bin/corner`.
 
-Starting the stack (until `corner apply` exists):
-
-```bash
-docker compose --env-file /srv/corner/corner.env -f /srv/corner/compose.generated.yml up -d
-```
-
-`--env-file corner.env` is needed so Compose sees `COMPOSE_PROFILES`.
+`corner up/down/status` call Docker Compose as `docker compose --env-file <dir>/corner.env -f <dir>/compose.generated.yml …` (`--env-file corner.env` is needed so Compose sees `COMPOSE_PROFILES`); use the same for `logs` or `exec`.
 
 ## What render produces
 
+- **The core** (`core/module.toml`, `core/compose.yml`: hub, Jellyfin, Homepage, Uptime Kuma) is always on and comes first; its settings go in `[core]`. Images are pinned and come from GHCR, not Docker Hub.
 - **`compose.generated.yml`**: the compose project name and one `include` per enabled module's `compose.yml` (Compose ≥ 2.20). Module files are used as they are; nothing parses YAML. Each include reads `corner.env` and the install's `.env`, so a secret added after rendering is still picked up.
-- **`corner.env`**: `COMPOSE_PROFILES` (enabled module ids), `CORNER_SITE_NAME`, `CORNER_DATA`, `CORNER_CORE_VERSION`, and every non-secret setting as `CORNER_<MODULE>__<KEY>` (e.g. `tv-samsung` + `tv.host` → `CORNER_TV_SAMSUNG__TV_HOST`). Lists and tables are JSON. Module compose files refer to these as `${…}`.
-- **`hub.json`**: core version, site name, and per enabled module (in dependency order) its id, name, version, kind, `provides`, non-secret settings with defaults filled in, and hub part: `{mode: "builtin", entry, api_aliases}` or `{mode: "service", url, panels}` (url port filled in).
+- **`corner.env`**: `COMPOSE_PROFILES` (enabled module ids), `CORNER_SITE_NAME`, `CORNER_DATA`, `CORNER_CORE_VERSION`, `CORNER_RENDERED` (where render wrote), and facts about the machine for the core's compose file (`CORNER_UID`/`CORNER_GID` of the user rendering, so app containers write as them; `CORNER_HOSTNAME`; `CORNER_TZ`), and every non-secret setting as `CORNER_<MODULE>__<KEY>` (e.g. `tv-samsung` + `tv.host` → `CORNER_TV_SAMSUNG__TV_HOST`). Lists and tables are JSON. Module compose files refer to these as `${…}`.
+- **`hub/hub.json`**: in its own folder, the only one the hub container mounts (read-only), so it never sees `.env` (T-017; render deletes a `hub.json` left next to `site.toml` by older versions). Core version, site name, and per enabled module (in dependency order) its id, name, version, kind, `provides`, non-secret settings with defaults filled in, and hub part: `{mode: "builtin", entry, api_aliases}` or `{mode: "service", url, panels}` (url port filled in).
 
 ## site.toml
 
@@ -41,6 +39,10 @@ docker compose --env-file /srv/corner/corner.env -f /srv/corner/compose.generate
 name = "brook"
 data_dir = "/srv/corner"         # optional; default: the folder site.toml is in
 compose_project = "corner"       # optional; Clarence keeps "entertainment"
+
+[core]                           # the core services' settings (core/module.toml); all optional
+media_dir = "/srv/media"
+hub_port = 80
 
 [modules.tv-samsung]             # a table turns the module on
 tv.host = "192.168.1.20"

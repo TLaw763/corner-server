@@ -1,0 +1,80 @@
+# Install 03: core services
+
+After [02-host](02-host.md). Starts the core on the machine: the hub (`http://<name>.local`), Jellyfin, the Homepage dashboard and Uptime Kuma, with `corner up` (T-020). Commands are for **brook** from the Fedora laptop; on another machine, change the name.
+
+**Every `sudo` command is run by the owner** (R-006). Nothing else here needs root: `corner` runs as the normal user, who is in the `docker` group after host setup.
+
+## 1. Copy the repo's files to the machine (laptop, no sudo)
+```bash
+cd ~/Documents/[01]code-projects/corner-server
+tar -cf - VERSION cli core modules hardware | ssh brook 'rm -rf corner-server && mkdir corner-server && tar -xf - -C corner-server'
+ssh brook 'mkdir -p ~/.local/bin && ln -sf ~/corner-server/cli/bin/corner ~/.local/bin/corner && corner --version'
+```
+Success: `corner 0.1.0`. (Private repo, so a copy instead of `git clone`; `corner update` takes this over in T-027.)
+
+## 2. Media folder (owner, sudo once)
+Jellyfin reads media from `/srv/media` (setting `media_dir` in `[core]`). Until the media drive is in (T-021), make it on the system disk, owned by the normal user:
+```bash
+ssh -t brook sudo install -d -o enigmic -g enigmic /srv/media
+```
+Success: no output; `ssh brook ls -ld /srv/media` shows `enigmic enigmic`.
+
+## 3. Let the machine pull the hub image (owner, once)
+The hub image is in the private GitHub registry (D-002, D-008), so the machine logs in once with a token that can **only read packages**:
+1. On GitHub: Settings → Developer settings → Personal access tokens → **Tokens (classic)** → Generate new token. Name it `brook ghcr read`, pick an expiry, tick **only `read:packages`**. (GitHub's fine-grained tokens don't work with its container registry.) Copy it.
+2. Log in on the machine and paste the token at the `Password:` prompt (it isn't shown, and it doesn't land in shell history):
+   ```bash
+   ssh -t brook docker login ghcr.io -u TLaw763
+   ```
+   Success: `Login Succeeded`. Docker keeps the login in `~/.docker/config.json` (readable only by the user), not in the repo or the install's `.env`.
+
+If the token ever leaks: delete it on GitHub; the machine only loses the ability to pull new hub images.
+
+## 4. site.toml (laptop, no sudo)
+```bash
+ssh brook 'cat > /srv/corner/site.toml' <<'EOF'
+[site]
+name = "brook"
+
+[core]
+media_dir = "/srv/media"
+hub_tag = "0.1.0-rc.1"   # the only hub release so far; remove once v0.1.0 is released
+EOF
+ssh brook corner check
+```
+Success: `ok: /srv/corner/site.toml (1 module)`. Every `[core]` setting and its default: `core/module.toml` (ports 80, 8096, 3000, 3001).
+
+## 5. Start it
+```bash
+ssh brook corner up
+```
+`corner up` renders the files, makes the app folders under `/srv/corner/apps/`, checks that no other program holds the ports, pulls the images (about 1.5 GB the first time; slow on Wi-Fi), starts everything and waits until each service is healthy (up to 5 minutes; Jellyfin's first start is the slow one). It ends with a table and the addresses:
+
+```
+hub          http://brook.local/
+Jellyfin     http://brook.local:8096/
+Homepage     http://brook.local:3000/
+Uptime Kuma  http://brook.local:3001/
+```
+
+| Command | What |
+|---|---|
+| `corner status` | each service's state and health (exit 1 if any isn't running) |
+| `corner down` | stop and remove the containers; `/srv/corner` and the media stay |
+| `corner up --pull` | pull every image again first |
+
+## 6. First-run setup in the apps (owner, browser)
+- **Jellyfin** (`http://brook.local:8096`): its setup wizard. Create the admin user, then add libraries from `/data/media/...` (that's `/srv/media` on the machine, read-only to Jellyfin). The hub's login uses Jellyfin accounts later (T-022).
+- **Uptime Kuma** (`http://brook.local:3001`): create its admin user. Monitors come with the modules later.
+- **Homepage** (`http://brook.local:3000`): nothing to set; its tiles come from `corner render`. It answers only on `brook.local`, `brook`, `localhost` and `127.0.0.1`, not on the IP address (Homepage's guard against DNS rebinding).
+
+## Where things are on the machine
+| Path | What |
+|---|---|
+| `/srv/corner/site.toml` | the install's settings (edit, then `corner up`) |
+| `/srv/corner/.env` | secrets, owner-only (empty for now) |
+| `/srv/corner/corner.env`, `compose.generated.yml` | written by `corner render`; don't edit |
+| `/srv/corner/hub/hub.json` | what the hub shows; the only folder the hub container can see (T-017) |
+| `/srv/corner/homepage/` | Homepage's config (tiles written by `corner render`) |
+| `/srv/corner/apps/jellyfin`, `apps/uptime-kuma` | the apps' own data (backed up from T-027) |
+| `/srv/corner/modules/` | installed plugins (`corner module install`) |
