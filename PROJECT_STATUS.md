@@ -2,7 +2,7 @@
 
 > One screen. The assistant updates it whenever the state changes. Details live in the linked files.
 
-**Last updated:** 2026-12-16
+**Last updated:** 2026-12-17
 
 | | |
 |---|---|
@@ -14,11 +14,12 @@
 | **Repo** | https://github.com/TLaw763/corner-server (private) |
 
 ## In flight
-- Nothing open. D-019 Accepted 2026-12-16: plugins = installable service modules (T-015)
+- PR #5 T-006 hub image + release workflow: green, waits for owner merge; test tag v0.1.0-rc.1 approved for right after
+- PR #6 T-015 PR A plugin installs (`corner module install`, compose rules): green, waits for owner merge
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. T-006: release workflow (hub image to GHCR): last Phase 0 build item
-2. T-015: installable service modules (D-019), plan first
+1. T-006: merge PR #5, push test tag v0.1.0-rc.1: last Phase 0 build item
+2. T-015 PR B: hub proxy + framed plugin panels (after PR #5 and #6)
 3. Owner: inventory review (T-002) and D-005: the other Phase 0 gate items
 
 ## Waiting on the owner (at home)

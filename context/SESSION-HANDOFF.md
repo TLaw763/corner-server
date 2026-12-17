@@ -1,6 +1,6 @@
 # Session handoff
 
-**Last updated:** 2026-12-16 · **Latest session:** 2026-12-16 T-004 CLI, T-005 hub, T-006 image, D-019 (fedora)
+**Last updated:** 2026-12-17 · **Latest session:** 2026-12-17 T-015 plan + PR A plugin installs (fedora)
 
 > Rules for this file (assistant):
 > - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
@@ -10,13 +10,37 @@
 
 ## First thing next session
 
-1. PR #5 T-006 (hub image + release workflow): check `gh pr view 5 -R TLaw763/corner-server --json state,mergeCommit`. If merged, record the SHA in the tracker (T-006 → Done once a test tag has passed).
-2. Test tag, only with the owner's OK: `git switch main && git pull --ff-only && git tag -a v0.1.0-rc.1 -m "corner-server 0.1.0-rc.1 (test)" && git push origin v0.1.0-rc.1`. Then `gh run list -R TLaw763/corner-server --workflow Release -L 1`: both jobs green, and the package `corner-hub` shows as Private at https://github.com/TLaw763?tab=packages. That closes the Phase 0 "pullable image" gate.
-3. Then: T-015 service modules (plan first), or Phase 1 start (hub service in compose with T-017, GHCR read token on brook). Phase 0 gate still needs the owner's T-002 inventory review and D-005.
-4. Ask the owner whether brook's backlight goes fully dark after 60 s (T-016).
+1. PR #5 T-006 (hub image): `gh pr view 5 -R TLaw763/corner-server --json state,mergeCommit`. Once merged, push the test tag **without asking again** (owner OK'd it 2026-12-17: "Yes, after merge"): `git switch main && git pull --ff-only && git tag -a v0.1.0-rc.1 -m "corner-server 0.1.0-rc.1 (test)" && git push origin v0.1.0-rc.1`, then `gh run list -R TLaw763/corner-server --workflow Release -L 1` (both jobs green) and check package `corner-hub` is Private. Record in tracker (T-006 Done).
+2. PR #6 T-015 PR A (plugin installs): waits for the owner's merge (`gh pr merge 6 --squash --delete-branch -R TLaw763/corner-server`). Record the SHA.
+3. Then T-015 PR B (`feat/T-015b-hub-proxy`, plan `docs/phases/T-015-service-modules-plan.md`): hub proxy `/m/<id>/…` + `/api/m/<id>/…`, sandboxed frames, `/api/theme.css`, CI smoke with the running example plugin. Branch from main after PR #5 and #6 are in (it touches the hub and CI).
+4. Phase 0 gate still needs the owner: T-002 inventory review, D-005.
 5. T-012 only when the owner has a network cable.
 
 ## Sessions
+
+### 2026-12-17: T-015 plan and PR A plugin installs (fedora)
+
+**Shipped**
+- `a55e9c2`, then approval commit (main): T-015 slice plan `docs/phases/T-015-service-modules-plan.md`; owner approved: "You have my approval, you can proceed."
+- PR #6 `feat/T-015a-module-install` (CI green, waits for merge): `[hub] mode = "service"` contract; `corner module install|remove|check` into `<data_dir>/modules/<id>`; compose rules on Docker Compose's own JSON views (`cli/corner/compose_rules.py`); hub.json `{mode, url, panels}`; `sites/examples/modules/example-plugin`; `scripts/ci-plugin-install.sh`; `docs/modules/writing-a-plugin.md`.
+
+**Verified**
+- 81/81 unit tests locally (Python 3.15.2), on brook (3.13.5) and in CI (3.11).
+- `scripts/ci-plugin-install.sh` on brook (Compose v5.8.1, from a temp copy in /tmp, only `docker compose config`, nothing started, removed after) and in CI: example plugin installs and renders; 13 unsafe variants refused with their reason.
+- `/code-review medium`: 8 findings (secret leaks via bare env entries and YAML tricks, network aliases, name clashes, enable/remove edge cases, values changing after install, service module without compose); all fixed in the second commit, listed in a PR #6 comment.
+
+**Not verified**
+- No plugin container started; the hub doesn't show plugins yet (PR B). End-to-end on brook only once the hub runs there (Phase 1).
+
+**Owner decisions**
+- Next work while PR #5 waits: "T-015 plan (Recommended)".
+- Test tag v0.1.0-rc.1: "Yes, after merge".
+- T-016 backlight: "Yes, goes dark" (tracker updated).
+- T-015 plan approved (quote above).
+
+**Notes**
+- Compose's `config --format json` inlines `env_file` and drops the key; `--no-interpolate --no-normalize` keeps it and `${…}` as written while still parsing YAML and merging include/extends: that's what the plugin variable checks use.
+- brook has a stale `~/corner-server` checkout (only `core`, `hardware`); tests ran from `/tmp` copies.
 
 ### 2026-12-16: T-004 corner CLI (fedora)
 
@@ -46,35 +70,6 @@
 - PR #4 T-005 (`feat/T-005-hub-shell`): hub in `hub/` (Next.js 16.5.2, React 19.3.1); repo root is now an npm workspace so module hub code in `modules/<id>/hub` resolves `react` (Turbopack doesn't resolve outside its root); `corner hub-registry` writes the committed registry. Verified: build + typecheck clean, Vitest 20/20, Python 46/46, smoke 17/17 locally; code review found 3 issues, fixed in `25998e2`. CI green; owner merged 2026-12-16 20:50 UTC: PR #4 `db2f76a`, PR #3 `323accb`. On brook: grub.d drop-in present, `consoleblank` = 60, power-on service enabled (checked read-only).
 - PR #5 T-006 (`build/T-006-release-workflow`): `hub/Dockerfile` (node:22-slim, non-root, read-only code, healthcheck), `release.yml` on `v*` tags (tag must match VERSION and be on main; `latest`/`x.y` only forward; pull by digest + `scripts/ci-image-check.sh`), `image.yml` on PRs touching the build. Verified: local Podman build + 6/6 checks; CI Docker build + 6/6 at `25fafb1`. First CI run hit a Docker Hub 429 → no setup-buildx, node base from `public.ecr.aws/docker/library` in CI. Code review: 3 findings fixed; T-017 added (hub.json in its own folder). Not verified until a tag: GHCR push, pull, package visibility.
 
-### 2026-12-16: brook install (fedora)
-
-**Shipped**
-- `cbff7ac` (main): T-007 brook chosen, `docs/install/01-debian.md`.
-- PR #1 `feat/T-011-core-host`: `core/host/setup.sh`, `core/host/network-to-nm.sh`, `hardware/imac/setup.sh`, `docs/install/02-host.md`, CI shell job (bash -n + `shellcheck -S warning`), R-006, brook in `context/environment.md`. CI green; owner merged 2026-12-16 19:37 UTC as `331a751`.
-
-**Verified**
-- Debian 13 installed on brook (iMac11,2, Wi-Fi 192.168.10.123), `ssh brook` with key `~/.ssh/id_ed25519_brook`, user `enigmic`.
-- setup.sh all steps on brook (owner ran it): log ends `done`, no errors; `Hello from Docker!` (Docker 29.10.2, Compose v5.8.1); sleep.target masked; avahi/docker/tailscaled active; ufw active with SSH+mDNS from private ranges; `brook.local` resolves from the laptop; `/srv/corner` owned by enigmic; Tailscale 1.106.6 logged out.
-- hardware/imac on brook: service enabled, last run `Result=success`.
-
-**Not verified**
-- Register 0xA4 value read back (needs root; the script checks it and fails otherwise) and the real pull-the-plug test.
-- network-to-nm.sh never run (T-012, owner waits for a cable).
-
-**Owner decisions**
-- D-011: "implement the corner implementation on the i3 imac"; "The device can be called brook"; Wi-Fi for now ("can we use wifi for now?").
-- R-006: "All sudo commands need to go through me, ALWAYS".
-- T-012: "hold off on 1 until i get a cable".
-- ADR-0003: "Approve"; root steps: "Show me the command" (D-018). Drive for media: "I'll manage that".
-- brook downloads route (A: wait for modules, B: by-hand stack now, adopt later) offered; owner said "Lets review ADR-0003 first then" — not decided, ask before T-004 if it matters.
-
-**Also this session**
-- ADR-0003 walked through and Accepted; D-018 recorded (`9e0b20e`).
-- `http://brook.local` "unreachable" in the browser: expected, nothing listens but SSH until the hub exists (checked: only :22, no containers).
-
-**Notes**
-- brook fans idle at ~1000-1200 RPM: no fan fix needed (unlike Clarence).
-- Fresh Debian has no rsync: files go over with `tar | ssh` (install 02 §1).
-
 ## Archive
+- [2026-12-16 brook install](../docs/session-notes/2026-12-16-brook-install.md)
 - [2026-12-13 bootstrap](../docs/session-notes/2026-12-13-bootstrap.md)
