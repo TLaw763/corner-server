@@ -1,6 +1,6 @@
 # Session handoff
 
-**Last updated:** 2026-12-17 · **Latest session:** 2026-12-17 T-015 plan + PR A plugin installs (fedora)
+**Last updated:** 2026-12-17 · **Latest session:** 2026-12-17 T-015 plan + PR A, #5/#6 merged, v0.1.0-rc.1 released (fedora)
 
 > Rules for this file (assistant):
 > - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
@@ -10,9 +10,9 @@
 
 ## First thing next session
 
-1. PR #5 T-006 (hub image): `gh pr view 5 -R TLaw763/corner-server --json state,mergeCommit`. Once merged, push the test tag **without asking again** (owner OK'd it 2026-12-17: "Yes, after merge"): `git switch main && git pull --ff-only && git tag -a v0.1.0-rc.1 -m "corner-server 0.1.0-rc.1 (test)" && git push origin v0.1.0-rc.1`, then `gh run list -R TLaw763/corner-server --workflow Release -L 1` (both jobs green) and check package `corner-hub` is Private. Record in tracker (T-006 Done).
-2. PR #6 T-015 PR A (plugin installs): waits for the owner's merge (`gh pr merge 6 --squash --delete-branch -R TLaw763/corner-server`). Record the SHA.
-3. Then T-015 PR B (`feat/T-015b-hub-proxy`, plan `docs/phases/T-015-service-modules-plan.md`): hub proxy `/m/<id>/…` + `/api/m/<id>/…`, sandboxed frames, `/api/theme.css`, CI smoke with the running example plugin. Branch from main after PR #5 and #6 are in (it touches the hub and CI).
+1. T-015 PR B: `git switch main && git pull --ff-only && git switch -c feat/T-015b-hub-proxy`; follow `docs/phases/T-015-service-modules-plan.md` (PR B): hub proxy `/m/<id>/…` + `/api/m/<id>/…`, sandboxed frames, `/api/theme.css`, CI smoke with the running example plugin. PR #5 and #6 are both on main.
+2. Ask the owner to confirm package `corner-hub` is **Private** on GitHub (Packages tab): the gh token here lacks `read:packages`, so it wasn't checked.
+3. Small follow-up PR (any time): bump `actions/checkout@v4` / `actions/setup-python@v5` off Node 20 (release run warned).
 4. Phase 0 gate still needs the owner: T-002 inventory review, D-005.
 5. T-012 only when the owner has a network cable.
 
@@ -24,12 +24,16 @@
 - `a55e9c2`, then approval commit (main): T-015 slice plan `docs/phases/T-015-service-modules-plan.md`; owner approved: "You have my approval, you can proceed."
 - PR #6 `feat/T-015a-module-install` (CI green, waits for merge): `[hub] mode = "service"` contract; `corner module install|remove|check` into `<data_dir>/modules/<id>`; compose rules on Docker Compose's own JSON views (`cli/corner/compose_rules.py`); hub.json `{mode, url, panels}`; `sites/examples/modules/example-plugin`; `scripts/ci-plugin-install.sh`; `docs/modules/writing-a-plugin.md`.
 
+- PR #5 had a `docs/tracker.md` conflict with handoff commits on main; resolved by merging main in (`8f290c0`). Owner merged #5 as `513f134` and #6 as `0a7cbb5` (2026-12-17).
+- Tag `v0.1.0-rc.1` pushed on `0a7cbb5`; Release run 50102519044 green: `ghcr.io/tlaw763/corner-hub:0.1.0-rc.1` pushed, pulled back and ran; no `latest` for the rc. Tracker T-006 Done (`ddbd7b5`).
+
 **Verified**
 - 81/81 unit tests locally (Python 3.15.2), on brook (3.13.5) and in CI (3.11).
 - `scripts/ci-plugin-install.sh` on brook (Compose v5.8.1, from a temp copy in /tmp, only `docker compose config`, nothing started, removed after) and in CI: example plugin installs and renders; 13 unsafe variants refused with their reason.
 - `/code-review medium`: 8 findings (secret leaks via bare env entries and YAML tricks, network aliases, name clashes, enable/remove edge cases, values changing after install, service module without compose); all fixed in the second commit, listed in a PR #6 comment.
 
 **Not verified**
+- `corner-hub` package visibility (gh token lacks `read:packages`).
 - No plugin container started; the hub doesn't show plugins yet (PR B). End-to-end on brook only once the hub runs there (Phase 1).
 
 **Owner decisions**
