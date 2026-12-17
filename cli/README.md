@@ -8,7 +8,8 @@ Reads an install's `site.toml`, checks it against the modules' `module.toml` fil
 |---|---|
 | `corner check [--site FILE]` | Checks `site.toml`, every module it turns on, settings, secrets, dependencies and ports. Writes nothing. Lists modules with a root step (D-018). |
 | `corner render [--site FILE] [--out DIR]` | Same checks, then writes `compose.generated.yml`, `corner.env`, `hub/hub.json` and Homepage's `homepage/*.yaml` (default: next to `site.toml`). Writes nothing if any check fails, and replaces the files together. The data folder must exist; an empty owner-only `.env` is created there if missing. |
-| `corner up [--site FILE] [--pull] [--timeout S]` | Renders (next to `site.toml`), makes missing mount folders under the install's folders as this user (a missing folder elsewhere, like the media folder, is an error), refuses ports another program holds, runs `docker compose up -d --remove-orphans` and waits until every service is healthy; prints a status table and the addresses. T-020, [install 03](../docs/install/03-core.md). |
+| `corner up [--site FILE] [--pull] [--timeout S]` | Renders (next to `site.toml`), runs doctor's storage checks (refuses under `min_free_gb`), makes the enabled modules' media folders (`[storage] media`) and missing mount folders under the install's folders as this user (a missing folder elsewhere, like the media folder, is an error), refuses ports another program holds, runs `docker compose up -d --remove-orphans` and waits until every service is healthy; prints a status table and the addresses. T-020, [install 03](../docs/install/03-core.md). |
+| `corner doctor [--site FILE]` | Checks without changing anything: data and media folders exist and are writable, free space on each disk (warn under `[core] warn_free_gb`, 60; fail under `min_free_gb`, 10), modules' media folders made and on one filesystem (hardlinks), Docker reachable, the ghcr.io login, ports free or held by this install. One `ok`/`warn`/`FAIL` line each with what to do; exit 1 on a FAIL. T-021. |
 | `corner down [--site FILE]` | `docker compose down --remove-orphans`: containers go (also those of modules turned off since the last `up`), data stays. |
 | `corner status [--site FILE]` | Each service's state, health and ports; exit 1 if any isn't running. |
 | `corner hub-registry [--check]` | Developers: writes `hub/src/generated/registry.ts` from modules' `[hub] entry` (T-005); `--check` fails if it is stale. |
@@ -43,6 +44,7 @@ compose_project = "corner"       # optional; Clarence keeps "entertainment"
 [core]                           # the core services' settings (core/module.toml); all optional
 media_dir = "/srv/media"
 hub_port = 80
+min_free_gb = 10                 # corner up refuses below this much free space
 
 [modules.tv-samsung]             # a table turns the module on
 tv.host = "192.168.1.20"

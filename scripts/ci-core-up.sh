@@ -32,7 +32,7 @@ check() {  # check <message> <command…>
 }
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 
-for p in $hub_port $jellyfin_port $homepage_port $kuma_port; do
+for p in $hub_port $jellyfin_port $homepage_port $kuma_port 18090; do
   if curl -s -o /dev/null "http://127.0.0.1:$p/"; then echo "port $p is already in use"; exit 1; fi
 done
 
@@ -42,6 +42,7 @@ cat > "$data/site.toml" <<EOF
 name = "CI core"
 data_dir = "$data"
 compose_project = "$project"
+module_paths = ["$PWD/sites/examples/modules"]
 
 [core]
 hub_image = "${image%:*}"
@@ -51,6 +52,11 @@ jellyfin_port = $jellyfin_port
 homepage_port = $homepage_port
 kuma_port = $kuma_port
 media_dir = "$tmp/media"
+min_free_gb = 1      # CI runners have little disk; the defaults (10 / 60) are for real installs
+warn_free_gb = 1
+
+[modules.example-web]   # a built-in example module with media folders ([storage], T-021)
+web.port = 18090
 EOF
 
 echo "== install the example plugin, then corner up"
@@ -69,6 +75,12 @@ check "Homepage answers on localhost (allowed host)" test "$(code "http://localh
 check "Homepage shows the generated tile" grep -q 'Jellyfin' "$data/homepage/services.yaml"
 check "Uptime Kuma answers" bash -c '[[ $(curl -s -o /dev/null -w "%{http_code}" "$1") =~ ^(200|302)$ ]]' _ "http://127.0.0.1:$kuma_port/"
 check "corner status: all running" cli/bin/corner status --site "$data/site.toml"
+
+echo "== storage (T-021)"
+check "corner up made example-web's media folders" test -d "$tmp/media/web" -a -d "$tmp/media/downloads/web"
+check "media folders belong to this user" test "$(stat -c %u "$tmp/media/downloads/web")" = "$(id -u)"
+check "corner doctor passes" cli/bin/corner doctor --site "$data/site.toml"
+check "example-web serves" test "$(code "http://127.0.0.1:18090/")" != 000
 
 echo "== what the hub container sees"
 hub_ls=$(docker compose -p "$project" exec -T hub ls -A /data)

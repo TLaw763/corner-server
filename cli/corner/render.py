@@ -288,11 +288,16 @@ def ensure_env_file(data_dir):
 
 
 def render(site, search_paths, out_dir=None):
-    """Check the site and write the three files. Returns {name: path}.
+    """Check the site and write the files. Returns {name: path}.
 
-    Nothing is written unless every check passes, and the three files are
-    replaced together. Also creates an empty .env in the data folder if missing.
+    Nothing is written unless every check passes, and the files are replaced
+    together. Also creates an empty .env in the data folder if missing.
     """
+    return render_plan(site, search_paths, out_dir)[0]
+
+
+def render_plan(site, search_paths, out_dir=None):
+    """render(), also returning what plan() worked out: (written, ordered, values)."""
     out_dir = Path(out_dir).resolve() if out_dir else site.path.parent
     ordered, values = plan(site, search_paths)
     if not site.data_dir.is_dir():
@@ -313,4 +318,4 @@ def render(site, search_paths, out_dir=None):
     stale = out_dir / "hub.json"
     if stale.is_file():
         stale.unlink()
-    return {path.relative_to(out_dir).as_posix(): path for path in files}
+    return {path.relative_to(out_dir).as_posix(): path for path in files}, ordered, values

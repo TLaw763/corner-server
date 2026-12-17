@@ -1,6 +1,6 @@
 # ADR-0003: Module contract, setup wizard (with network scan) and packs
 
-- **Status:** Accepted 2026-12-16 (amended: root steps go through the owner, D-018; hardware profile renamed `imac`; `[hub] mode` for installable service modules, D-019)
+- **Status:** Accepted 2026-12-16 (amended: root steps go through the owner, D-018; hardware profile renamed `imac`; `[hub] mode` for installable service modules, D-019; 2026-12-17: `[storage] media` and `kind = "core"`, T-020/T-021)
 - **Date:** 2026-12-13
 - **Decision register:** D-001, D-015, D-016, D-017 · Tracker: T-003, T-009, T-010
 - **Decided by:** owner, 2026-12-16: "Approve" after a 10-point walkthrough
@@ -71,6 +71,9 @@ migrations = "migrations/"      # 0001_baseline.sql, 0002_….sql; owns tables t
 
 [host]
 units = ["units/reconnect.path", "units/reconnect.service"]
+
+[storage]                       # amended 2026-12-17 (T-021)
+media = ["tv", "downloads/tv"]  # folders under the install's [core] media_dir; corner up makes them
 ```
 
 Rules:
@@ -87,6 +90,8 @@ Rules:
     url = "http://weather-web:8080"   # inside the compose network: one of its compose.yml services; port may be "{setting.key}"
     panels = [{ id = "main", title = "Weather", path = "/panel" }]
     ```
+- **Media folders (amended 2026-12-17, T-021):** `[storage] media` lists folders, relative to the install's media folder (`[core] media_dir`), that the module needs; `corner up` creates them as the install's user before starting. Plain names joined by `/`, no `.` or `..`. Downloads and library folders should share one filesystem so downloads are hardlinked, not copied; `corner doctor` warns when they don't.
+- **The core (amended 2026-12-17, T-020):** `core/module.toml` uses the same contract with `kind = "core"`; it is always on and answers its settings in `site.toml` `[core]`.
 - **Migrations:** numbered SQL per module, tracked in `corner_migrations(module, number, applied_at)`. Migration `0001_baseline` of each module matches Clarence's current tables, so Clarence starts already at baseline.
 
 ## 2. Settings schema (drives the wizard)

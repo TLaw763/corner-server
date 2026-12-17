@@ -1,6 +1,6 @@
 services:
   example-web:
-    image: nginx:1.27-alpine
+    image: public.ecr.aws/docker/library/nginx:1.27-alpine   # official image, AWS mirror (no Docker Hub)
     profiles: ["example-web"]
     restart: unless-stopped
     ports:

@@ -102,6 +102,11 @@ def cmd_up(args):
     return 0
 
 
+def cmd_doctor(args):
+    site = load_site(args.site)
+    return 1 if up_mod.doctor(site, search_paths(site)) == "fail" else 0
+
+
 def cmd_down(args):
     up_mod.down(load_site(args.site))
     return 0
@@ -131,6 +136,10 @@ def main(argv=None):
     p.add_argument("--pull", action="store_true", help="pull every image again first (updates :latest tags)")
     p.add_argument("--timeout", type=int, default=up_mod.HEALTH_WAIT, help="seconds to wait for health")
     p.set_defaults(func=cmd_up)
+
+    p = sub.add_parser("doctor", help="check folders, free space, Docker, the GHCR login and ports; changes nothing")
+    p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
+    p.set_defaults(func=cmd_doctor)
 
     p = sub.add_parser("down", help="stop and remove the services' containers (data stays)")
     p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)

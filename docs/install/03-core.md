@@ -17,7 +17,7 @@ Jellyfin reads media from `/srv/media` (setting `media_dir` in `[core]`). Until 
 ```bash
 ssh -t brook sudo install -d -o enigmic -g enigmic /srv/media
 ```
-Success: no output; `ssh brook ls -ld /srv/media` shows `enigmic enigmic`.
+Success: no output; `ssh brook ls -ld /srv/media` shows `enigmic enigmic`. Modules make their own folders inside it when `corner up` runs (T-021).
 
 ## 3. Let the machine pull the hub image (owner, once)
 The hub image is in the private GitHub registry (D-002, D-008), so the machine logs in once with a token that can **only read packages**:
@@ -60,6 +60,7 @@ Uptime Kuma  http://brook.local:3001/
 | Command | What |
 |---|---|
 | `corner status` | each service's state and health (exit 1 if any isn't running) |
+| `corner doctor` | checks folders, free space, Docker, the ghcr.io login and ports; changes nothing |
 | `corner down` | stop and remove the containers; `/srv/corner` and the media stay |
 | `corner up --pull` | pull every image again first |
 
@@ -67,6 +68,8 @@ Uptime Kuma  http://brook.local:3001/
 - **Jellyfin** (`http://brook.local:8096`): its setup wizard. Create the admin user, then add libraries from `/data/media/...` (that's `/srv/media` on the machine, read-only to Jellyfin). The hub's login uses Jellyfin accounts later (T-022).
 - **Uptime Kuma** (`http://brook.local:3001`): create its admin user. Monitors come with the modules later.
 - **Homepage** (`http://brook.local:3000`): nothing to set; its tiles come from `corner render`. It answers only on `brook.local`, `brook`, `localhost` and `127.0.0.1`, not on the IP address (Homepage's guard against DNS rebinding).
+
+Next: [04-storage](04-storage.md) to copy media in over the network.
 
 ## Where things are on the machine
 | Path | What |

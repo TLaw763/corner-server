@@ -5,6 +5,9 @@ core = ">=0.1 <1.0"
 summary = "Serves one static page. Exists only for tests and CI."
 provides = ["web-page"]
 
+[storage]
+media = ["web", "downloads/web"]   # folders under [core] media_dir (T-021); corner up makes them
+
 [compose]
 file = "compose.yml"
 ports = ["{web.port}"]
