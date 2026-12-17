@@ -88,6 +88,15 @@ Tighter than the table above, found while building; all within D-019:
 - Service keys are an allowlist (`SERVICE_KEYS`), not a denylist.
 - Fixtures of Compose's JSON recorded on brook (Compose v5.8.1) in `cli/tests/fixtures/`.
 
+### PR B as built (2026-12-17)
+- **API path:** `/api/m/<id>/<path>` goes to the plugin's `/api/<path>` (pages: `/m/<id>/<path>` → `/<path>`), so a framed page reaches its API with a relative `api/…`. The plugin guide said `/<path>` for both before; corrected.
+- **CORS** for `Origin: null` only when the `Referer` is one of that plugin's pages on this hub (any sandboxed frame on any site sends `Origin: null`). Preflights from its own frames are answered by the hub.
+- **Also dropped:** `Expect` going in (Node's fetch refuses it, so curl uploads over 1 MB failed); `Clear-Site-Data`, `Service-Worker-Allowed`, `Access-Control-*` and `Content-Encoding` coming back (fetch has already decoded the body).
+- **Timeout** covers waiting for the plugin's answer to start, not a long download.
+- **Fallback:** the proxy answers a page request with a small sandboxed HTML page ("isn't responding") shown in the frame, so the frame needs no script to detect a dead plugin.
+- `skipTrailingSlashRedirect` in `next.config.ts` (Next redirected `/m/<id>/` to `/m/<id>`, breaking relative links); `/m/<id>` redirects 308 to `/m/<id>/`.
+- `hub.json` panel paths and URLs are checked again in the hub (one leading `/`, http(s) only, no credentials); unusable plugins appear in `missing` with the reason.
+
 ## Checks
 - **Data or schema changes:** none in the hub DB. hub.json gains fields, keeps `schema = 1`. Installed plugins live in `<data_dir>/modules/`; their data in their own named volumes, so backups (later) must include both.
 - **Security:**

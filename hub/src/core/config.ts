@@ -16,7 +16,35 @@ export interface HubJsonModule {
   kind: string;
   provides: string[];
   settings: Settings;
-  hub: { entry?: string | null; api_aliases?: string[] } | null;
+  hub: HubPart | null;
+}
+
+/** A panel a service module (plugin) serves itself; `path` is on the plugin, e.g. "/panel". */
+export interface ServicePanel {
+  id: string;
+  title: string;
+  path: string;
+}
+
+/**
+ * How the hub shows a module (ADR-0003 §1, D-019): `builtin` (compiled into
+ * this image; hub.json from before T-015 has no `mode`) or `service` (its own
+ * container; the hub proxies to `url` and frames its panels).
+ */
+export interface HubPart {
+  mode?: "builtin" | "service";
+  entry?: string | null;
+  api_aliases?: string[];
+  url?: string;
+  panels?: ServicePanel[];
+}
+
+/** A plugin the hub proxies to and frames (D-019). */
+export interface ServiceModule {
+  meta: HubJsonModule;
+  /** Origin (and optional base path) of the plugin, without a trailing slash. */
+  url: string;
+  panels: ServicePanel[];
 }
 
 export interface HubJson {
@@ -98,6 +126,7 @@ export function loadConfig(path: string = configPath()): LoadResult {
 export function activeModules(config: HubJson, registry: Registry): ActiveModule[] {
   const out: ActiveModule[] = [];
   for (const meta of config.modules) {
+    if (isService(meta)) continue;
     const hub = registry[meta.id];
     if (hub && hub.id === meta.id) out.push({ meta, hub });
   }
@@ -112,10 +141,52 @@ export function activeModules(config: HubJson, registry: Registry): ActiveModule
 export function missingModules(config: HubJson, registry: Registry): string[] {
   const out: string[] = [];
   for (const m of config.modules) {
+    if (isService(m)) {
+      const problem = serviceProblem(m);
+      if (problem) out.push(`${m.id} (${problem})`);
+      continue;
+    }
     if (!m.hub?.entry) continue;
     const hub = registry[m.id];
     if (!hub) out.push(m.id);
     else if (hub.id !== m.id) out.push(`${m.id} (its hub part says id '${hub.id}')`);
+  }
+  return out;
+}
+
+export function isService(m: HubJsonModule): boolean {
+  return m.hub?.mode === "service";
+}
+
+/** Panel paths stay on the plugin: one leading "/", no scheme, host or backslash. */
+export function safePanelPath(path: unknown): path is string {
+  return typeof path === "string" && /^\/(?![/\\])[^\\\s]*$/.test(path);
+}
+
+/** Why the hub can't proxy to this service module, or null. */
+export function serviceProblem(m: HubJsonModule): string | null {
+  const url = m.hub?.url;
+  if (typeof url !== "string") return "it has no url";
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return `its url '${url}' isn't a URL`;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return `its url '${url}' isn't http`;
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) return `its url '${url}' has more than a host and path`;
+  return null;
+}
+
+/** Service modules hub.json turns on and the hub can proxy to, in hub.json order. */
+export function serviceModules(config: HubJson): ServiceModule[] {
+  const out: ServiceModule[] = [];
+  for (const meta of config.modules) {
+    if (!isService(meta) || serviceProblem(meta)) continue;
+    const panels = (meta.hub?.panels ?? []).filter(
+      (p) => p && typeof p.id === "string" && typeof p.title === "string" && safePanelPath(p.path),
+    );
+    out.push({ meta, url: (meta.hub!.url as string).replace(/\/+$/, ""), panels });
   }
   return out;
 }

@@ -4,6 +4,6 @@ A plugin, also called a service module (D-019, [writing a plugin](../../../../do
 
 - `module.toml`: `[hub] mode = "service"`, the address of its service and one panel.
 - `compose.yml`: a prebuilt image (Python from AWS's public mirror), its app folder read-only, only its own settings.
-- `app/server.py`: a standard-library web server with `/panel`, `/api/ping` and `/api/headers` (the last one is for CI only).
+- `app/server.py`: a standard-library web server with `/panel` and `/api/ping`, plus test paths for the hub proxy check (`/api/headers`, `POST /api/echo`, `/go`); remove those in a real plugin. The hub serves `/m/example-plugin/<path>` from its `/<path>` and `/api/m/example-plugin/<path>` from its `/api/<path>`.
 
 Install it on a server: `corner module install sites/examples/modules/example-plugin --enable`.

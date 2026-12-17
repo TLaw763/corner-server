@@ -10,6 +10,9 @@ const repoRoot = path.join(__dirname, "..");
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // Plugin pages (/m/<id>/…, D-019) use relative links, so their trailing
+  // slash must reach the plugin as sent; Next would otherwise redirect it away.
+  skipTrailingSlashRedirect: true,
   turbopack: { root: repoRoot },
   outputFileTracingRoot: repoRoot,
 };

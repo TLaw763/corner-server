@@ -68,10 +68,25 @@ The full list is `SERVICE_KEYS` in [`cli/corner/compose_rules.py`](../../cli/cor
 
 ## What the plugin serves
 
-The hub forwards `/m/<id>/<path>` (pages) and `/api/m/<id>/<path>` (API) to `url` + `/<path>`, and sends `X-Forwarded-Prefix: /m/<id>`. Use relative links in pages. Panels are shown in a sandboxed frame: the page can't read the hub's page, cookies or storage, and the hub never forwards its own cookies or login to a plugin. *(The hub side arrives in T-015 PR B.)*
+The hub forwards, to `url`:
 
-- **Theme:** `<link rel="stylesheet" href="/api/theme.css">` gives `--corner-bg`, `--corner-fg`, `--corner-accent`, `--corner-radius`, `--corner-font`.
-- **Height:** `parent.postMessage({ type: "corner:resize", height }, "*")` sizes the frame.
+| Hub path | Plugin path | For |
+|---|---|---|
+| `/m/<id>/<path>` | `/<path>` | pages: each panel's `path` is framed from here |
+| `/api/m/<id>/<path>` | `/api/<path>` | the API, for other modules and scripts |
+
+So keep the API under `/api/` on the plugin: a page at `/panel` then reaches it with a relative `fetch("api/ping")` (through `/m/<id>/api/ping`). Use relative links in pages; `/m/<id>` redirects to `/m/<id>/` so they resolve. The plugin gets `X-Forwarded-Prefix` (`/m/<id>` or `/api/m/<id>`); a redirect to its own address (`http://<service>:<port>/x` or `/x`) is rewritten under the prefix.
+
+**Sandbox.** Every proxied response gets `Content-Security-Policy: sandbox allow-scripts allow-forms allow-popups` (added to the plugin's own CSP, if any) and the panel frame has the same flags, so plugin pages run as an *opaque origin*: they can't read the hub's page, cookies or storage, even though they share its address. What that means for a plugin:
+
+- No cookies, `localStorage` or service workers in the page. Keep state on the plugin's server.
+- A `fetch()` from the page to its own API is cross-origin (`Origin: null`). The hub allows it, without credentials, only when the `Referer` is one of this plugin's pages on this hub, so don't set `Referrer-Policy: no-referrer`.
+- The hub drops, going in: `Cookie`, `Authorization`, `Proxy-Authorization`, `Forwarded`/`X-Forwarded-*` from the client, `Expect` and hop-by-hop headers. Coming back: `Set-Cookie`, `Clear-Site-Data`, `Service-Worker-Allowed`, `Access-Control-*` and hop-by-hop headers.
+
+**Limits.** The plugin must start answering within 15 s (then 504); request bodies over 10 MB get 413. If the plugin is down, pages get a short "isn't responding" page (shown in the frame) and the API a 502 JSON `{ "error": "unreachable" }`; the hub's home page still loads.
+
+- **Theme:** `<link rel="stylesheet" href="/api/theme.css">` gives `--corner-font`, `--corner-radius`, `--corner-radius-small`, `--corner-bg`, `--corner-fg`, `--corner-muted`, `--corner-accent`, `--corner-border` (light and dark).
+- **Height:** `parent.postMessage({ type: "corner:resize", height }, "*")` sizes the frame (40 to 2,000 px). Only messages from the panel's own frame count.
 
 ## Installing
 
