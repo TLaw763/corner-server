@@ -73,5 +73,13 @@ jobs:
         with:
           python-version: "3.11"
       # Plain docker build: the runner's builder, base image from the AWS mirror (Docker Hub 429s, gotchas).
-      - run: docker build -f hub/Dockerfile --build-arg VERSION=0.0.0-ci --build-arg NODE_IMAGE=public.ecr.aws/docker/library/node:22-slim -t corner-hub:ci .
+      # The mirror rate-limits too (429 seen 2026-12-17): three tries, a minute apart.
+      - name: Build hub image
+        run: |
+          for try in 1 2 3; do
+            docker build -f hub/Dockerfile --build-arg VERSION=0.0.0-ci \
+              --build-arg NODE_IMAGE=public.ecr.aws/docker/library/node:22-slim -t corner-hub:ci . && exit 0
+            echo "build failed (try $try); waiting 60 s"; sleep 60
+          done
+          exit 1
       - run: bash scripts/ci-core-up.sh corner-hub:ci
