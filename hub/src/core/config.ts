@@ -160,7 +160,10 @@ export function isService(m: HubJsonModule): boolean {
 
 /** Panel paths stay on the plugin: one leading "/", no scheme, host or backslash. */
 export function safePanelPath(path: unknown): path is string {
-  return typeof path === "string" && /^\/(?![/\\])[^\\\s]*$/.test(path);
+  if (typeof path !== "string" || !/^\/(?![/\\])[^\\\s]*$/.test(path)) return false;
+  // No "." or ".." segments (also %2e forms): the browser would resolve them out of /m/<id>/.
+  const segments = path.split(/[?#]/)[0].split("/");
+  return !segments.some((seg) => /^(\.|%2e){1,2}$/i.test(seg));
 }
 
 /** Why the hub can't proxy to this service module, or null. */
@@ -175,6 +178,7 @@ export function serviceProblem(m: HubJsonModule): string | null {
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return `its url '${url}' isn't http`;
   if (parsed.username || parsed.password || parsed.search || parsed.hash) return `its url '${url}' has more than a host and path`;
+  if (m.hub?.panels !== undefined && !Array.isArray(m.hub.panels)) return "its panels aren't a list";
   return null;
 }
 
@@ -183,7 +187,7 @@ export function serviceModules(config: HubJson): ServiceModule[] {
   const out: ServiceModule[] = [];
   for (const meta of config.modules) {
     if (!isService(meta) || serviceProblem(meta)) continue;
-    const panels = (meta.hub?.panels ?? []).filter(
+    const panels = (Array.isArray(meta.hub?.panels) ? meta.hub!.panels : []).filter(
       (p) => p && typeof p.id === "string" && typeof p.title === "string" && safePanelPath(p.path),
     );
     out.push({ meta, url: (meta.hub!.url as string).replace(/\/+$/, ""), panels });

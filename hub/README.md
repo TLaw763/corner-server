@@ -36,7 +36,7 @@ Every built-in module is compiled into the one hub image (D-002), the examples i
 A module installed at runtime (`corner module install`) runs in its own container; `hub.json` gives its `url` and `panels` (`mode = "service"`). The hub doesn't load its code: it proxies to it (`src/core/proxy.ts`) and frames its panels (`src/app/frame.tsx`).
 
 - `/m/<id>/<path>` → the plugin's `/<path>`; `/api/m/<id>/<path>` → its `/api/<path>`.
-- Credentials never go to a plugin and cookies never come back; every proxied response is CSP-sandboxed, so a plugin page is an opaque origin even on the hub's address. Details for plugin authors: `docs/modules/writing-a-plugin.md`.
+- Credentials never go to a plugin; only content and caching headers come back (an allow list); bodies are buffered (10 MB) and sent with a length; every proxied response is CSP-sandboxed, so a plugin page is an opaque origin even on the hub's address. Details for plugin authors: `docs/modules/writing-a-plugin.md`.
 - `GET /api/theme.css`: the design tokens as CSS variables (`src/core/theme.ts`), for the hub and plugin panels.
 - A plugin that's down gives 502 on its own paths only; the home page and `/api/health` don't call plugins. Health lists them under `services`.
 - `bash scripts/ci-plugin-proxy.sh` runs the example plugin (Docker, or local `python3` without Docker) behind the built hub and checks all of this.

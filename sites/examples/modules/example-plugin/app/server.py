@@ -89,18 +89,8 @@ class Handler(BaseHTTPRequestHandler):
         if path != "/api/echo":
             self._send(404, json.dumps({"error": "not_found"}), "application/json")
             return
-        length = int(self.headers.get("Content-Length") or 0)
-        if self.headers.get("Transfer-Encoding", "").lower() == "chunked":
-            body = b""
-            while True:
-                size = int(self.rfile.readline().strip() or b"0", 16)
-                if size == 0:
-                    self.rfile.readline()
-                    break
-                body += self.rfile.read(size)
-                self.rfile.readline()
-        else:
-            body = self.rfile.read(length)
+        # The hub always sends a Content-Length, never a chunked body.
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         self._send(200, json.dumps({"length": len(body)}), "application/json")
 
     def log_message(self, fmt, *args):

@@ -75,15 +75,16 @@ The hub forwards, to `url`:
 | `/m/<id>/<path>` | `/<path>` | pages: each panel's `path` is framed from here |
 | `/api/m/<id>/<path>` | `/api/<path>` | the API, for other modules and scripts |
 
-So keep the API under `/api/` on the plugin: a page at `/panel` then reaches it with a relative `fetch("api/ping")` (through `/m/<id>/api/ping`). Use relative links in pages; `/m/<id>` redirects to `/m/<id>/` so they resolve. The plugin gets `X-Forwarded-Prefix` (`/m/<id>` or `/api/m/<id>`); a redirect to its own address (`http://<service>:<port>/x` or `/x`) is rewritten under the prefix.
+So keep the API under `/api/` on the plugin: a page at `/panel` then reaches it with a relative `fetch("api/ping")` (through `/m/<id>/api/ping`). Use relative links in pages; `/m/<id>` redirects to `/m/<id>/` so they resolve. The plugin's root on the hub is `/m/<id>` (its `/api/x` is also `/m/<id>/api/x`), and every request says so in `X-Forwarded-Prefix: /m/<id>`, so frameworks that read it (Flask `ProxyFix(x_prefix=1)`, a FastAPI `root_path`) build correct links. A redirect to its own address (`http://<service>:<port>/x` or `/x`) is rewritten to `/m/<id>/x`; one already under `/m/<id>/` or `/api/m/<id>/` is left alone.
 
 **Sandbox.** Every proxied response gets `Content-Security-Policy: sandbox allow-scripts allow-forms allow-popups` (added to the plugin's own CSP, if any) and the panel frame has the same flags, so plugin pages run as an *opaque origin*: they can't read the hub's page, cookies or storage, even though they share its address. What that means for a plugin:
 
 - No cookies, `localStorage` or service workers in the page. Keep state on the plugin's server.
 - A `fetch()` from the page to its own API is cross-origin (`Origin: null`). The hub allows it, without credentials, only when the `Referer` is one of this plugin's pages on this hub, so don't set `Referrer-Policy: no-referrer`.
-- The hub drops, going in: `Cookie`, `Authorization`, `Proxy-Authorization`, `Forwarded`/`X-Forwarded-*` from the client, `Expect` and hop-by-hop headers. Coming back: `Set-Cookie`, `Clear-Site-Data`, `Service-Worker-Allowed`, `Access-Control-*` and hop-by-hop headers.
+- The hub drops, going in: `Cookie`, `Authorization`, `Proxy-Authorization`, `Forwarded`/`X-Forwarded-*` from the client, `Expect` and hop-by-hop headers. Coming back it passes only content and caching headers (`Content-Type`, `Content-Disposition`, `Content-Range`, `Cache-Control`, `ETag`, `Last-Modified`, `Location`, `Retry-After`, `Allow`, the plugin's own CSP, and a few more: `ALLOW_RESPONSE` in `hub/src/core/proxy.ts`). Anything else, such as `Set-Cookie`, `Strict-Transport-Security` or `Link`, is dropped.
+- Request bodies arrive whole with a `Content-Length` (never chunked), so the simplest server works.
 
-**Limits.** The plugin must start answering within 15 s (then 504); request bodies over 10 MB get 413. If the plugin is down, pages get a short "isn't responding" page (shown in the frame) and the API a 502 JSON `{ "error": "unreachable" }`; the hub's home page still loads.
+**Limits.** Once the hub has the whole request, the plugin must start answering within 15 s (then 504); a slow upload doesn't count. Request bodies over 10 MB get 413. If the plugin is down, pages get a short "isn't responding" page (shown in the frame) and the API a 502 JSON `{ "error": "unreachable" }`; the hub's home page still loads.
 
 - **Theme:** `<link rel="stylesheet" href="/api/theme.css">` gives `--corner-font`, `--corner-radius`, `--corner-radius-small`, `--corner-bg`, `--corner-fg`, `--corner-muted`, `--corner-accent`, `--corner-border` (light and dark).
 - **Height:** `parent.postMessage({ type: "corner:resize", height }, "*")` sizes the frame (40 to 2,000 px). Only messages from the panel's own frame count.

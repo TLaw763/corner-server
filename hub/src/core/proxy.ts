@@ -10,12 +10,12 @@
  * hub's address.
  */
 
+import { SANDBOX } from "./frame-message";
+
 export { SANDBOX };
 
 export const PROXY_TIMEOUT_MS = 15_000;
 export const MAX_BODY_BYTES = 10 * 1024 * 1024;
-
-import { SANDBOX } from "./frame-message";
 
 // Hop-by-hop headers (RFC 9110 §7.6.1) plus ones fetch sets itself.
 const HOP_BY_HOP = [
@@ -31,20 +31,25 @@ const DROP_REQUEST = new Set([
   "forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-forwarded-prefix", "x-real-ip",
 ]);
 
-/** Response headers a plugin may not send through the hub's origin. */
-const DROP_RESPONSE = new Set([
-  ...HOP_BY_HOP,
-  "set-cookie", "set-cookie2", "clear-site-data", "service-worker-allowed",
-  "access-control-allow-origin", "access-control-allow-credentials", "access-control-allow-methods",
-  "access-control-allow-headers", "access-control-expose-headers", "access-control-max-age",
-  "content-encoding", // fetch decodes the body, so the encoding no longer applies
+/**
+ * Response headers a plugin may send back. An allow list: anything else
+ * (Set-Cookie, Clear-Site-Data, Strict-Transport-Security, Alt-Svc, Link,
+ * Access-Control-*, WWW-Authenticate, …) could act on the hub's whole origin.
+ * Content-Encoding and Content-Length are left out because fetch has already
+ * decoded the body.
+ */
+const ALLOW_RESPONSE = new Set([
+  "content-type", "content-language", "content-disposition", "content-range", "accept-ranges",
+  "cache-control", "expires", "pragma", "age", "date", "last-modified", "etag", "vary",
+  "location", "retry-after", "allow", "content-security-policy", "content-security-policy-report-only",
+  "x-content-type-options",
 ]);
 
 export interface ProxyTarget {
   moduleId: string;
   /** Plugin base URL without a trailing slash, from hub.json. */
   base: string;
-  /** "/m/<id>" or "/api/m/<id>": the part of the hub's path that names the plugin. */
+  /** "/m/<id>" or "/api/m/<id>": the part of the hub's path the request came in on. */
   prefix: string;
   /** Added before the rest of the path on the plugin: "" for pages, "/api" for the API. */
   upstreamPrefix: string;
@@ -59,7 +64,12 @@ function names(headerValue: string | null): string[] {
   return (headerValue ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 }
 
-/** Headers to send to the plugin. */
+/** The plugin's root on the hub: /m/<id>/<path> is its /<path>, for pages and API alike. */
+export function pluginRoot(moduleId: string): string {
+  return `/m/${encodeURIComponent(moduleId)}`;
+}
+
+/** Headers to send to the plugin; `prefix` is its root on the hub (X-Forwarded-Prefix). */
 export function requestHeaders(incoming: Headers, prefix: string): Headers {
   const out = new Headers();
   const alsoDrop = new Set(names(incoming.get("connection")));
@@ -76,8 +86,9 @@ export function requestHeaders(incoming: Headers, prefix: string): Headers {
 
 /**
  * Where a plugin's redirect should send the browser: a Location on the
- * plugin's own address (absolute or root-relative) moves under the hub's
- * prefix; anything else (another site, a relative path) is left as it is.
+ * plugin's own address (absolute or root-relative) moves under its root on
+ * the hub, /m/<id>; anything else (another site, a relative path, a path a
+ * plugin already built from X-Forwarded-Prefix) is left as it is.
  */
 export function rewriteLocation(location: string, target: ProxyTarget): string {
   let resolved: URL;
@@ -90,16 +101,14 @@ export function rewriteLocation(location: string, target: ProxyTarget): string {
   const pointsAtPlugin = resolved.origin === base.origin;
   const isRelativePath = !/^[a-z][a-z0-9+.-]*:/i.test(location) && !location.startsWith("//") && !location.startsWith("/");
   if (!pointsAtPlugin || isRelativePath) return location;
+  const root = pluginRoot(target.moduleId);
+  const under = (path: string, prefix: string) => path === prefix || path.startsWith(prefix + "/");
+  // Already on the hub's paths for this plugin (it used X-Forwarded-Prefix): don't prefix twice.
+  if (location.startsWith("/") && (under(resolved.pathname, root) || under(resolved.pathname, "/api" + root))) return location;
   const basePath = base.pathname.replace(/\/$/, "");
   let path = resolved.pathname;
-  if (basePath && (path === basePath || path.startsWith(basePath + "/"))) path = path.slice(basePath.length);
-  // Undo upstreamPrefix: /api/x on the plugin is /api/m/<id>/x on the hub.
-  let hubPrefix = `/m/${encodeURIComponent(target.moduleId)}`;
-  if (target.upstreamPrefix && (path === target.upstreamPrefix || path.startsWith(target.upstreamPrefix + "/"))) {
-    path = path.slice(target.upstreamPrefix.length);
-    hubPrefix = target.prefix;
-  }
-  return hubPrefix + (path || "/") + resolved.search + resolved.hash;
+  if (basePath && under(path, basePath)) path = path.slice(basePath.length);
+  return root + (path || "/") + resolved.search + resolved.hash;
 }
 
 /** Headers to send back to the browser. */
@@ -108,7 +117,7 @@ export function responseHeaders(upstream: Headers, target: ProxyTarget): Headers
   const alsoDrop = new Set(names(upstream.get("connection")));
   upstream.forEach((value, key) => {
     const k = key.toLowerCase();
-    if (DROP_RESPONSE.has(k) || alsoDrop.has(k) || k.startsWith("access-control-")) return;
+    if (!ALLOW_RESPONSE.has(k) || alsoDrop.has(k)) return;
     if (k === "location") out.set(k, rewriteLocation(value, target));
     else out.append(k, value);
   });
@@ -138,7 +147,7 @@ export function corsAllowed(request: Request, moduleId: string): boolean {
   }
   const self = new URL(request.url);
   const host = request.headers.get("host") ?? self.host;
-  return ref.host === host && ref.pathname.startsWith(`/m/${encodeURIComponent(moduleId)}/`);
+  return ref.host === host && ref.pathname.startsWith(`${pluginRoot(moduleId)}/`);
 }
 
 function corsHeaders(request: Request): Record<string, string> {
@@ -202,22 +211,32 @@ export function failure(kind: FailureKind, moduleId: string, wantsHtml: boolean,
   return Response.json({ error: kind, message }, { status, headers });
 }
 
-/** Count the request body as it streams and stop it past the limit. */
-function limitBody(body: ReadableStream<Uint8Array>, max: number, onTooLarge: () => void): ReadableStream<Uint8Array> {
+/**
+ * Read the request body, at most `max` bytes, or null if it's larger. The
+ * plugin then gets it with a Content-Length: simple servers (Python's
+ * http.server, wsgiref) can't read a chunked body.
+ */
+export async function readBody(body: ReadableStream<Uint8Array>, max: number): Promise<Uint8Array<ArrayBuffer> | null> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
   let seen = 0;
-  return body.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        seen += chunk.byteLength;
-        if (seen > max) {
-          onTooLarge();
-          controller.error(new Error("request body too large"));
-          return;
-        }
-        controller.enqueue(chunk);
-      },
-    }),
-  );
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    seen += value.byteLength;
+    if (seen > max) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(seen);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
 }
 
 export async function proxy(request: Request, target: ProxyTarget, options: ProxyOptions = {}): Promise<Response> {
@@ -238,27 +257,28 @@ export async function proxy(request: Request, target: ProxyTarget, options: Prox
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (declared > maxBody) return failure("too_large", target.moduleId, wantsHtml, cors);
 
-  let tooLarge = false;
-  const hasBody = request.body !== null && !["GET", "HEAD"].includes(request.method);
-  const body = hasBody ? limitBody(request.body!, maxBody, () => (tooLarge = true)) : undefined;
+  let body: Uint8Array<ArrayBuffer> | undefined;
+  if (request.body !== null && !["GET", "HEAD"].includes(request.method)) {
+    const read = await readBody(request.body, maxBody);
+    if (read === null) return failure("too_large", target.moduleId, wantsHtml, cors);
+    body = read;
+  }
 
-  // The timeout covers waiting for the plugin's answer to start, not a long download.
+  // The timeout starts once the body is in, and covers waiting for the
+  // plugin's answer to start: not a slow upload, not a long download.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let upstream: Response;
   try {
     upstream = await fetch(url, {
       method: request.method,
-      headers: requestHeaders(request.headers, target.prefix),
+      headers: requestHeaders(request.headers, pluginRoot(target.moduleId)),
       body,
       redirect: "manual",
       cache: "no-store",
       signal: controller.signal,
-      // Node's fetch needs this to stream a request body.
-      ...(body ? { duplex: "half" } : {}),
-    } as RequestInit);
+    });
   } catch (err) {
-    if (tooLarge) return failure("too_large", target.moduleId, wantsHtml, cors);
     if (controller.signal.aborted) return failure("timeout", target.moduleId, wantsHtml, cors);
     const cause = (err as { cause?: { message?: string } }).cause?.message ?? (err as Error).message;
     console.error(`plugin ${target.moduleId} ${request.method} ${url.pathname}: ${cause}`);

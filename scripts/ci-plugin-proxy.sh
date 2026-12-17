@@ -109,11 +109,11 @@ echo_headers=$(body /api/m/example-plugin/headers -H 'Cookie: hub_session=secret
 check "the hub's Cookie doesn't reach the plugin" bash -c '! grep -q hub_session <<<"$1"' _ "$echo_headers"
 check "the hub's Authorization doesn't reach the plugin" bash -c '! grep -qi "\"authorization\"" <<<"$1"' _ "$echo_headers"
 check "a client's X-Forwarded-For doesn't reach the plugin" bash -c '! grep -q 6.6.6.6 <<<"$1"' _ "$echo_headers"
-check "the plugin gets X-Forwarded-Prefix" grep -q '"x-forwarded-prefix": "/api/m/example-plugin"' <<<"$echo_headers"
+check "the plugin gets its root as X-Forwarded-Prefix" grep -q '"x-forwarded-prefix": "/m/example-plugin"' <<<"$echo_headers"
 check "the plugin's Set-Cookie doesn't reach the browser" bash -c '! grep -qi "^set-cookie" <<<"$1"' _ "$(headers /api/m/example-plugin/headers)"
 head -c 3000000 /dev/zero > "$tmp/upload"
 check "POST 3 MB body is forwarded whole" grep -q '"length": 3000000' <<<"$(body /api/m/example-plugin/echo -X POST --data-binary @"$tmp/upload")"
-check "POST streamed (chunked) body is forwarded whole" grep -q '"length": 3000000' <<<"$(body /api/m/example-plugin/echo -X POST -H 'Transfer-Encoding: chunked' --data-binary @"$tmp/upload")"
+check "POST streamed (chunked) body reaches the plugin whole, with a length" grep -q '"length": 3000000' <<<"$(body /api/m/example-plugin/echo -X POST -H 'Transfer-Encoding: chunked' --data-binary @"$tmp/upload")"
 head -c 11000000 /dev/zero > "$tmp/big"
 check "POST over 10 MB → 413" test "$(status /api/m/example-plugin/echo -X POST --data-binary @"$tmp/big")" = 413
 check "POST over 10 MB streamed → 413" test "$(status /api/m/example-plugin/echo -X POST -H 'Transfer-Encoding: chunked' --data-binary @"$tmp/big")" = 413
@@ -130,6 +130,8 @@ check "health lists the plugin as a service module" grep -q '"services":\[{"id":
 check "/m/ for a built-in module → 404" test "$(status /m/example-web/x)" = 404
 check "/m/ for an unknown module → 404" test "$(status /m/nope/x)" = 404
 check "built-in API still answers" test "$(status /api/m/example-web/ping)" = 200
+check "built-in API answers HEAD like GET" test "$(status /api/m/example-web/ping -I)" = 200
+check "built-in API answers OPTIONS with 204" test "$(status /api/m/example-web/ping -X OPTIONS)" = 204
 
 echo "== plugin stopped"
 stop_plugin

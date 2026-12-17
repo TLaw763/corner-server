@@ -49,6 +49,12 @@ describe("responseHeaders", () => {
     ["service-worker-allowed", "/"],
     ["access-control-allow-origin", "*"],
     ["access-control-allow-credentials", "true"],
+    ["strict-transport-security", "max-age=31536000"],
+    ["alt-svc", 'h3=":443"'],
+    ["link", "</x>; rel=preload"],
+    ["www-authenticate", "Basic"],
+    ["x-anything", "1"],
+    ["etag", '"abc"'],
     ["content-encoding", "gzip"],
     ["transfer-encoding", "chunked"],
     ["content-type", "text/html"],
@@ -57,9 +63,11 @@ describe("responseHeaders", () => {
   ]);
   const out = responseHeaders(upstream, page);
   it.each(["set-cookie", "clear-site-data", "service-worker-allowed", "access-control-allow-origin",
-    "access-control-allow-credentials", "content-encoding", "transfer-encoding"])(
+    "access-control-allow-credentials", "strict-transport-security", "alt-svc", "link", "www-authenticate",
+    "x-anything", "content-encoding", "transfer-encoding"])(
     "drops %s", (name) => expect(out.has(name)).toBe(false),
   );
+  it("keeps allowed ones", () => expect(out.get("etag")).toBe('"abc"'));
   it("adds the sandbox and keeps the plugin's own policy", () => {
     const csp = out.get("content-security-policy")!;
     expect(csp).toContain("default-src 'self'");
@@ -74,8 +82,11 @@ describe("rewriteLocation", () => {
     ["http://weather:8080/panel", page, "/m/weather/panel"],
     ["/panel#top", page, "/m/weather/panel#top"],
     ["http://weather:8080/", page, "/m/weather/"],
-    ["/api/items/1", api, "/api/m/weather/items/1"],
+    ["/api/items/1", api, "/m/weather/api/items/1"],
     ["/elsewhere", api, "/m/weather/elsewhere"],
+    ["/m/weather/panel", page, "/m/weather/panel"],
+    ["/api/m/weather/items", api, "/api/m/weather/items"],
+    ["/m/weatherx/panel", page, "/m/weather/m/weatherx/panel"],
     ["http://other.example/x", page, "http://other.example/x"],
     ["//other.example/x", page, "//other.example/x"],
     ["panel", page, "panel"],
@@ -152,10 +163,10 @@ describe("proxy against a running server", () => {
     expect(await res.json()).toEqual({ length: 5 });
     expect(seen.url).toBe("/api/items/1?x=2");
     expect(seen.headers?.cookie).toBeUndefined();
-    expect(seen.headers?.["x-forwarded-prefix"]).toBe("/api/m/weather");
+    expect(seen.headers?.["x-forwarded-prefix"]).toBe("/m/weather");
     expect(res.headers.has("set-cookie")).toBe(false);
   });
-  it("streams a body without a length", async () => {
+  it("sends a body without a length (streamed in) with a Content-Length", async () => {
     const chunks = [new Uint8Array(1000), new Uint8Array(2000)];
     const body = new ReadableStream({ start(c) { chunks.forEach((x) => c.enqueue(x)); c.close(); } });
     const res = await proxy(
@@ -163,6 +174,8 @@ describe("proxy against a running server", () => {
       target(),
     );
     expect(await res.json()).toEqual({ length: 3000 });
+    expect(seen.headers?.["content-length"]).toBe("3000");
+    expect(seen.headers?.["transfer-encoding"]).toBeUndefined();
   });
   it("refuses a body over the limit, by header or while streaming", async () => {
     const declared = await proxy(
@@ -175,6 +188,21 @@ describe("proxy against a running server", () => {
       target(), { maxBodyBytes: 10 },
     );
     expect(streamed.status).toBe(413);
+  });
+  it("doesn't count a slow upload against the timeout", async () => {
+    const body = new ReadableStream({
+      async start(c) {
+        c.enqueue(new Uint8Array(4));
+        await new Promise((r) => setTimeout(r, 150));
+        c.enqueue(new Uint8Array(4));
+        c.close();
+      },
+    });
+    const res = await proxy(
+      new Request("http://hub/api/m/weather/up", { method: "POST", body, duplex: "half" } as RequestInit),
+      target(), { timeoutMs: 100 },
+    );
+    expect(await res.json()).toEqual({ length: 8 });
   });
   it("times out with 504", async () => {
     const res = await proxy(new Request("http://hub/m/weather/slow"), { ...page, base }, { timeoutMs: 50 });

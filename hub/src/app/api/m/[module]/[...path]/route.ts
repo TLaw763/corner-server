@@ -13,6 +13,14 @@ async function handle(request: Request, { params }: Context): Promise<Response> 
   if (!state.ok) return notFound(state.reason);
   const service = findService(state.services, module);
   if (service) return proxyApi(request, service);
+  // Built-in modules declare GET…DELETE only; answer HEAD and OPTIONS as Next would.
+  if (request.method === "HEAD") {
+    const res = await dispatch(new Request(request.url, { headers: request.headers }), state.active, module, path);
+    return new Response(null, { status: res.status, headers: res.headers });
+  }
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: { allow: "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS" } });
+  }
   return dispatch(request, state.active, module, path);
 }
 
