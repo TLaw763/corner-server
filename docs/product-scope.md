@@ -9,7 +9,7 @@ The owner wants to run a similar server themselves and to let improvements flow 
 
 ## Users
 - **The owner** (setup person of Clarence): will run their own install; machine not decided yet (2026-12-13).
-- **Clarence's owner** and their assistant on Clarence: Clarence becomes an install of corner-server and can send changes back.
+- **Clarence's owner** and their assistant on Clarence: Clarence becomes an install of corner-server and can send changes back. **Not technical at all** (2026-12-17): they almost never use git or GitHub themselves; their LLM agent does that work. Once Clarence can start being replaced (Phase 2), they must not need a terminal or any dev tools: setup, updates and fixes happen in the hub, or through their agent.
 - Each install's household uses the hub on TV, phone, tablet and laptop (D-pad friendly, dark, PWA).
 - Private between these two parties (2026-12-13). Not public.
 
