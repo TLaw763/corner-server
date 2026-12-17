@@ -18,7 +18,7 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 | ID | Item | Type | Pri | Status | Who | Link | Notes |
 |---|---|---|---|---|---|---|---|
 | T-002 | Clarence feature inventory → `docs/inventory.md`: each feature, target module, API paths, DB tables, host units, household values to turn into settings | spike | P0 | owner-test | Both | D-010, [inventory](inventory.md) | written 2026-12-13 from media-imac `ede9bfc`; owner reviews |
-| T-015 | Installable service modules (D-019): `corner module install <folder\|zip>` into the install's modules folder, `[hub] mode = "service"` in the contract + validator, hub proxy `/api/m/<id>/…` → module container, framed panels with theme tokens, sample plugin; [slice plan](phases/T-015-service-modules-plan.md) drafted 2026-12-17, waits for owner OK | feat | P1 | todo | AI | D-019 | two PRs (A install, B hub proxy), after PR #5 |
+| T-015 | Installable service modules (D-019): `corner module install <folder\|zip>` into the install's modules folder, `[hub] mode = "service"` in the contract + validator, hub proxy `/api/m/<id>/…` → module container, framed panels with theme tokens, sample plugin; [slice plan](phases/T-015-service-modules-plan.md) approved 2026-12-17 | feat | P1 | in progress | AI | D-019 | two PRs (A install, B hub proxy), after PR #5 |
 | T-006 | Release workflow: build hub image to private GHCR on tag | build | P1 | todo | Both | D-002 | first tag needs owner OK |
 | T-012 | Run `core/host/network-to-nm.sh` on brook (Wi-Fi → NetworkManager), then plug in Ethernet | chore | P2 | blocked | Owner | [install 02 §3](install/02-host.md) | 2026-12-16 owner: "hold off on 1 until i get a cable" — waits for a network cable |
 

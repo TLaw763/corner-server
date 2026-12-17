@@ -1,6 +1,6 @@
 # Slice plan: T-015 Installable service modules (plugins)
 
-> **Status:** Draft 2026-12-17, waiting for the owner's OK. Builds what D-019 decided: plugins run in their own container, the hub only proxies to them and shows their panels in a frame.
+> **Status:** Approved 2026-12-17 (owner: "You have my approval, you can proceed."). Builds what D-019 decided: plugins run in their own container, the hub only proxies to them and shows their panels in a frame.
 
 - **Tracker item / phase:** T-015 · Phase 0/1 (not a Phase 0 gate item; it can land before or after the gate)
 - **Decisions it depends on:** D-019 (plugins = service modules), ADR-0003 §1 `[hub] mode` (Accepted), D-001 (Python stdlib CLI), D-015 (catalog private). D-005 testing is still Proposed; this plan follows it (Vitest + Python `unittest`).
