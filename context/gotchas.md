@@ -12,6 +12,8 @@ Format: **symptom** → cause → fix or how to avoid. Add the date and versions
 - **Proxying with Node fetch: `fetch failed` on uploads over ~1 MB** (2026-12-17, Node 22.23) → curl sends `Expect: 100-continue` and undici refuses that header → drop `Expect` before forwarding.
 - **CI image build fails with `429 Too Many Requests` from public.ecr.aws** (2026-12-17, PR #8 core job) → the AWS mirror rate-limits anonymous pulls too when several jobs pull at once → the core job's build retries three times, a minute apart; add the same to other jobs if they hit it.
 
+- **`ssh brook corner …` says command not found** (2026-12-17, Debian 13) → a command sent over ssh runs a non-login shell, and Debian adds `~/.local/bin` to PATH only in `~/.profile` (login shells) → docs call `.local/bin/corner` (relative to home); after an interactive `ssh brook`, plain `corner` works.
+
 <!-- Example:
 - **Tests pass locally but fail in CI with a timezone mismatch** (2026-11-20, Node 24) → the local machine runs SAST, CI runs UTC → set `TZ=UTC` in the test script so both agree.
 -->
