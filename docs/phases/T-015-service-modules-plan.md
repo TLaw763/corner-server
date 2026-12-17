@@ -76,6 +76,15 @@ panels = [{ id = "today", title = "Weather", path = "/panel" }]
 | tests | `hub/src/**/*.test.ts` | Header filtering both ways, Location rewrite, timeouts, body limit, config with mixed modes, resize message filtering. |
 | docs | `hub/README.md`, `docs/modules/writing-a-plugin.md` | How the frame, prefix, theme and resize work. |
 
+### PR A as built (2026-12-17)
+Tighter than the table above, found while building; all within D-019:
+- **No `env_file`** (refused from the raw file): Compose inlines it, so its JSON view can't show where values came from, and it could read the server's `.env`.
+- **Bind mounts:** read-only from the module folder, or exactly `<data_dir>/<id>` writable (the install's data layout, D-003), never a folder inside it (the container could swap it for a link to anywhere on the host).
+- **Variables:** a plugin's compose file may only use its own `CORNER_<ID>__…` settings and `CORNER_DATA`, `CORNER_SITE_NAME`, `CORNER_CORE_VERSION`: render's includes read the whole `.env`, so without this a plugin could interpolate another module's secret.
+- **Refused too:** `include`, `extends`, `deploy` (can hand out GPUs), top-level `secrets`/`configs`, `[[setup]]` steps and `[host]` units (they run on the server itself), a `.env` file in the plugin, ids the server uses (`modules`, `backups`, `hub`, `core`, `corner`, `bridge`).
+- Service keys are an allowlist (`SERVICE_KEYS`), not a denylist.
+- Fixtures of Compose's JSON recorded on brook (Compose v5.8.1) in `cli/tests/fixtures/`.
+
 ## Checks
 - **Data or schema changes:** none in the hub DB. hub.json gains fields, keeps `schema = 1`. Installed plugins live in `<data_dir>/modules/`; their data in their own named volumes, so backups (later) must include both.
 - **Security:**

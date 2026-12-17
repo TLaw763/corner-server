@@ -20,12 +20,17 @@ _TOP_KEYS = {
 }
 _TABLE_KEYS = {
     "compose": {"file", "ports"},
-    "hub": {"mode", "entry", "api_aliases"},
+    "hub": {"mode", "entry", "api_aliases", "url", "panels"},
     "db": {"migrations"},
     "host": {"units"},
 }
 _SETUP_KEYS = {"id", "run", "interactive", "root"}
 _DETECT_METHODS = {"mdns", "ssdp", "http", "tcp", "mac-vendor"}
+# A service module's address inside the compose network (D-019): plain http to
+# one of its own services, port a number or "{setting.key}".
+SERVICE_URL = re.compile(r"^http://([a-z0-9][a-z0-9_.-]*):(\d{1,5}|\{[A-Za-z0-9_.-]+\})$")
+_PANEL_ID = re.compile(r"^[a-z][a-z0-9-]*$")
+_PANEL_PATH = re.compile(r"^/[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*$")
 
 
 @dataclass
@@ -198,19 +203,23 @@ def load_module(folder: Path) -> Module:
     hub = data.get("hub", {}) if isinstance(data.get("hub"), dict) else {}
     mode = hub.get("mode", "builtin")
     if mode == "service":
-        p.add(where, "[hub] mode = \"service\" is not supported yet (T-015, D-019)")
-    elif mode != "builtin":
-        p.add(where, "[hub] 'mode' must be \"builtin\" (or \"service\" once T-015 lands)")
-    if "entry" in hub:
-        entry = hub["entry"]
-        target = (folder / entry).resolve() if isinstance(entry, str) else None
-        if target is None or not re.search(r"\.tsx?$", entry):
-            p.add(where, "[hub] 'entry' must be a .ts or .tsx file in the module folder")
-        elif folder.resolve() not in target.parents or not target.is_file():
-            p.add(where, f"[hub] entry '{entry}' not found in the module folder")
-    aliases = hub.get("api_aliases", [])
-    if not isinstance(aliases, list) or not all(isinstance(a, str) and a.startswith("/api/") for a in aliases):
-        p.add(where, "[hub] 'api_aliases' must be a list of paths starting with /api/")
+        _check_service_hub(hub, data, known_keys, types, where, p)
+    elif mode == "builtin":
+        for key in ("url", "panels"):
+            if key in hub:
+                p.add(where, f"[hub] '{key}' is only for mode = \"service\"")
+        if "entry" in hub:
+            entry = hub["entry"]
+            target = (folder / entry).resolve() if isinstance(entry, str) else None
+            if target is None or not re.search(r"\.tsx?$", entry):
+                p.add(where, "[hub] 'entry' must be a .ts or .tsx file in the module folder")
+            elif folder.resolve() not in target.parents or not target.is_file():
+                p.add(where, f"[hub] entry '{entry}' not found in the module folder")
+        aliases = hub.get("api_aliases", [])
+        if not isinstance(aliases, list) or not all(isinstance(a, str) and a.startswith("/api/") for a in aliases):
+            p.add(where, "[hub] 'api_aliases' must be a list of paths starting with /api/")
+    else:
+        p.add(where, "[hub] 'mode' must be \"builtin\" or \"service\"")
 
     p.raise_if_any()
     return Module(
@@ -219,6 +228,73 @@ def load_module(folder: Path) -> Module:
         ports=ports, settings=settings, detect=detect, setup=setup,
         hub=hub, db=data.get("db", {}), host=data.get("host", {}), **lists,
     )
+
+
+def _check_service_hub(hub, data, known_keys, types, where, p):
+    """[hub] mode = "service" (ADR-0003 §1, D-019): the module's own container
+    serves its panels and API; the hub only proxies and frames them."""
+    for key in ("entry", "api_aliases"):
+        if key in hub:
+            p.add(where, f"[hub] '{key}' is only for built-in modules; a service module serves its own UI and API")
+    if data.get("db"):
+        p.add(where, "[db] is only for built-in modules; a service module keeps its data in its own container")
+    url = hub.get("url")
+    m = SERVICE_URL.match(url) if isinstance(url, str) else None
+    if m is None:
+        p.add(where, "[hub] 'url' must look like \"http://<service>:<port>\", e.g. \"http://weather-web:8080\"")
+    else:
+        port = m.group(2)
+        if port.startswith("{"):
+            ref = port[1:-1]
+            if ref not in known_keys:
+                p.add(where, f"[hub] url port '{port}' names an unknown setting")
+            elif types[ref] not in ("port", "int"):
+                p.add(where, f"[hub] url port '{port}' must name a setting of type port or int")
+        elif not 1 <= int(port) <= 65535:
+            p.add(where, f"[hub] url port {port} is out of range")
+    panels = hub.get("panels", [])
+    if not isinstance(panels, list):
+        p.add(where, "[hub] 'panels' must be a list like [{ id = \"main\", title = \"Weather\", path = \"/panel\" }]")
+        panels = []
+    seen = set()
+    for i, panel in enumerate(panels, 1):
+        pw = f"{where} [hub] panel {i}"
+        if not isinstance(panel, dict):
+            p.add(pw, "must be a table with id, title and path")
+            continue
+        for key in sorted(set(panel) - {"id", "title", "path"}):
+            p.add(pw, f"unknown key '{key}'")
+        pid = panel.get("id")
+        if not isinstance(pid, str) or not _PANEL_ID.match(pid):
+            p.add(pw, "'id' must be lowercase letters, digits and dashes")
+        elif pid in seen:
+            p.add(pw, f"duplicate id '{pid}'")
+        else:
+            seen.add(pid)
+        title = panel.get("title")
+        if not isinstance(title, str) or not title.strip() or len(title) > 60 or "\n" in title:
+            p.add(pw, "'title' is required: one line, at most 60 characters")
+        path = panel.get("path")
+        if (not isinstance(path, str) or not _PANEL_PATH.match(path) or path.startswith("//")
+                or ".." in path.split("?")[0].split("/")):
+            p.add(pw, "'path' must start with / and stay on the module, e.g. \"/panel\"")
+
+
+def service_url(module: Module, values: dict):
+    """The [hub] url with a "{setting}" port filled in, or None if not a service module."""
+    if module.hub.get("mode") != "service":
+        return None
+    m = SERVICE_URL.match(module.hub["url"])
+    port = m.group(2)
+    if port.startswith("{"):
+        port = str(values.get(port[1:-1], ""))
+    return f"http://{m.group(1)}:{port}"
+
+
+def service_host(module: Module):
+    """The service name in a service module's [hub] url."""
+    m = SERVICE_URL.match(module.hub.get("url", ""))
+    return m.group(1) if m else None
 
 
 def _port_ref(text):

@@ -38,6 +38,7 @@ jobs:
       - run: python3 -m unittest discover -s cli/tests -t cli -v
       - run: docker compose version
       - run: bash scripts/ci-render-examples.sh
+      - run: bash scripts/ci-plugin-install.sh
       - run: cli/bin/corner hub-registry --check
 
   hub:

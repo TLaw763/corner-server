@@ -12,12 +12,13 @@ Outputs, written next to site.toml unless told otherwise:
 """
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 
 from . import core_version
 from .errors import CornerError, Problems
-from .modules import port_numbers, scan
+from .modules import port_numbers, scan, service_url
 from .resolve import resolve
 from .settings import env_name, flatten, resolve_values
 from .site import read_env
@@ -50,6 +51,9 @@ def plan(site, search_paths, version=None):
     for module in ordered:
         answers = flatten(site.answers.get(module.id, {}), module.schema)
         values[module.id] = resolve_values(module, answers, secrets, f"[modules.{module.id}]", p)
+        url = service_url(module, values[module.id])
+        if url is not None and not re.search(r":([1-9]\d{0,4})$", url):
+            p.add(f"[modules.{module.id}]", f"[hub] url {module.hub['url']} has no port: give its setting a value")
     p.raise_if_any()
 
     used = {}
@@ -135,13 +139,24 @@ def render_hub(site, ordered, values):
                 "kind": m.kind,
                 "provides": m.provides,
                 "settings": dict(sorted(values[m.id].items())),
-                "hub": {"entry": m.hub.get("entry"), "api_aliases": m.hub.get("api_aliases", [])}
-                if m.hub else None,
+                "hub": _hub_part(m, values[m.id]) if m.hub else None,
             }
             for m in ordered
         ],
     }
     return json.dumps(data, indent=2, sort_keys=False) + "\n"
+
+
+def _hub_part(module, values):
+    """How the hub shows a module (ADR-0003 §1): compiled in, or proxied and framed (D-019)."""
+    if module.hub.get("mode") == "service":
+        return {
+            "mode": "service",
+            "url": service_url(module, values),
+            "panels": [dict(panel) for panel in module.hub.get("panels", [])],
+        }
+    return {"mode": "builtin", "entry": module.hub.get("entry"),
+            "api_aliases": module.hub.get("api_aliases", [])}
 
 
 def _write_all(files):

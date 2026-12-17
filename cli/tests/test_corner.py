@@ -178,9 +178,9 @@ class HubPartTests(TempTree):
         with self.assertRaisesRegex(CornerError, ".ts or .tsx"):
             load_module(folder2)
 
-    def test_service_mode_waits_for_t015(self):
+    def test_service_mode_needs_a_url(self):
         folder = self.module("svc", '[hub]\nmode = "service"\n')
-        with self.assertRaisesRegex(CornerError, "T-015"):
+        with self.assertRaisesRegex(CornerError, "'url' must look like"):
             load_module(folder)
 
     def test_registry_lists_only_modules_with_an_entry(self):

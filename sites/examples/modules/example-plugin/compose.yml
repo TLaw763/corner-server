@@ -1,0 +1,18 @@
+# A plugin's compose file (D-019): a prebuilt image, its own profile, its app
+# folder mounted read-only, and only its own settings (${CORNER_EXAMPLE_PLUGIN__…}).
+# The official Python image comes from AWS's public mirror, not Docker Hub (gotchas).
+services:
+  example-plugin:
+    image: public.ecr.aws/docker/library/python:3.13-alpine
+    profiles: ["example-plugin"]
+    restart: unless-stopped
+    command: ["python3", "-I", "/app/server.py"]
+    user: "65534:65534"
+    read_only: true
+    environment:
+      GREETING: ${CORNER_EXAMPLE_PLUGIN__GREETING}
+      SITE_NAME: ${CORNER_SITE_NAME}
+    volumes:
+      - ./app:/app:ro
+    expose:
+      - "8080"

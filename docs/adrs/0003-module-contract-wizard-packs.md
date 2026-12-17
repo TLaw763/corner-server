@@ -84,7 +84,7 @@ Rules:
     ```toml
     [hub]
     mode = "service"
-    url = "http://{service}:8080"     # inside the compose network; {service} = a service in its compose.yml
+    url = "http://weather-web:8080"   # inside the compose network: one of its compose.yml services; port may be "{setting.key}"
     panels = [{ id = "main", title = "Weather", path = "/panel" }]
     ```
 - **Migrations:** numbered SQL per module, tracked in `corner_migrations(module, number, applied_at)`. Migration `0001_baseline` of each module matches Clarence's current tables, so Clarence starts already at baseline.
