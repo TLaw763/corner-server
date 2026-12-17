@@ -12,6 +12,8 @@ Phases run in order. A phase ends when its **exit gate** is met and the owner ac
 
 **Exit gate:** a sample site with two modules renders a valid compose file and a hub that shows only those modules; a test tag produces a pullable image; inventory reviewed by the owner.
 
+**Status:** met and accepted 2026-12-17, with carry-overs ([gate record](phases/00-phase-gate.md)).
+
 ## Phase 1: Core + media on the owner's iMac
 **Goal:** the owner's own Debian iMac runs corner-server for real.
 - Core: host setup, optional storage pool, Jellyfin, hub shell (login, theme, admin), Homepage, Kuma

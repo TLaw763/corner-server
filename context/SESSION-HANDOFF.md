@@ -10,7 +10,7 @@
 
 ## First thing next session
 
-1. Phase 0 exit check (`docs/roadmap.md`): build items T-003..T-006 and T-015 are done. D-005 Accepted 2026-12-17 (`6477135`). Left for the gate: owner reviews `docs/inventory.md` (T-002, status owner-test). Ask for it; once done, mark Phase 0 complete and plan Phase 1 (core + media on brook, hub in compose, T-017).
+1. Phase 1 slice plan: write `docs/phases/01-core-media-plan.md` from `docs/templates/slice-plan.md` (roadmap Phase 1, `docs/inventory.md`, T-017 hub in compose) and get the owner's OK before any build. Phase 0 accepted 2026-12-17 (`docs/phases/00-phase-gate.md`).
 2. Ask the owner to confirm package `corner-hub` is **Private** on GitHub (Packages tab): the gh token here lacks `read:packages`.
 3. Small follow-up PR (any time): bump `actions/checkout@v4` / `actions/setup-python@v5` off Node 20 (release run warned).
 4. T-012 only when the owner has a network cable.
@@ -34,6 +34,7 @@
 
 **Owner decisions**
 - PR #7 merged: "Merge done".
+- T-002 inventory: "inventory OK". Phase 0 gate accepted with carry-overs (`docs/phases/00-phase-gate.md`).
 - D-005 testing strategy, option A (layers 1+2 in CI = verified; brook checklists; no browser tests yet): "We can proceed with your recomendation." Recorded in the register and `docs/process/testing-and-verification.md`.
 
 **Notes**

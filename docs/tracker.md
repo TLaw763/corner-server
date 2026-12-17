@@ -17,7 +17,6 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 
 | ID | Item | Type | Pri | Status | Who | Link | Notes |
 |---|---|---|---|---|---|---|---|
-| T-002 | Clarence feature inventory → `docs/inventory.md`: each feature, target module, API paths, DB tables, host units, household values to turn into settings | spike | P0 | owner-test | Both | D-010, [inventory](inventory.md) | written 2026-12-13 from media-imac `ede9bfc`; owner reviews |
 | T-006 | Release workflow: build hub image to private GHCR on tag | build | P1 | done | Both | D-002, [releases](process/releases.md) | test tag v0.1.0-rc.1 released 2026-12-17 (run 50102519044): ghcr.io/tlaw763/corner-hub:0.1.0-rc.1 pushed, pulled back and ran |
 | T-012 | Run `core/host/network-to-nm.sh` on brook (Wi-Fi → NetworkManager), then plug in Ethernet | chore | P2 | blocked | Owner | [install 02 §3](install/02-host.md) | 2026-12-16 owner: "hold off on 1 until i get a cable" — waits for a network cable |
 
@@ -31,6 +30,7 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 
 | ID | Item | Done (date) | PR / SHA |
 |---|---|---|---|
+| T-002 | Clarence feature inventory → `docs/inventory.md` (from media-imac `ede9bfc`); owner reviewed: "inventory OK" | 2026-12-17 | main |
 | T-015 | Installable service modules (D-019): `corner module install` (PR A #6, `0a7cbb5`) + hub proxy `/m/<id>/…`, `/api/m/<id>/…`, sandboxed panel frames, `/api/theme.css` (PR B #7). Owner check on brook after Phase 1 (checklist in PR #7) | 2026-12-17 | #6 `0a7cbb5`, #7 `4650c50` |
 | T-016 | iMac screen blank after 60 s (as on Clarence); run on brook by the owner, `consoleblank` = 60 checked 2026-12-16; owner confirmed 2026-12-17 the backlight goes fully dark | 2026-12-16 | PR #3, 323accb |
 | T-005 | Hub shell: reads `hub.json`, module panels + `/api/m/<module>`, health; npm workspace; `corner hub-registry`; CI build + smoke test | 2026-12-16 | PR #4, db2f76a |
