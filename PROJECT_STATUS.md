@@ -14,12 +14,12 @@
 | **Repo** | https://github.com/TLaw763/corner-server (private) |
 
 ## In flight
-- Nothing open.
+- PR #8 T-020 core services + `corner up` (+ T-017): CI green, review fixes in, waits for the owner's merge
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. T-020 core compose + `corner up` (in progress; Phase 1 plan approved 2026-12-17)
-2. Owner: check `corner-hub` package is Private on GitHub
-3. T-018: GitHub Actions off Node 20
+1. Merge PR #8, then the owner runs `docs/install/03-core.md` on brook
+2. T-021 storage on brook (slice plan first; which disk is the media drive?)
+3. Owner: check `corner-hub` package is Private on GitHub
 
 ## Waiting on the owner (at home)
 - T-012: Wi-Fi → NetworkManager on brook once a network cable is there

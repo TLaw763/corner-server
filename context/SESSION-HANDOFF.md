@@ -1,6 +1,6 @@
 # Session handoff
 
-**Last updated:** 2026-12-17 · **Latest session:** 2026-12-17 T-015 PR B hub proxy, PR #7 merged `4650c50` (fedora)
+**Last updated:** 2026-12-17 · **Latest session:** 2026-12-17 T-015 done, Phase 0 accepted, Phase 1 plan approved, T-020 PR #8 green (fedora)
 
 > Rules for this file (assistant):
 > - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
@@ -10,10 +10,11 @@
 
 ## First thing next session
 
-1. Phase 1 plan `docs/phases/01-core-media-plan.md` (draft 2026-12-17: 9 slices T-020..T-028, T-020 planned in full) approved 2026-12-17 ("looks good proceed :)"). Build in progress: `git switch main && git pull --ff-only && git switch -c feat/T-020-core-compose` and build T-020 per the plan.
-2. Ask the owner to confirm package `corner-hub` is **Private** on GitHub (Packages tab): the gh token here lacks `read:packages`.
-3. T-018 (any time): GitHub Actions off Node 20 (release run warned).
-4. T-012 only when the owner has a network cable.
+1. PR #8 (T-020 core compose + `corner up`): if not merged, give `gh pr merge 8 --squash --delete-branch -R TLaw763/corner-server` after `gh pr view 8 --json mergeable`. After the merge: record the SHA (tracker T-020 → owner-test), then the owner runs `docs/install/03-core.md` on brook (copy files, `sudo install -d … /srv/media`, classic token with only `read:packages` + `docker login ghcr.io`, site.toml with `hub_tag = "0.1.0-rc.1"`, `corner up`); record results in PR #8 and here.
+2. Next slice: T-021 storage on brook. Write its short slice plan in `docs/phases/` from the Phase 1 plan row and get the owner's OK first. Ask the owner about the media drive (which disk, mounted where) before planning.
+3. Ask the owner to confirm package `corner-hub` is **Private** on GitHub (Packages tab): the gh token here lacks `read:packages`.
+4. T-018 (any time): GitHub Actions off Node 20 (release run warned).
+5. T-012 only when the owner has a network cable.
 
 ## Sessions
 
@@ -32,9 +33,14 @@
 - No real browser: sandbox, resize and the `Origin: null` fetch were checked by headers only.
 - The hub reaching a plugin by service name in compose (Phase 1; the hub isn't in compose yet). Owner checklist in PR #7 for brook after Phase 1.
 
+- Later the same session: Phase 0 gate record `docs/phases/00-phase-gate.md`; D-005 Accepted (`6477135`); Phase 1 plan `docs/phases/01-core-media-plan.md` (9 slices, T-020..T-028; approved `fec341c`).
+- PR #8 `feat/T-020-core-compose` (CI green, mergeable, waits for the owner): core module `core/module.toml` + `core/compose.yml` (hub from GHCR, Jellyfin 10.11.11, Homepage v1.13.2, Uptime Kuma 2.5.13, all from GHCR), `[core]` in site.toml, `hub/hub.json` folder (T-017), Homepage tiles, `corner up/down/status`, CI `core` job (`scripts/ci-core-up.sh`, 17 checks with real containers), `docs/install/03-core.md`. Review: 3 findings fixed (down orphans, broken core dropped silently, symlinked data_dir).
+- T-020 verified: Python 100/100 (laptop; 98/98 on brook before the review fixes, from a /tmp copy, removed); `ci-render-examples.sh` 15/15 on brook (render + config only); CI core job 17/17 (all five services healthy, hub reaches the plugin by service name, hub sees only hub.json and can't write, apps write as the user, second `up` fine, `down` leaves nothing). Not verified: the GHCR pull of 0.1.0-rc.1 on brook (needs the owner's token) and anything run on brook itself.
+
 **Owner decisions**
 - PR #7 merged: "Merge done".
 - T-002 inventory: "inventory OK". Phase 0 gate accepted with carry-overs (`docs/phases/00-phase-gate.md`).
+- Phase 1 plan: "looks good proceed :)" (2026-12-17).
 - D-005 testing strategy, option A (layers 1+2 in CI = verified; brook checklists; no browser tests yet): "We can proceed with your recomendation." Recorded in the register and `docs/process/testing-and-verification.md`.
 
 **Notes**
