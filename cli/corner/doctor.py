@@ -4,7 +4,6 @@ Each check gives ok, warn or fail with one plain line. Storage checks also run
 at the start of `corner up`, which refuses to start when a disk is nearly full
 (media shares brook's system disk with the OS, D-020).
 """
-import json
 import os
 import shutil
 from dataclasses import dataclass
@@ -127,25 +126,10 @@ def docker_reachable(runner):
     return True, out.strip()
 
 
-def docker_checks(values, runner, docker_config=Path.home() / ".docker" / "config.json", reachable=None):
-    found = []
+def docker_checks(runner, reachable=None):
+    """Docker answers. The hub image is public (D-021), so no registry login is checked."""
     ok, detail = reachable if reachable is not None else docker_reachable(runner)
-    found.append(Finding("ok", f"Docker {detail}") if ok else Finding("fail", detail))
-    core = values.get(CORE) or {}
-    image = core.get("hub_image", "")
-    if image.startswith("ghcr.io/"):
-        try:
-            config = json.loads(docker_config.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            config = {}
-        if "ghcr.io" in (config.get("auths") or {}) or "ghcr.io" in (config.get("credHelpers") or {}):
-            found.append(Finding("ok", "logged in to ghcr.io (the hub image is private)"))
-        elif config.get("credsStore"):
-            found.append(Finding("ok", "Docker keeps logins in a credential store; can't see the ghcr.io login from here"))
-        else:
-            found.append(Finding("warn", "not logged in to ghcr.io: the hub image can't be pulled "
-                                         "(docs/install/03-core.md §3)"))
-    return found
+    return [Finding("ok", f"Docker {detail}") if ok else Finding("fail", detail)]
 
 
 def port_checks(ordered, values, ours, probe):
