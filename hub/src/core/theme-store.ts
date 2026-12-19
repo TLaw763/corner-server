@@ -25,6 +25,8 @@ function builtinIds(): Set<string> {
 }
 
 function readCustom(db: DatabaseSync, id: string): Theme | null {
+  // A row saved before a built-in theme took its id is shadowed: never listed or served.
+  if (builtinIds().has(id)) return null;
   const row = db.prepare("SELECT json FROM themes WHERE id = ?").get(id) as { json: string } | undefined;
   if (!row) return null;
   try {
