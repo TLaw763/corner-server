@@ -119,8 +119,8 @@ def logins_words(words):
                           "`corner logins show kuma` or `corner logins set kuma|jellyfin`")
     action = "set" if "set" in words else "show" if "show" in words else "list"
     app = apps[0] if apps else None
-    if action == "set" and app is None:
-        app = "kuma"   # before T-024 `corner logins set` meant Kuma
+    if action in ("set", "show") and app is None:
+        app = "kuma"   # before T-024 `corner logins set|show` meant Kuma; a key is shown only when named
     return action, app
 
 
@@ -162,14 +162,21 @@ def kuma_login(site, stack, url, action, check):
     return 0
 
 
-def jellyfin_login(site, url, local, action, check):
+def jellyfin_login(site, url, local, action, check, *, asked):
+    """`asked`: Jellyfin was named (`corner logins jellyfin`). In the overall
+    list, a key not made yet is information, not a failure."""
     key = jellyfin.saved_key(site.data_dir)
     if key is None:
         print(f"Jellyfin     {url}  no API key yet: run `corner logins set jellyfin` once (D-024)")
-        return 1
+        return 1 if asked else 0
     works = None
     if check:
-        if not jellyfin.check_key(local, key):
+        try:
+            ok = jellyfin.check_key(local, key)
+        except CornerError as err:
+            print(f"Jellyfin     {url}  can't check the key: {err}")
+            return 1
+        if not ok:
             print(f"Jellyfin     {url}  the saved API key doesn't work (deleted in Jellyfin?): "
                   "run `corner logins set jellyfin`")
             return 1
@@ -202,7 +209,7 @@ def cmd_logins(args):
     if app in (None, "kuma"):
         code |= kuma_login(site, stack, address(hostname, values["core"]["kuma_port"]), action, args.check)
     if app in (None, "jellyfin"):
-        code |= jellyfin_login(site, address(hostname, jf_port), jf_local, action, args.check)
+        code |= jellyfin_login(site, address(hostname, jf_port), jf_local, action, args.check, asked=(app == "jellyfin"))
     return code
 
 

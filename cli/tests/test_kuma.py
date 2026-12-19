@@ -118,7 +118,7 @@ class LoginsWordsTests(unittest.TestCase):
     def test_every_documented_form(self):
         from corner.cli import logins_words
         for words, want in [([], ("list", None)), (["kuma"], ("list", "kuma")), (["show", "kuma"], ("show", "kuma")),
-                            (["show"], ("show", None)), (["set", "kuma"], ("set", "kuma")), (["set"], ("set", "kuma")),
+                            (["show"], ("show", "kuma")), (["set", "kuma"], ("set", "kuma")), (["set"], ("set", "kuma")),
                             (["jellyfin"], ("list", "jellyfin")), (["show", "jellyfin"], ("show", "jellyfin")),
                             (["set", "jellyfin"], ("set", "jellyfin"))]:
             self.assertEqual(logins_words(words), want, words)
@@ -148,3 +148,24 @@ class LoginLineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class JellyfinLoginLineTests(unittest.TestCase):
+    def test_no_key_is_information_in_the_list_and_an_error_when_asked(self):
+        import io, tempfile
+        from contextlib import redirect_stdout
+        from types import SimpleNamespace
+        from corner.cli import jellyfin_line, jellyfin_login
+        with tempfile.TemporaryDirectory() as tmp:
+            site = SimpleNamespace(data_dir=Path(tmp))
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(jellyfin_login(site, "u", "http://127.0.0.1:1", "list", False, asked=False), 0)
+                self.assertEqual(jellyfin_login(site, "u", "http://127.0.0.1:1", "list", False, asked=True), 1)
+            self.assertIn("corner logins set jellyfin", out.getvalue())
+            (Path(tmp) / ".env").write_text("CORNER_CORE__JELLYFIN_API_KEY='abc'\n")
+            with redirect_stdout(io.StringIO()) as out:
+                # Jellyfin not answering: a line and exit 1, not a crash.
+                self.assertEqual(jellyfin_login(site, "u", "http://127.0.0.1:1", "list", True, asked=False), 1)
+            self.assertIn("can't check the key", out.getvalue())
+        self.assertNotIn("abc", jellyfin_line("u", "abc", reveal=False))
+        self.assertIn("key abc", jellyfin_line("u", "abc", reveal=True))

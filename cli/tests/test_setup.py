@@ -84,6 +84,14 @@ class GeneratedSecretTests(TempTree):
         self.assertEqual(read_env(env)["OTHER"], "x")
 
 
+class EnvRoundTripTests(TempTree):
+    def test_values_corner_writes_come_back_unchanged(self):
+        from corner.render import env_value
+        for value in ["plain", "O'Brien's \"Media\" $HOME", "back\\slash $$ and ${VAR}", "it's"]:
+            path = self.write("x.env", f"K={env_value(value)}\n")
+            self.assertEqual(read_env(path)["K"], value, value)
+
+
 class SetupStepTests(TempTree):
     def setUp(self):
         super().setUp()
@@ -132,6 +140,41 @@ class SetupStepTests(TempTree):
                          [("a", "one", "skipped"), ("b", "one", "failed"), ("c", "one", "done")])
         self.assertEqual(results[1].message, "boom")
         self.assertIn("setup a/one: skipped: needs the owner first", said)
+
+    def test_each_step_sees_its_own_secrets_and_the_jellyfin_key_only(self):
+        body = ('import os; e = os.environ; kit.done(" ".join(k for k in sorted(e) '
+                'if k.startswith("CORNER_") and k.endswith(("SECRET", "PASSWORD", "API_KEY", "TOKEN"))))')
+        self.module("a", '[[settings]]\nkey = "token"\ntype = "secret"\nlabel = "T"\n' + self.step("a", "one", body), compose=False)
+        self.module("b", '[[settings]]\nkey = "secret"\ntype = "secret"\nlabel = "S"\n' + self.step("b", "one", body), compose=False)
+        site = load_site(self.site("[modules.a]\n[modules.b]\n"))
+        self.write("data/.env", "CORNER_A__TOKEN='a'\nCORNER_B__SECRET='b'\nCORNER_CORE__KUMA_PASSWORD='k'\n"
+                                "CORNER_CORE__JELLYFIN_API_KEY='j'\nOTHER_TOKEN='x'\n")
+        ordered, _ = plan(site, [self.mods])
+        results = {r.module: r.message for r in run_steps(site, ordered, say=lambda line: None)}
+        self.assertEqual(results["a"], "CORNER_A__TOKEN CORNER_CORE__JELLYFIN_API_KEY")
+        self.assertEqual(results["b"], "CORNER_B__SECRET CORNER_CORE__JELLYFIN_API_KEY")
+
+    def test_the_message_is_the_steps_last_line_even_after_warnings(self):
+        self.module("a", self.step("a", "one", 'import sys; print("a warning", file=sys.stderr, flush=True); kit.skip("do this first")'), compose=False)
+        results, said, _ = self.run_all("a")
+        self.assertEqual(results[0].message, "do this first")
+        self.assertIn("  a warning", said)
+
+    def test_interactive_steps_need_a_terminal_and_get_it(self):
+        self.module("a", self.step("a", "one", "kit.done()", extra='interactive = "Press the button on the TV."'), compose=False)
+        site = load_site(self.site("[modules.a]\n"))
+        ordered, _ = plan(site, [self.mods])
+        said = []
+        results = run_steps(site, ordered, say=said.append, has_terminal=lambda: False)
+        self.assertEqual(results[0].state, "skipped")
+        self.assertIn("terminal", results[0].message)
+        calls = []
+        def run(cmd, env, cwd, timeout, interactive=False):
+            calls.append(interactive)
+            return 0, []
+        results = run_steps(site, ordered, say=said.append, run=run, has_terminal=lambda: True)
+        self.assertEqual((calls, results[0].state), ([True], "done"))
+        self.assertIn("setup a/one: Press the button on the TV.", said)
 
     def test_root_steps_never_run(self):
         self.module("a", self.step("a", "one", "kit.done()", extra="root = true"), compose=False)
