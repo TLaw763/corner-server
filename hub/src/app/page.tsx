@@ -26,7 +26,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
   if (!state.ok) {
     return (
       <div className="shell">
-        <TopBar siteName="corner hub" user={user} />
+        <TopBar siteName="corner hub" user={user} current="home" />
         <main className="deck">
           <div className="notice" data-testid="setup-needed">
             <p><strong>This hub has no setup yet.</strong> {state.reason}.</p>
@@ -41,7 +41,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
   const current = pickItem(dock, (await searchParams).m);
   return (
     <div className="shell">
-      <TopBar siteName={config.site.name} user={user} />
+      <TopBar siteName={config.site.name} user={user} current="home" />
       {dock.length > 0 && (
         <nav className="dock" aria-label="Modules" data-testid="dock">
           {dock.map((item) => (

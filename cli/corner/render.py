@@ -202,12 +202,15 @@ def render_compose(site, ordered, out_dir):
     return "\n".join(lines) + "\n"
 
 
-def render_hub(site, ordered, values):
+def render_hub(site, ordered, values, facts=None):
+    facts = facts or host_facts()
     data = {
         "schema": HUB_SCHEMA,
         "core": core_version(),
         # dock: the hub lists modules in the order site.toml turns them on (D-023).
-        "site": {"name": site.name, "dock": [mid for mid in site.enabled if mid in {m.id for m in ordered}]},
+        # hostname: shown on the hub's admin page (T-023); the hub's container has its own.
+        "site": {"name": site.name, "hostname": facts["hostname"],
+                 "dock": [mid for mid in site.enabled if mid in {m.id for m in ordered}]},
         "modules": [
             {
                 "id": m.id,
@@ -308,7 +311,7 @@ def render_plan(site, search_paths, out_dir=None):
     files = {
         out_dir / "corner.env": render_env(site, ordered, values, out_dir, facts),
         out_dir / "compose.generated.yml": render_compose(site, ordered, out_dir),
-        out_dir / "hub" / "hub.json": render_hub(site, ordered, values),
+        out_dir / "hub" / "hub.json": render_hub(site, ordered, values, facts),
     }
     for name, text in render_homepage(site, ordered, values, facts).items():
         files[out_dir / "homepage" / name] = text

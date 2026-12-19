@@ -15,7 +15,7 @@ from corner.cli import main
 from corner.errors import CornerError
 from corner.hubregistry import REGISTRY, render_registry, write_or_check
 from corner.modules import discover, load_module
-from corner.render import env_value, plan, render
+from corner.render import env_value, host_facts, plan, render
 from corner.settings import env_name, flatten
 from corner.site import load_site, read_env
 
@@ -411,7 +411,8 @@ class RenderTests(TempTree):
         self.assertIn(json.dumps(str(self.root / "data" / ".env")), compose)
         hub = json.loads((out / "hub" / "hub.json").read_text())
         self.assertEqual([m["id"] for m in hub["modules"]], ["noop", "web"])
-        self.assertEqual(hub["site"], {"name": "Home", "dock": ["web", "noop"]})  # site.toml order (D-023)
+        # site.toml order (D-023); the machine's name for the admin page (T-023)
+        self.assertEqual(hub["site"], {"name": "Home", "hostname": host_facts()["hostname"], "dock": ["web", "noop"]})
         self.assertEqual(hub["modules"][1]["settings"], {"title": "Hi"})
         self.assertEqual(hub["core"], core_version())
 

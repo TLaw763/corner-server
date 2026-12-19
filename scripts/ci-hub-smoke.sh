@@ -92,7 +92,7 @@ check "a forged cookie → 401" test "$(curl -s -o /dev/null -w '%{http_code}' -
 echo "== two-modules"
 home=$(body /)
 check "home shows the example-web panel with its greeting" grep -q 'Welcome \$USER<!-- --> from <!-- -->Sam&#x27;s corner \$HOME' <<<"$home"
-check "home shows the site name" grep -q "<h1>Sam&#x27;s corner \$HOME</h1>" <<<"$home"
+check "home shows the site name, linking home" grep -q "<h1><a href=\"/\" class=\"site-home\"[^>]*>Sam&#x27;s corner \$HOME</a></h1>" <<<"$home"
 check "home has the top bar, the dock and the deck (D-023)" bash -c 'grep -q "data-testid=\"topbar\"" <<<"$1" && grep -q "data-testid=\"dock\"" <<<"$1" && grep -q "data-testid=\"deck\"" <<<"$1"' _ "$home"
 check "the dock has example-web, marked as shown" grep -q 'href="/?m=example-web"[^>]*aria-current="page"' <<<"$home"
 check "the appearance switch is there" grep -q 'data-testid="mode-toggle"' <<<"$home"
@@ -102,6 +102,20 @@ check "POST to a GET route → 405" test "$(status /api/m/example-web/ping -X PO
 check "unknown route of an enabled module → 404" test "$(status /api/m/example-web/nope)" = 404
 check "module without a hub part → 404" test "$(status /api/m/example-worker/x)" = 404
 check "health lists example-web" grep -q '"modules":\["example-web"\]' <<<"$(body /api/health)"
+
+echo "== two-modules: admin page (T-023 step 2)"
+admin=$(body /admin)
+check "an admin sees the Admin link" grep -q 'data-testid="admin-link"' <<<"$home"
+check "a viewer doesn't" bash -c '! grep -q "data-testid=\"admin-link\"" <<<"$1"' _ "$(curl -s -b "$tmp/viewer" "http://127.0.0.1:$port/")"
+check "/admin for an admin → 200" test "$(status /admin)" = 200
+check "/admin for a viewer → 404" test "$(curl -s -b "$tmp/viewer" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/admin")" = 404
+check "/admin without a session → /login?next=/admin" grep -qiE '^location: /login\?next=(%2F|/)admin' <<<"$(curl -s -o /dev/null -D - "http://127.0.0.1:$port/admin" | tr -d '\r')"
+check "admin shows the core version" grep -q "data-testid=\"admin-core\">$(cat VERSION)<" <<<"$admin"
+check "admin shows the hub image (dev outside an image)" grep -q 'data-testid="admin-image">dev<' <<<"$admin"
+check "admin shows the server's name from hub.json" grep -q "data-testid=\"admin-hostname\"><code>$(hostname -s)<!-- -->.local</code>" <<<"$admin"
+check "example-web is built in" grep -q 'data-module="example-web" data-state="builtin"' <<<"$admin"
+check "example-worker is on, with no hub part" grep -q 'data-module="example-worker" data-state="on"' <<<"$admin"
+check "the Admin link is marked as the current page" grep -q 'href="/admin"[^>]*aria-current="page"' <<<"$admin"
 
 echo "== minimal (example-web on, worker off)"
 start "$tmp/minimal/hub/hub.json"
