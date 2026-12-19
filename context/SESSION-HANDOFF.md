@@ -11,8 +11,8 @@
 ## First thing next session
 
 1. **D-021 done:** PR #10 merged 2026-12-19 as `9257316`; the code repo is public too (owner: "I don't actually mind of the repo is public", D-008 amended `6f7cb47`). The image is public: anonymous registry token + manifest 200, and `docker pull ghcr.io/tlaw763/corner-hub:0.1.0-rc.1` worked on brook with no login (2026-12-19).
-2. **PR #11 (T-022 hub sign-in):** CI green, review fixed (be7b2eb). Main merged in after #10 (`409d07e`, conflict in install 03 resolved), CI green, mergeable: `gh pr merge 11 --squash --delete-branch -R TLaw763/corner-server`.
-3. **Install 03/04 on brook:** the owner was given the commands on 2026-12-19 (re-copy code, site.toml, `corner up`, then doctor + Samba). Record the results in the tracker (T-020, T-021 owner-test → done). Note: hub sign-in needs a new hub release (T-022 is not in 0.1.0-rc.1); next rc after #11 merges, with the owner's OK to tag.
+2. **T-022 done, owner-test:** PR #11 merged 2026-12-19 as `412da24` ("merge done"); tag `v0.1.0-rc.2` pushed with the owner's OK ("tag rc.2"), release run 50476334547 green, image public (manifest 200 anonymously, pulled on brook). No `latest` for rc, as designed.
+3. **Install 03/04 on brook:** the owner was given the commands on 2026-12-19 (re-copy code, site.toml, `corner up`, then doctor + Samba). Record the results in the tracker (T-020, T-021 owner-test → done). Use `hub_tag = "0.1.0-rc.2"` and re-copy the code first (rc.2 needs the new compose: `/state` mount, user, JELLYFIN_URL). Then the PR #11 sign-in checklist.
 4. **Next build:** T-023 hub look + admin skeleton (slice plan for the owner's OK first). T-031 (plugin gating, verifiable user headers) and T-032 (re-check sessions against Jellyfin) are planned, P2.
 5. Any time: T-018 (Actions off Node 20). T-012 when a cable is free; T-029 when a drive is added.
 
