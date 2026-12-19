@@ -1,6 +1,6 @@
 # Slice plan: T-030 no-terminal path for Clarence's owner
 
-> Draft 2026-12-19. The owner OK'd starting it on 2026-12-19 ("you have my ok"). This plan holds one decision for the owner (D-022, below); the rest follows from accepted decisions. It must be settled before T-027 (updates) and T-028 (install), and before Phase 2.
+> Done 2026-12-19. Owner OK'd starting it ("you have my ok") and chose D-022 A ("go with your recommendation for root steps"). This plan holds one decision for the owner (D-022, below); the rest follows from accepted decisions. It must be settled before T-027 (updates) and T-028 (install), and before Phase 2.
 
 - **Tracker item / phase:** T-030 · Phase 1 (settles design for T-027, T-028 and Phase 2)
 - **Decisions it depends on:** D-009 (Clarence's owner: no terminal, their LLM agent may run things), D-013 (manual Update button), D-016 (setup wizard), D-018 (root steps shown as a command), D-021 (public image, Accepted 2026-12-19), R-004, R-006.

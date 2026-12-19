@@ -1,6 +1,6 @@
 # ADR-0003: Module contract, setup wizard (with network scan) and packs
 
-- **Status:** Accepted 2026-12-16 (amended: root steps go through the owner, D-018; hardware profile renamed `imac`; `[hub] mode` for installable service modules, D-019; 2026-12-17: `[storage] media` and `kind = "core"`, T-020/T-021)
+- **Status:** Accepted 2026-12-16 (amended: root steps go through the owner, D-018; hardware profile renamed `imac`; `[hub] mode` for installable service modules, D-019; 2026-12-17: `[storage] media` and `kind = "core"`, T-020/T-021; 2026-12-19: root steps only at install, D-022)
 - **Date:** 2026-12-13
 - **Decision register:** D-001, D-015, D-016, D-017 · Tracker: T-003, T-009, T-010
 - **Decided by:** owner, 2026-12-16: "Approve" after a 10-point walkthrough
@@ -176,6 +176,7 @@ modules = ["tv-samsung", "launcher-android-tv", "games-wii", "games-ps3"]
 - Hub writes a request (`{action, args, id}`) into a bridge folder in the install's data folder; a systemd path unit runs `corner bridge`, which accepts only `scan`, `apply`, `update`, `rollback`, `reconnect`, validates arguments against the schema, and writes progress and the result back for the hub to show.
 - Same pattern Clarence already uses for TV reconnect, made generic. Runs as the install's service user, which needs no root: Docker (via the `docker` group), render, scan and app setup don't.
 - **Root steps go through the owner (D-018, R-006).** No sudoers rule, no passwordless sudo. When an apply or update needs root (installing a host unit, mounting a drive), the bridge stops at that step and the hub (or `corner`) shows the one exact command to run, e.g. `sudo corner host-apply tv-samsung`; it then continues once the step reports done. `module.toml` marks such steps with `root = true` so the wizard can say up front that a command will be needed.
+- **Amended 2026-12-19 (D-022):** root steps happen only in host setup and in host updates, never from the hub at runtime. Host setup installs every root piece a module may need, off by default; a module turns on only what a user-level service controls. The bridge itself is user-level only.
 
 ## Options considered
 ### A. Schema-driven modules, wizard and packs from one `module.toml` (chosen)
