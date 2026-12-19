@@ -4,6 +4,8 @@
  * session; "auto" follows the device.
  */
 export const MODE_COOKIE = "corner_mode";
+/** Sent on window when the person switches mode, with the new mode as detail. */
+export const MODE_EVENT = "corner-mode";
 export const MODES = ["auto", "light", "dark"] as const;
 export type Mode = (typeof MODES)[number];
 

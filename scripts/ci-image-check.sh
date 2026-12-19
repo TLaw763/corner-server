@@ -40,6 +40,7 @@ check "health answers with the example's modules ($health)" grep -q '"modules":\
 check "home sends a visitor to sign in (T-022)" grep -qi '^location: /login' <<<"$(curl -s -o /dev/null -D - "http://127.0.0.1:$port/" | tr -d '\r')"
 check "sign-in page renders" grep -q 'data-testid="login-form"' <<<"$(curl -s "http://127.0.0.1:$port/login")"
 check "module API needs a session" test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/m/example-web/ping")" = 401
+check "the backdrop pictures ship in the image (T-023)" test "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "http://127.0.0.1:$port/backdrops/canyon/night.webp")" = "200 image/webp"
 check "database made in /state at start" "$engine" exec "$name" test -s /state/hub.db -a -s /state/session.key
 uid=$("$engine" exec "$name" id -u)
 check "runs as a non-root user (uid $uid)" test "$uid" != 0

@@ -32,6 +32,7 @@
 2. **Admin page:** version and modules.
 3. **Themes in admin:** pick, create with live preview, import/export.
 4. **"Clarence" theme:** backdrop and moods as a theme option.
+   - Built 2026-12-19: the canyon as Clarence's six pre-rendered mood pictures (still, 1280x720 WebP), not Clarence's animated canvas engine; the mood follows the clock in Auto (Light = morning, Dark = night, as on Clarence). Glass made slightly thicker than Clarence's so text passes WCAG AA over the brightest and darkest parts of each picture.
 - After step 1 and after step 4, with your OK, tag a release. I'll give you the exact commands to deploy to brook and what to check, with the expected result for each.
 - Decision recorded as D-023.
 

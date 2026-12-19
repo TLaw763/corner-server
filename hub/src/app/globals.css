@@ -3,14 +3,19 @@
  * font come only from the active theme's variables in /api/theme.css.
  */
 *, *::before, *::after { box-sizing: border-box; }
-html { background: var(--corner-bg); color: var(--corner-fg); font-family: var(--corner-font); }
+html {
+  color: var(--corner-fg); font-family: var(--corner-font);
+  /* A theme's backdrop (T-023 step 4) sits behind everything; none for most themes. */
+  background-color: var(--corner-bg); background-image: var(--corner-backdrop, none);
+  background-size: cover; background-position: center bottom; background-attachment: fixed; background-repeat: no-repeat;
+}
 body { margin: 0; min-height: 100vh; line-height: 1.45; }
 a { color: var(--corner-accent); }
 code { font-size: .9em; padding: .1em .35em; border-radius: var(--corner-radius-sm); background: var(--corner-surface-2); }
 h1, h2 { line-height: 1.2; }
 .muted { color: var(--corner-muted); font-size: .9rem; }
 
-button, input {
+button, input, select {
   font: inherit; color: inherit; padding: .5rem .8rem;
   border-radius: var(--corner-radius-md); border: 1px solid var(--corner-border); background: var(--corner-surface-2);
 }
@@ -18,6 +23,19 @@ button { cursor: pointer; }
 button:hover { border-color: var(--corner-accent); }
 button[type="submit"].primary, .login-form button[type="submit"] { background: var(--corner-accent); color: var(--corner-accent-fg); border-color: var(--corner-accent); }
 :focus-visible { outline: 3px solid var(--corner-accent); outline-offset: 2px; }
+
+/* Glass: a theme's blur behind bars and boxes (0px unless the theme sets one). */
+.topbar, .dock, .panel, .empty, .login, .deck > .notice {
+  backdrop-filter: blur(var(--corner-blur, 0px)); -webkit-backdrop-filter: blur(var(--corner-blur, 0px));
+}
+/* Text that would sit straight on a backdrop picture: headings get a soft
+   shadow (they sit on the sky); small text gets a glass pill, since the
+   picture can be near white behind it. */
+:root[data-backdrop] .admin > h2 { text-shadow: 0 1px 8px rgba(8, 10, 20, .65), 0 0 2px rgba(8, 10, 20, .5); }
+:root[data-backdrop] .footer, :root[data-backdrop] .deck > .muted {
+  justify-self: center; width: fit-content; margin-inline: auto; padding: .25rem .8rem; border-radius: var(--corner-radius-md);
+  background: var(--corner-surface); backdrop-filter: blur(var(--corner-blur, 0px)); -webkit-backdrop-filter: blur(var(--corner-blur, 0px));
+}
 
 /* Shell: top bar, dock, deck */
 .shell { display: grid; grid-template-rows: auto auto 1fr auto; min-height: 100vh; max-width: 80rem; margin: 0 auto; padding: 1rem; gap: 1rem; }
@@ -129,11 +147,13 @@ button:disabled, input:disabled { opacity: .5; cursor: not-allowed; }
 
 /* The preview uses the edited theme's variables, set on the element itself. */
 .theme-preview {
-  font-family: var(--corner-font); background: var(--corner-bg); color: var(--corner-fg);
+  font-family: var(--corner-font); color: var(--corner-fg);
+  background: var(--corner-bg) var(--corner-backdrop, none) center bottom / cover no-repeat;
   padding: .8rem; border-radius: var(--corner-radius-lg); border: 1px solid var(--corner-border); display: grid; gap: .6rem;
 }
 .theme-preview a { color: var(--corner-accent); }
 .theme-preview p { margin: .3rem 0; }
+.tp-bar, .tp-panel, .tp-item { backdrop-filter: blur(var(--corner-blur, 0px)); }
 .tp-bar, .tp-panel { background: var(--corner-surface); border: 1px solid var(--corner-border); border-radius: var(--corner-radius-lg); padding: .6rem; }
 .tp-bar { display: flex; gap: .5rem; align-items: center; }
 .tp-bar .tp-muted { margin-left: auto; }

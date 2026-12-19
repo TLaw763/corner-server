@@ -65,6 +65,7 @@ echo "== two-modules: sign-in (T-022)"
 start "$tmp/two-modules/hub/hub.json"
 check "home without a session → redirect to /login" grep -qi '^location: /login' <<<"$(curl -s -o /dev/null -D - "http://127.0.0.1:$port/" | tr -d '\r')"
 check "sign-in page has the form" grep -q 'data-testid="login-form"' <<<"$(anon_body /login)"
+check "the page's own CSS loads (static files beside the server)" bash -c 'css=$(grep -oE "/_next/static/[^\"]+\.css" <<<"$1" | head -1); [ -n "$css" ] && [ "$(curl -s -o /dev/null -w "%{http_code}" "$2$css")" = 200 ]' _ "$(anon_body /login)" "http://127.0.0.1:$port"
 check "built-in module API without a session → 401" test "$(anon_status /api/m/example-web/ping)" = 401
 check "/api/auth/me without a session → 401" test "$(anon_status /api/auth/me)" = 401
 check "health stays open" test "$(anon_status /api/health)" = 200
@@ -147,6 +148,18 @@ check "built-in themes can't be edited (409)" test "$(json_post PUT /api/admin/t
 check "built-in themes can't be deleted (409)" test "$(status /api/admin/themes/corner -X DELETE)" = 409
 check "delete the active theme → 200" test "$(status /api/admin/themes/smoke -X DELETE)" = 200
 check "… and theme.css is back to the default" grep -q -- '--corner-accent: #2c6b65;' <<<"$(anon_body /api/theme.css)"
+
+echo "== two-modules: the Clarence theme (T-023 step 4)"
+check "the default page has no backdrop or mood" bash -c '! grep -q "data-mood=" <<<"$1"' _ "$(body /)"
+check "pick Clarence → 200" test "$(json_post PUT /api/admin/theme '{"id":"clarence"}')" = 200
+check "theme.css has a block per mood with its picture" bash -c 'for m in morning noon golden dusk evening night; do grep -q "data-mood=\"$m\"" <<<"$1" && grep -q "/backdrops/canyon/$m.webp" <<<"$1" || exit 1; done' _ "$(anon_body /api/theme.css)"
+check "theme.css sets the glass blur" grep -q -- '--corner-blur: 12px;' <<<"$(anon_body /api/theme.css)"
+check "Dark → the night mood on <html>" grep -q '<html lang="en" data-mode="dark" data-backdrop="canyon" data-mood="night"' <<<"$(curl -s -b "$jar" -b corner_mode=dark "http://127.0.0.1:$port/")"
+check "Light → the morning mood" grep -q 'data-mode="light" data-backdrop="canyon" data-mood="morning"' <<<"$(curl -s -b "$jar" -b corner_mode=light "http://127.0.0.1:$port/")"
+check "Auto → a mood from the clock, on the sign-in page too" grep -qE '<html lang="en" data-backdrop="canyon" data-mood="(morning|noon|golden|dusk|evening|night)"' <<<"$(anon_body /login)"
+check "the backdrop pictures are served (no sign-in needed)" bash -c 'for m in morning noon golden dusk evening night; do [ "$(curl -s -o /dev/null -w "%{http_code} %{content_type}" "$1/backdrops/canyon/$m.webp")" = "200 image/webp" ] || exit 1; done' _ "http://127.0.0.1:$port"
+check "Clarence can't be deleted (409)" test "$(status /api/admin/themes/clarence -X DELETE)" = 409
+check "back to corner → 200" test "$(json_post PUT /api/admin/theme '{"id":"corner"}')" = 200
 
 echo "== minimal (example-web on, worker off)"
 start "$tmp/minimal/hub/hub.json"
