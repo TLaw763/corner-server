@@ -37,6 +37,10 @@ button[type="submit"].primary, .login-form button[type="submit"] { background: v
 .clock-date { font-size: .8rem; color: var(--corner-muted); }
 .topbar-user { display: flex; align-items: center; justify-content: flex-end; gap: .6rem; }
 .topbar-user form { display: inline; }
+.site-home { color: inherit; text-decoration: none; }
+.topbar-link { padding: .5rem .8rem; border-radius: var(--corner-radius-md); text-decoration: none; }
+.topbar-link:hover { background: var(--corner-surface-2); }
+.topbar-link[aria-current="page"] { background: var(--corner-accent); color: var(--corner-accent-fg); }
 
 .dock {
   display: flex; gap: .5rem; overflow-x: auto; padding: .5rem;
@@ -71,3 +75,18 @@ button[type="submit"].primary, .login-form button[type="submit"] { background: v
 .login-form { display: grid; gap: .75rem; }
 .login-form label { display: grid; gap: .25rem; }
 .login .notice { margin: 1rem 0; }
+
+/* Admin (T-023 step 2) */
+.admin { display: grid; gap: 1rem; align-content: start; }
+.admin > h2 { margin: 0; }
+.admin h3 { margin: 0 0 .6rem; font-size: 1.05rem; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0 0 .6rem; }
+.facts dt { color: var(--corner-muted); }
+.facts dd { margin: 0; }
+.table-wrap { overflow-x: auto; }
+.modules { width: 100%; border-collapse: collapse; }
+.modules th, .modules td { text-align: left; padding: .5rem .6rem; border-top: 1px solid var(--corner-border); vertical-align: top; }
+.modules thead th { border-top: 0; color: var(--corner-muted); font-weight: 600; font-size: .9rem; }
+.state { display: inline-block; padding: .1rem .55rem; border-radius: var(--corner-radius-sm); border: 1px solid var(--corner-border); background: var(--corner-surface-2); font-size: .85rem; white-space: nowrap; }
+.state-builtin, .state-plugin { border-color: var(--corner-accent); }
+.state-missing { border-color: var(--corner-warn); }

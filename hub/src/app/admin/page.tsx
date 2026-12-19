@@ -1,0 +1,82 @@
+/**
+ * /admin (T-023 step 2): for Jellyfin admins only. Which core and hub image
+ * this is, the server's name, and every module with its state. Read-only:
+ * updates come with T-027, themes with step 3.
+ */
+import { notFound, redirect } from "next/navigation";
+import { adminView, imageVersion, STATE_LABELS } from "../../core/admin";
+import { hubState } from "../../core/hub";
+import { currentUser } from "../../core/session";
+import { registry } from "../../generated/registry";
+import { TopBar } from "../topbar";
+
+export const dynamic = "force-dynamic";
+
+export default async function Admin() {
+  const user = await currentUser();
+  if (!user) redirect("/login?next=/admin");
+  // Not an admin: the page doesn't exist for them.
+  if (!user.isAdmin) notFound();
+  const state = hubState();
+  const image = imageVersion();
+  if (!state.ok) {
+    return (
+      <div className="shell">
+        <TopBar siteName="corner hub" user={user} current="admin" />
+        <main className="deck admin" data-testid="admin">
+          <h2>Admin</h2>
+          <div className="notice" data-testid="setup-needed">
+            <p><strong>This hub has no setup yet.</strong> {state.reason}.</p>
+            <p>On the server, run <code>corner render</code>.</p>
+          </div>
+          <p className="muted">Hub image <span data-testid="admin-image">{image}</span></p>
+        </main>
+      </div>
+    );
+  }
+  const view = adminView(state.config, registry, image);
+  return (
+    <div className="shell">
+      <TopBar siteName={view.site} user={user} current="admin" />
+      <main className="deck admin" data-testid="admin">
+        <h2>Admin</h2>
+        <section className="panel">
+          <h3>This server</h3>
+          <dl className="facts">
+            <dt>Name</dt><dd data-testid="admin-site">{view.site}</dd>
+            <dt>Host</dt>
+            <dd data-testid="admin-hostname">{view.hostname ? <code>{view.hostname}.local</code> : <span className="muted">not known yet (run <code>corner render</code>)</span>}</dd>
+            <dt>Core</dt><dd data-testid="admin-core">{view.core}</dd>
+            <dt>Hub image</dt><dd data-testid="admin-image">{view.image}</dd>
+          </dl>
+          <p className="muted">Updates come later: for now, update with <code>corner up</code> on the server.</p>
+        </section>
+        <section className="panel">
+          <h3>Modules</h3>
+          {view.modules.length === 0 ? (
+            <p className="muted">No modules yet.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="modules" data-testid="admin-modules">
+                <thead>
+                  <tr><th scope="col">Module</th><th scope="col">Version</th><th scope="col">State</th><th scope="col">What that means</th></tr>
+                </thead>
+                <tbody>
+                  {view.modules.map((m) => (
+                    <tr key={m.id} data-module={m.id} data-state={m.state}>
+                      <th scope="row">{m.name}{m.name !== m.id && <span className="muted"> ({m.id})</span>}</th>
+                      <td>{m.version || <span className="muted">–</span>}</td>
+                      <td><span className={`state state-${m.state}`}>{STATE_LABELS[m.state]}</span></td>
+                      <td className="muted">{m.detail}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </main>
+      <footer className="footer muted">core {view.core} · hub {view.image}</footer>
+    </div>
+  );
+}

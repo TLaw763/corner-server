@@ -118,6 +118,10 @@ home=$(curl -s -b "$jar" "$hub/")
 check "home shows who is signed in" grep -q 'data-testid="signed-in-as"' <<<"$home"
 check "the dock lists the plugin" grep -q 'href="/?m=example-plugin"' <<<"$home"
 check "the plugin's page frames its panel" grep -q 'src="/m/example-plugin/panel"' <<<"$(curl -s -b "$jar" "$hub/?m=example-plugin")"
+admin=$(curl -s -b "$jar" "$hub/admin")
+check "admin page: the plugin is a plugin, the core is on (T-023)" bash -c 'grep -q "data-module=\"example-plugin\" data-state=\"plugin\"" <<<"$1" && grep -q "data-module=\"core\" data-state=\"on\"" <<<"$1"' _ "$admin"
+check "admin page: the image's own version, not dev" bash -c 'grep -q "data-testid=\"admin-image\">" <<<"$1" && ! grep -q "data-testid=\"admin-image\">dev<" <<<"$1"' _ "$admin"
+check "admin page: the server's name" grep -q "data-testid=\"admin-hostname\"><code>$(hostname -s)<!-- -->.local</code>" <<<"$admin"
 check "the plugin is told who is signed in" grep -q '"x-corner-user":' <<<"$(curl -s -b "$jar" "$hub/api/m/example-plugin/headers")"
 check "hub's state folder belongs to this user" test "$(stat -c %u "$data/apps/hub/hub.db")" = "$(id -u)"
 check "session key is owner-only" test "$(stat -c %a "$data/apps/hub/session.key")" = 600

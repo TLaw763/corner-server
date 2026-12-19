@@ -50,8 +50,11 @@ export interface ServiceModule {
 export interface HubJson {
   schema: number;
   core: string;
-  /** `dock`: module ids in site.toml order (older hub.json has none). */
-  site: { name: string; dock?: string[] };
+  /**
+   * `dock`: module ids in site.toml order; `hostname`: the server's name, for
+   * the admin page (older hub.json has neither).
+   */
+  site: { name: string; dock?: string[]; hostname?: string };
   modules: HubJsonModule[];
 }
 
