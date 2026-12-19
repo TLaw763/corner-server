@@ -1,0 +1,47 @@
+# TV series: Sonarr finds, renames and files episodes into the media folder
+# (T-024, ported from Clarence). Downloading waits for the downloads module (T-025).
+id = "series"
+name = "Series"
+version = "0.1.0"
+core = ">=0.1 <1.0"
+summary = "Sonarr: keeps TV shows organised in the media folder and tells Jellyfin when episodes arrive."
+provides = ["series-manager"]
+
+[storage]
+media = ["tv"]   # <media_dir>/tv, the Shows library
+
+[compose]
+file = "compose.yml"
+ports = ["{port}"]
+
+[[settings]]
+key = "port"
+type = "port"
+label = "Port for Sonarr"
+default = 8989
+step = "Series"
+
+[[settings]]
+key = "quality"
+type = "enum"
+label = "Quality for new shows (1080p; 720p for slow TV boxes or small disks)"
+default = "1080p"
+validate = { choices = ["1080p", "720p"] }
+step = "Series"
+
+[[settings]]
+key = "api_key"
+type = "secret"
+label = "Sonarr API key (corner makes it)"
+required = true
+generate = "token"
+
+# Sonarr's own settings, through its API, on every `corner up` (idempotent).
+[[setup]]
+id = "sonarr"
+run = "setup/10_sonarr.py"
+
+# Needs corner's Jellyfin key (`corner logins set jellyfin`); skipped until then.
+[[setup]]
+id = "jellyfin"
+run = "setup/20_jellyfin.py"

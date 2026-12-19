@@ -33,6 +33,31 @@ class HttpError(Exception):
         self.status = status
 
 
+def plain(message, limit=240):
+    """One readable line from an app's answer (often JSON over several lines)."""
+    text = str(message)
+    try:   # *arr validation errors: a list of {errorMessage}
+        found = [e.get("errorMessage") for e in json.loads(text[text.index("["):]) if isinstance(e, dict)]
+        if any(found):
+            text = text[:text.index("[")] + "; ".join(m for m in found if m)
+    except (ValueError, TypeError, AttributeError):
+        pass
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
+def _one_line_errors(kind, err, tb):
+    """An app or network error ends the step with one line corner can report,
+    not a traceback; anything else is a bug in the step and keeps its traceback."""
+    if issubclass(kind, (HttpError, OSError)):
+        say(f"failed: {plain(err)}")
+        sys.exit(1)
+    sys.__excepthook__(kind, err, tb)
+
+
+sys.excepthook = _one_line_errors
+
+
 def request(method, url, body=None, headers=None, timeout=30):
     """JSON in, JSON out (None for an empty answer). Raises HttpError or OSError."""
     data = None if body is None else json.dumps(body).encode()
@@ -59,7 +84,12 @@ def wait_until(check, what, timeout=120, every=2, clock=time.monotonic, sleep=ti
             result = check()
             if result:
                 return result
-        except (HttpError, OSError, ValueError) as err:
+        except HttpError as err:
+            if err.status in (401, 403):   # it answers, and refuses: waiting won't help
+                fail(f"{what} refused corner's API key ({err.status}): "
+                     "restarting the app puts corner's key back (corner sets it at every start)")
+            last = err
+        except (OSError, ValueError) as err:
             last = err
         if clock() >= end:
             fail(f"{what} didn't answer within {timeout} s" + (f" ({last})" if last else ""))

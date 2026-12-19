@@ -11,4 +11,9 @@ modules/<id>/
   README.md        what it does and what the household needs
 ```
 
+## In this checkout
+| Module | What it is |
+|---|---|
+| [series](series/README.md) | Sonarr: TV shows into `<media_dir>/tv`, a Jellyfin Shows library (T-024) |
+
 Working examples (test-only): `sites/examples/modules/`. Check a module with `cli/bin/corner modules`.
