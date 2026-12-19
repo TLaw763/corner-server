@@ -239,16 +239,14 @@ def up(site, search_paths, *, pull=False, timeout=HEALTH_WAIT, runner=run, probe
     return rows
 
 
-def doctor(site, search_paths, *, runner=run, probe=port_in_use, say=print, usage=None,
-           docker_config=None):
+def doctor(site, search_paths, *, runner=run, probe=port_in_use, say=print, usage=None):
     """Check the install without changing anything. Returns 'ok', 'warn' or 'fail'.
     Every check runs and prints its line, even when Docker is down."""
     # Plugins' compose checks need Docker: they run below, as their own check.
     ordered, values = plan(site, search_paths, check_plugins=False)
     findings = doc.storage_checks(site, ordered, values, **({"usage": usage} if usage else {}))
     docker_ok, detail = doc.docker_reachable(runner)
-    findings += doc.docker_checks(values, runner, reachable=(docker_ok, detail),
-                                  **({"docker_config": docker_config} if docker_config else {}))
+    findings += doc.docker_checks(runner, reachable=(docker_ok, detail))
     if docker_ok:
         plugins_dir = (site.data_dir / "modules").resolve()
         if any(m.path.parent == plugins_dir for m in ordered):

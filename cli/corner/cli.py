@@ -137,7 +137,7 @@ def main(argv=None):
     p.add_argument("--timeout", type=int, default=up_mod.HEALTH_WAIT, help="seconds to wait for health")
     p.set_defaults(func=cmd_up)
 
-    p = sub.add_parser("doctor", help="check folders, free space, Docker, the GHCR login and ports; changes nothing")
+    p = sub.add_parser("doctor", help="check folders, free space, Docker and ports; changes nothing")
     p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
     p.set_defaults(func=cmd_doctor)
 
