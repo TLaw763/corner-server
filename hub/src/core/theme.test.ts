@@ -42,6 +42,9 @@ describe("themes (D-023)", () => {
     const attacks: [string, (t: ReturnType<typeof clone>) => void][] = [
       ["colour", (t) => { t.light.bg = "#fff;} body{display:none"; }],
       ["font", (t) => { t.font = "x; } * { background: url(https://evil.example/)"; }],
+      ["unmatched quote in font", (t) => { t.font = 'Foo", sans-serif'; }],
+      ["mixed quotes in font", (t) => { t.font = `"Foo', sans-serif`; }],
+      ["empty font name", (t) => { t.font = "Inter,,sans-serif"; }],
       ["radius", (t) => { t.radius.lg = "1px}"; }],
       ["id", (t) => { t.id = "Corner Theme"; }],
       ["name", (t) => { t.name = "</style><script>"; }],
@@ -59,6 +62,13 @@ describe("themes (D-023)", () => {
       "schema must be 1", 'unknown field "extra"', expect.stringContaining("dark.accent must be a colour"),
     ]));
     expect(parseTheme(null).problems).toEqual(["the theme isn't a JSON object"]);
+  });
+
+  it("accepts ordinary font lists", () => {
+    for (const font of ["system-ui", "-apple-system, sans-serif", '"Plus Jakarta Sans", Inter, sans-serif', "'Segoe UI', Roboto", "Noto Sans , serif"]) {
+      const t = clone(); t.font = font;
+      expect(parseTheme(t).problems, font).toBeUndefined();
+    }
   });
 
   it("keeps only the known colour slots", () => {

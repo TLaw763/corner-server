@@ -46,7 +46,9 @@ const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const NUM = String.raw`\d{1,3}(?:\.\d+)?%?`;
 const RGB = new RegExp(String.raw`^rgba?\(\s*${NUM}\s*,\s*${NUM}\s*,\s*${NUM}\s*(?:,\s*(?:0|1|0?\.\d+)\s*)?\)$`, "i");
 const LENGTH = /^(?:0|\d{1,2}(?:\.\d{1,2})?(?:px|rem))$/;
-const FONT = /^[A-Za-z0-9 ,"'-]{1,200}$/;
+// A font list: comma-separated names, each bare (Noto Sans) or fully quoted ("Segoe UI").
+const FONT_NAME = String.raw`\s*(?:-?[A-Za-z0-9][A-Za-z0-9 -]*|"[A-Za-z0-9 -]+"|'[A-Za-z0-9 -]+')\s*`;
+const FONT = new RegExp(`^${FONT_NAME}(?:,${FONT_NAME})*$`);
 const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 export function isColor(value: unknown): value is string {
@@ -65,7 +67,7 @@ export function parseTheme(data: unknown): { theme: Theme; problems?: undefined 
   if (d.schema !== THEME_SCHEMA) problems.push(`schema must be ${THEME_SCHEMA}`);
   if (typeof d.id !== "string" || !ID.test(d.id)) problems.push("id must be lowercase letters, digits and dashes (up to 40)");
   if (typeof d.name !== "string" || !/^[^<>{};\\\u0000-\u001f]{1,40}$/.test(d.name)) problems.push("name must be 1–40 plain characters");
-  if (typeof d.font !== "string" || !FONT.test(d.font)) problems.push("font must be a list of font names (letters, digits, spaces, quotes, commas, dashes)");
+  if (typeof d.font !== "string" || d.font.length > 200 || !FONT.test(d.font)) problems.push("font must be a comma-separated list of font names, each plain or in matching quotes");
   const radius = obj(d.radius);
   if (!radius) problems.push("radius must be an object with lg, md and sm");
   else for (const k of RADIUS_KEYS) {
