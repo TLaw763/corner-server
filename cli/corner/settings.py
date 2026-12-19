@@ -4,7 +4,9 @@ import re
 
 TYPES = ("string", "int", "bool", "enum", "list", "map", "path", "drive", "host", "port", "secret")
 _ENTRY_KEYS = {"key", "type", "label", "help", "default", "required", "validate",
-               "step", "when", "scope", "advanced"}
+               "step", "when", "scope", "advanced", "generate"}
+# `generate` on a secret: corner makes the value once and keeps it in .env (T-024).
+GENERATE_KINDS = ("token",)
 _VALIDATE_KEYS = {"min", "max", "pattern", "choices"}
 SETTING_KEY = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$")
 _HOSTNAME = re.compile(r"^(?=.{1,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$")
@@ -70,6 +72,11 @@ def check_schema(entries, where, problems):
         when = entry.get("when", {})
         if not isinstance(when, dict):
             problems.add(sw, "'when' must be a table like { \"other.key\" = \"value\" }")
+        if "generate" in entry:
+            if not is_secret(entry):
+                problems.add(sw, "'generate' is only for secrets")
+            elif entry["generate"] not in GENERATE_KINDS:
+                problems.add(sw, f"'generate' must be one of {', '.join(GENERATE_KINDS)}")
         if "default" in entry:
             if is_secret(entry):
                 problems.add(sw, "a secret can't have a default")
@@ -202,7 +209,8 @@ def resolve_values(module, answers, secrets, where, problems):
                 error = value_error(entry, secrets[name]) if textual else None
                 if error:
                     problems.add(where, f"secret {name} in .env {error}")
-            elif entry.get("required"):
+            elif entry.get("required") and not entry.get("generate"):
+                # A generated secret is made by render, right after these checks.
                 problems.add(where, f"'{entry['label']}' is required: set {name} in .env")
             continue
         if key not in values:

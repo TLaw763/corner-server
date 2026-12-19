@@ -87,7 +87,7 @@ echo "== Uptime Kuma set up by corner up, no screens (T-033)"
 check "Kuma uses SQLite without asking (kuma.db made)" test -f "$data/apps/uptime-kuma/kuma.db"
 check "corner made Kuma's login and kept it in .env" grep -q "^CORNER_CORE__KUMA_PASSWORD='" "$data/.env"
 check ".env is still owner-only" test "$(stat -c %a "$data/.env")" = 600
-check "the saved login signs in to Kuma (corner logins --check)" bash -c 'cli/bin/corner logins --check --site "$1" >/dev/null' _ "$data/site.toml"
+check "the saved login signs in to Kuma (corner logins kuma --check)" bash -c 'cli/bin/corner logins kuma --check --site "$1" >/dev/null' _ "$data/site.toml"
 kuma_pw_before=$(grep '^CORNER_CORE__KUMA_PASSWORD=' "$data/.env")
 
 echo "== sign in with a Jellyfin account (T-022)"
@@ -109,6 +109,14 @@ for _ in $(seq 1 15); do
   sleep 2
 done
 check "Jellyfin's setup wizard done through its API" test "$done_wizard" = yes
+
+echo "== corner's Jellyfin API key (D-024, T-024)"
+check "no key yet: corner logins jellyfin says how to make one" bash -c 'out=$(cli/bin/corner logins jellyfin --site "$1"); [ $? = 1 ] && grep -q "corner logins set jellyfin" <<<"$out"' _ "$data/site.toml"
+# `corner logins set jellyfin` asks in a terminal; CI calls the same code directly.
+(cd cli && python3 -c 'import sys; from corner.jellyfin import set_login; from corner.site import load_site; set_login(load_site(sys.argv[1]), sys.argv[2], "ci", "ci-pass")' "$data/site.toml" "$jf") >/dev/null
+check "the key is in .env, the password isn't" bash -c 'grep -q "^CORNER_CORE__JELLYFIN_API_KEY='"'"'[0-9a-f]\{32\}'"'"'$" "$1" && ! grep -q ci-pass "$1"' _ "$data/.env"
+check "corner logins jellyfin --check: key works" bash -c 'cli/bin/corner logins jellyfin --check --site "$1" | grep -q "key works"' _ "$data/site.toml"
+check "both logins check out together" cli/bin/corner logins --check --site "$data/site.toml"
 sign_in() { curl -s -c "$jar" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "{\"username\":\"$1\",\"password\":\"$2\"}" "$hub/api/auth/login"; }
 check "hub without a session → sign-in page" grep -qi '^location: /login' <<<"$(curl -s -o /dev/null -D - "$hub/" | tr -d '\r')"
 check "wrong Jellyfin password → 401" test "$(sign_in ci wrong)" = 401
