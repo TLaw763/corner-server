@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | **Project** | corner-server: a modular base for home entertainment servers like Clarence; core + per-household modules, one repo, updates to every install |
-| **Status** | brook runs Debian 13 + host setup; `corner` CLI, hub, plugins, core services (T-020 `1005cdf`) and storage (T-021 `8e71f91`) merged; core services up on brook (hub rc.2, Kuma set up by `corner up`, T-033) |
+| **Status** | brook runs Debian 13 + host setup; `corner` CLI, hub, plugins, core services (T-020 `1005cdf`) and storage (T-021 `8e71f91`) merged; core services up on brook (hub rc.2, Kuma set up by `corner up`, T-033); storage + Samba share done (T-021) |
 | **Phase** | Phase 1: Core + media on brook ([roadmap](docs/roadmap.md)); Phase 0 accepted 2026-12-17 ([gate](docs/phases/00-phase-gate.md)) |
 | **Stack** | Next.js 16 hub + `node:sqlite`, Docker Compose profiles, `corner` CLI in Python stdlib (D-001) |
 | **Runs on / hosting** | Debian 13 iMacs with Docker; releases = tags, code and hub image public on GitHub, no licence (D-008, D-021); manual update button (D-002, D-013) |
@@ -17,9 +17,9 @@
 - No PRs open. T-033 (Kuma ready) merged 2026-12-19 as `8b4a9be` + `8500260` and running on brook.
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. Owner: install 04 on brook (`corner doctor`, Samba sudo) → T-021 done
+1. T-023 hub look + admin skeleton (slice plan first)
 2. Owner: change the Kuma password, `corner logins set kuma` again
-3. T-023 hub look + admin skeleton (slice plan first)
+3. T-018 Actions off Node 20 (any time)
 
 ## Waiting on the owner (at home)
 - T-012: Wi-Fi → NetworkManager on brook once a network cable is there

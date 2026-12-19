@@ -10,7 +10,7 @@
 
 ## First thing next session
 
-1. **Install 04 on brook (owner, sudo):** `ssh brook .local/bin/corner doctor`, then the two `sudo` Samba commands in `docs/install/04-storage.md`. Record the results under T-021 (owner-test → done) and in the handoff.
+1. **Install 04 done 2026-12-19 (verified):** `corner doctor` all good; Samba share `media` active, anonymous access refused, owner created a folder over SMB that landed as `enigmic:enigmic` 775. `/srv/media` stays empty until a media module is enabled (folders are per module). T-021 → done.
 2. **Kuma password (owner):** the hand-made Kuma password is weak and was shown in a chat on 2026-12-19. Owner changes it in Kuma (Settings → Security), then `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins --check` (expect `login works`).
 3. **PR #11 sign-in checklist** on brook (hub rc.2 is up; owner said "signed in to the hub" on 2026-12-19, so tick what that covers and run the rest).
 4. **Next build:** T-023 hub look + admin skeleton (slice plan for the owner's OK first). T-031 and T-032 are planned, P2.
@@ -31,7 +31,7 @@
 - PR #13: unit tests 131/131, run on brook from a /tmp copy (removed), CI 5/5 green, `/code-review low`: no findings.
 
 **Not verified**
-- Install 04 (doctor + Samba) on brook: needs the owner's sudo.
+- ufw rule list (needs sudo to read); port 445 answers from the laptop.
 
 **Owner decisions**
 - Kuma: "either write a script that runs as part of the install or make it part of the install wizard … avoid any highly technical setups".
