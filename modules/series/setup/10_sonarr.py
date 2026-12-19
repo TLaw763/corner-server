@@ -47,7 +47,9 @@ if profile is None:
              "Add it back in Sonarr (Settings > Profiles), then run corner up")
 items = profile["formatItems"]
 item = next((i for i in items if i["format"] == fmt["id"]), None)
-if item is None or item["score"] != X264_SCORE:
+# Sonarr adds every new format to every profile at score 0. Set ours only
+# then (or when missing): a score the owner tuned by hand is kept.
+if item is None or item["score"] == 0:
     if item is None:
         items.append({"format": fmt["id"], "name": fmt["name"], "score": X264_SCORE})
     else:

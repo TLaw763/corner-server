@@ -55,7 +55,10 @@ def _one_line_errors(kind, err, tb):
     sys.__excepthook__(kind, err, tb)
 
 
-sys.excepthook = _one_line_errors
+# Only in a step's own process (corner sets CORNER_STEP for it): the corner
+# CLI imports this module too, and its own errors keep their tracebacks.
+if os.environ.get("CORNER_STEP"):
+    sys.excepthook = _one_line_errors
 
 
 def request(method, url, body=None, headers=None, timeout=30):
@@ -70,7 +73,7 @@ def request(method, url, body=None, headers=None, timeout=30):
             raw = res.read()
     except urllib.error.HTTPError as err:
         with err:
-            text = err.read().decode("utf-8", "replace")[:300]
+            text = err.read(64_000).decode("utf-8", "replace")   # whole, so plain() can parse it
         raise HttpError(err.code, text.strip() or err.reason) from None
     return json.loads(raw) if raw.strip() else None
 

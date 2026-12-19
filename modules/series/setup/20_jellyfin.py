@@ -44,8 +44,16 @@ connection = {
     ],
     "tags": [],
 }
-existing = next((n for n in kit.request("GET", base + "/notification", headers=headers)
-                 if n["implementation"] == "MediaBrowser"), None)
+
+
+def ours(n):
+    """corner's connection: by name, or pointing at this install's Jellyfin.
+    Another Emby/Jellyfin connection the owner made is left alone."""
+    host = next((f.get("value") for f in n["fields"] if f["name"] == "host"), None)
+    return n["implementation"] == "MediaBrowser" and (n["name"] == CONNECTION or host == "jellyfin")
+
+
+existing = next((n for n in kit.request("GET", base + "/notification", headers=headers) if ours(n)), None)
 if existing is None:
     kit.request("POST", base + "/notification", connection, headers)   # Sonarr tests it before saving
     kit.say("Sonarr tells Jellyfin about new episodes")

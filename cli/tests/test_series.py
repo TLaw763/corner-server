@@ -68,7 +68,7 @@ class KitErrorTests(unittest.TestCase):
 
     def run_step(self, body):
         code = "from corner import setupkit as kit\n" + body
-        env = dict(os.environ, PYTHONPATH=str(REPO_ROOT / "cli"), CORNER_MODULE="t")
+        env = dict(os.environ, PYTHONPATH=str(REPO_ROOT / "cli"), CORNER_MODULE="t", CORNER_STEP="s")
         return subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=30)
 
     def test_app_errors_end_the_step_in_one_line(self):
@@ -76,6 +76,20 @@ class KitErrorTests(unittest.TestCase):
         self.assertEqual((done.returncode, done.stdout, done.stderr), (1, "failed: HTTP 400: bad\n", ""))
         done = self.run_step('raise ConnectionRefusedError(111, "Connection refused")')
         self.assertEqual(done.stdout, "failed: [Errno 111] Connection refused\n")
+
+    def test_outside_a_step_errors_keep_their_traceback(self):
+        # The corner CLI imports setupkit (via jellyfin.py); its own errors stay loud.
+        code = "import corner.cli\nfrom corner import setupkit\nraise OSError('disk')"
+        env = {k: v for k, v in os.environ.items() if k != "CORNER_STEP"}
+        env["PYTHONPATH"] = str(REPO_ROOT / "cli")
+        done = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=30)
+        self.assertIn("Traceback", done.stderr)
+        self.assertEqual(done.stdout, "")
+
+    def test_long_arr_answers_are_parsed_whole(self):
+        body = "[" + ",".join('{"propertyName": "Path", "errorMessage": "msg %d", "attemptedValue": "%s"}' % (i, "x" * 200)
+                             for i in range(3)) + "]"
+        self.assertEqual(setupkit.plain(setupkit.HttpError(400, body)), "HTTP 400: msg 0; msg 1; msg 2")
 
     def test_bugs_keep_their_traceback(self):
         done = self.run_step("1 / 0")

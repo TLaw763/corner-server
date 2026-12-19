@@ -10,7 +10,7 @@ Turn it on: [install 05](../../docs/install/05-series-movies.md).
 | `sonarr` | Root folder `/data/media/tv`. A custom format `x264` (release title matches `x264`, `h264` or `AVC`), scored **+100** in the chosen quality profile: x264 releases win over x265/HEVC ones of the same quality, so TV boxes play files directly and the server needn't transcode; HEVC is still taken when it's all there is. `HD-1080p` and `HD-720p` allow no Remux. | nothing |
 | `jellyfin` | A Jellyfin library **Shows** on `/data/media/tv` (unless one already covers that folder). A Sonarr connection to Jellyfin with corner's key: refresh the library on import, upgrade, rename and delete; no pop-ups. | corner's Jellyfin key: `corner logins set jellyfin` (D-024). Skipped with that hint until then. |
 
-Steps leave alone what you change by hand: other root folders, profiles and formats. If you delete corner's ones, the next `corner up` puts them back. If you rename `HD-1080p`, the `sonarr` step stops with a message.
+Steps leave alone what you change by hand: other root folders, profiles, formats and connections, and the x264 score once you've changed it from what corner set (only a missing or 0 score is set). If you delete corner's root folder, format or `Jellyfin` connection, the next `corner up` puts it back. If you rename `HD-1080p`, the `sonarr` step stops with a message.
 
 ## Settings (`[modules.series]` in site.toml)
 | Key | Default | |
