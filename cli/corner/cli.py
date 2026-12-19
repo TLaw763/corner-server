@@ -105,12 +105,23 @@ def cmd_up(args):
 
 
 def logins_words(words):
-    """`corner logins`, `logins kuma`, `logins set kuma`, `logins show kuma`, `logins set`: (action, app)."""
+    """`corner logins`, `logins kuma`, `logins show kuma`, `logins set kuma`, `logins set`: (action, app).
+
+    The action is "list" (no password shown), "show" (asked for by name: prints the password)
+    or "set"."""
     unknown = [w for w in words if w not in ("show", "set", "kuma")]
     if unknown or len(words) > 2 or ("show" in words and "set" in words):
         raise CornerError(f"corner logins: don't know '{' '.join(words)}'; "
-                          "use `corner logins` or `corner logins set kuma`")
-    return ("set" if "set" in words else "show"), "kuma"
+                          "use `corner logins`, `corner logins show kuma` or `corner logins set kuma`")
+    action = "set" if "set" in words else "show" if "show" in words else "list"
+    return action, "kuma"
+
+
+def login_line(url, login, *, reveal, works=None):
+    """One line about a saved login. The password only when asked for (`logins show`)."""
+    password = f"password {login[1]}" if reveal else "password hidden (`corner logins show kuma` prints it)"
+    status = "login works  " if works else ""
+    return f"Uptime Kuma  {url}  {status}user {login[0]}  {password}"
 
 
 def cmd_logins(args):
@@ -132,12 +143,14 @@ def cmd_logins(args):
     if login is None:
         print(f"Uptime Kuma  {url}  login not known to corner: run `corner logins set kuma` once")
         return 1
+    works = None
     if args.check:
         result = kuma.exec_node(stack, kuma.script("login", *login))
         if not result.get("loginOk"):
             print(f"Uptime Kuma  {url}  saved login doesn't work: {result.get('error') or 'refused'}")
             return 1
-    print(f"Uptime Kuma  {url}  user {login[0]}  password {login[1]}")
+        works = True
+    print(login_line(url, login, reveal=(action == "show"), works=works))
     return 0
 
 
@@ -180,10 +193,11 @@ def main(argv=None):
     p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
     p.set_defaults(func=cmd_doctor)
 
-    p = sub.add_parser("logins", help="show the app logins corner made (Uptime Kuma), or give it one")
+    p = sub.add_parser("logins", help="the app logins corner keeps (Uptime Kuma), or give it one")
     p.add_argument("words", nargs="*", metavar="show|set kuma",
-                   help="show (default) or set (give corner a login you made in the app yourself), "
-                        "and the app: kuma (the only one for now)")
+                   help="nothing: the login without its password; show: with the password; "
+                        "set: give corner a login you made in the app yourself. "
+                        "The app: kuma (the only one for now)")
     p.add_argument("--check", action="store_true", help="also check the saved login against the app")
     p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
     p.set_defaults(func=cmd_logins)
