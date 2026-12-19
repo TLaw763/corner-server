@@ -100,6 +100,14 @@ describe("theme store (T-023 step 3)", () => {
     expect(getTheme(db, "mine")).toBeNull();
   });
 
+  it("a stored theme whose id later became built in is shadowed, not listed twice", () => {
+    // As if saved by a hub without the built-in "clarence".
+    db.prepare("INSERT INTO themes (id, json, created_at, updated_at) VALUES ('clarence', ?, 0, 0)").run(JSON.stringify(mine("clarence", "Old mine")));
+    expect(listThemes(db).filter((e) => e.theme.id === "clarence")).toEqual([expect.objectContaining({ builtin: true })]);
+    expect(getTheme(db, "clarence")?.builtin).toBe(true);
+    expect(saveTheme(db, mine("other")).ok).toBe(true); // doesn't count toward the limit or break saving
+  });
+
   it("exports a file that imports back unchanged", () => {
     saveTheme(db, mine());
     const file = exportTheme(getTheme(db, "mine")!.theme);
