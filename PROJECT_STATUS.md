@@ -10,8 +10,8 @@
 | **Status** | brook runs Debian 13 + host setup; `corner` CLI, hub, plugins, core services (T-020 `1005cdf`) and storage (T-021 `8e71f91`) merged; not yet started on brook |
 | **Phase** | Phase 1: Core + media on brook ([roadmap](docs/roadmap.md)); Phase 0 accepted 2026-12-17 ([gate](docs/phases/00-phase-gate.md)) |
 | **Stack** | Next.js 16 hub + `node:sqlite`, Docker Compose profiles, `corner` CLI in Python stdlib (D-001) |
-| **Runs on / hosting** | Debian 13 iMacs with Docker; releases = tags, hub image public on GHCR, code private (D-021); manual update button (D-002, D-013) |
-| **Repo** | https://github.com/TLaw763/corner-server (private) |
+| **Runs on / hosting** | Debian 13 iMacs with Docker; releases = tags, code and hub image public on GitHub, no licence (D-008, D-021); manual update button (D-002, D-013) |
+| **Repo** | https://github.com/TLaw763/corner-server (public since 2026-12-19, no licence) |
 
 ## In flight
 - No PRs open. T-020 (`1005cdf`) and T-021 (`8e71f91`) merged; both wait for the owner's install 03/04 run on brook (parked 2026-12-17 night).
