@@ -1,0 +1,118 @@
+"""Uptime Kuma without its setup screens (T-033), with a fake Kuma."""
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+from corner import kuma
+from corner.errors import CornerError
+from corner.site import read_env
+
+
+class FakeKuma:
+    """Answers the script's actions like Kuma would."""
+
+    def __init__(self, account=None, two_fa=False, down=False):
+        self.account = account          # (user, password) or None = needs setup
+        self.two_fa = two_fa
+        self.down = down
+        self.calls = []
+
+    def __call__(self, stack, text):
+        args = __import__("json").loads(text.split("const ARGS = ", 1)[1].split(";\n", 1)[0])
+        self.calls.append(args)
+        if self.down:
+            return {"ok": False, "error": "can't connect to Kuma: refused"}
+        need = self.account is None
+        if args["action"] == "check":
+            return {"ok": True, "needSetup": need}
+        if need and args["action"] == "setup":
+            self.account = (args["user"], args["password"])
+            return {"ok": True, "needSetup": True, "created": True}
+        if need:
+            return {"ok": False, "needSetup": True, "error": "Kuma has no account yet"}
+        good = (args["user"], args["password"]) == self.account
+        if good and self.two_fa:
+            return {"ok": True, "needSetup": False, "loginOk": False, "tokenRequired": True}
+        return {"ok": True, "needSetup": False, "loginOk": good, "tokenRequired": False}
+
+
+class KumaTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.data = Path(self.tmp.name)
+        self.env = self.data / ".env"
+        self.env.write_text("# secrets\nCORNER_WEB__TOKEN=abc\n")
+        os.chmod(self.env, 0o600)
+        self.site = SimpleNamespace(data_dir=self.data)
+        self.said = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def ensure(self, fake):
+        return kuma.ensure(self.site, None, say=self.said.append, run_node=fake, make_password=lambda: "Gen3rated-pw")
+
+    def test_fresh_kuma_gets_an_admin_saved_in_env_first(self):
+        fake = FakeKuma()
+        self.assertEqual(self.ensure(fake), "created")
+        self.assertEqual(fake.account, ("admin", "Gen3rated-pw"))
+        env = read_env(self.env)
+        self.assertEqual(env[kuma.PASSWORD_KEY], "Gen3rated-pw")
+        self.assertEqual(env["CORNER_WEB__TOKEN"], "abc")          # other secrets kept
+        self.assertEqual(self.env.stat().st_mode & 0o777, 0o600)    # still owner-only
+        self.assertTrue(any("made its admin login" in s for s in self.said))
+        self.assertFalse(any("Gen3rated-pw" in s for s in self.said))  # never printed by up
+
+    def test_second_run_changes_nothing(self):
+        fake = FakeKuma()
+        self.ensure(fake)
+        before = self.env.read_text()
+        self.said.clear()
+        self.assertEqual(self.ensure(fake), "ok")
+        self.assertEqual(self.env.read_text(), before)
+        self.assertEqual(self.said, [])
+
+    def test_account_made_by_hand_is_left_alone(self):
+        fake = FakeKuma(account=("diego", "own-password"))
+        self.assertEqual(self.ensure(fake), "manual")
+        self.assertEqual(fake.account, ("diego", "own-password"))
+        self.assertNotIn(kuma.PASSWORD_KEY, read_env(self.env))
+        self.assertTrue(any("corner logins set kuma" in s for s in self.said))
+
+    def test_saved_login_that_stopped_working_is_reported(self):
+        kuma.set_env(self.env, {kuma.USER_KEY: "admin", kuma.PASSWORD_KEY: "old"})
+        self.assertEqual(self.ensure(FakeKuma(account=("admin", "new"))), "wrong")
+        self.assertTrue(any("doesn't work any more" in s for s in self.said))
+
+    def test_kuma_down_is_a_warning_not_a_failure(self):
+        self.assertEqual(self.ensure(FakeKuma(down=True)), "failed")
+        self.assertTrue(self.said[0].startswith("warn: Uptime Kuma"))
+        self.assertNotIn(kuma.PASSWORD_KEY, read_env(self.env))
+
+    def test_set_login_checks_with_kuma_before_saving(self):
+        fake = FakeKuma(account=("diego", "own pass $x"))
+        with self.assertRaises(CornerError):
+            kuma.set_login(self.site, None, "diego", "wrong", run_node=fake)
+        self.assertNotIn(kuma.PASSWORD_KEY, read_env(self.env))
+        kuma.set_login(self.site, None, "diego", "own pass $x", run_node=fake)
+        self.assertEqual(kuma.saved_login(self.data), ("diego", "own pass $x"))
+        # Saved single-quoted, so Compose reads $ and spaces literally.
+        self.assertIn(f"{kuma.PASSWORD_KEY}='own pass $x'", self.env.read_text())
+
+    def test_set_login_refuses_2fa_and_quotes(self):
+        with self.assertRaises(CornerError) as ctx:
+            kuma.set_login(self.site, None, "diego", "pw", run_node=FakeKuma(account=("diego", "pw"), two_fa=True))
+        self.assertIn("2FA", ctx.exception.problems[0])
+        with self.assertRaises(CornerError):
+            kuma.set_login(self.site, None, "diego", "it's", run_node=FakeKuma(account=("diego", "it's")))
+
+    def test_script_carries_the_login_as_data_not_code(self):
+        text = kuma.script("login", "a\"b", "x\");process.exit(9);//")
+        self.assertIn('"user": "a\\"b"', text)
+        self.assertNotIn('x");process', text.split("const ARGS = ")[1].split(";\n")[0].replace('\\"', ""))
+
+
+if __name__ == "__main__":
+    unittest.main()

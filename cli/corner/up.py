@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import doctor as doc
+from . import kuma
 from .errors import CornerError
 from .render import address, host_facts, plan, render, render_plan
 
@@ -200,7 +201,7 @@ def make_media_folders(ordered, values):
 
 
 def up(site, search_paths, *, pull=False, timeout=HEALTH_WAIT, runner=run, probe=port_in_use,
-       say=print, sleep=time.sleep, clock=time.monotonic, usage=None):
+       say=print, sleep=time.sleep, clock=time.monotonic, usage=None, kuma_node=kuma.exec_node):
     """Render, check storage, prepare, start and wait. Returns the service rows."""
     _, ordered, values = render_plan(site, search_paths)
     storage = doc.storage_checks(site, ordered, values, media_tree=False, **({"usage": usage} if usage else {}))
@@ -236,6 +237,8 @@ def up(site, search_paths, *, pull=False, timeout=HEALTH_WAIT, runner=run, probe
         say(line)
     for name, url in addresses(config, host_facts()["hostname"]):
         say(f"{name:12} {url}")
+    if kuma.SERVICE in services:
+        kuma.ensure(site, stack, say=say, run_node=kuma_node)   # T-033: no setup screens
     return rows
 
 

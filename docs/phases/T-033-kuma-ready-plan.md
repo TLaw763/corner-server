@@ -1,6 +1,6 @@
 # Slice plan: T-033 Uptime Kuma ready without its setup screens
 
-> Draft 2026-12-19, waiting for the owner's OK. Owner: "for the kuma stuff either write a script that runs as part of the install or make it part of the install wizard, but I would like to avoid any highly technical setups."
+> Approved 2026-12-19, owner: "you can proceed with the build". See **As built** at the end. Owner: "for the kuma stuff either write a script that runs as part of the install or make it part of the install wizard, but I would like to avoid any highly technical setups."
 
 - **Tracker item / phase:** T-033 · Phase 1 (core)
 - **Decisions it depends on:** D-009 (no terminal for Clarence's owner, later), D-016 (setup wizard; this is its first automated step), D-018/D-022 (no root), ADR-0003 (`[[setup]]` steps). All Accepted.
@@ -47,3 +47,10 @@ Revert the PR. A Kuma account made by it stays (delete Kuma's data folder `apps/
 
 ## Out of scope
 Kuma monitors for each service (with the media modules), notifications (later), showing the login in the hub (T-010/T-023).
+
+## As built (2026-12-19)
+- **No generic `[[setup]]` runner yet.** Kuma's step is core-specific code in `cli/corner/kuma.py`, called by `corner up` when the `uptime-kuma` service is on. The generic runner comes with the first module that needs one (T-024), which can move this step onto it. Smaller change, same behaviour.
+- **Accounts made by hand** (brook: the owner went through Kuma's screens on 2026-12-19, before this was built; owner asked "how would that be handled in the background?"): Kuma keeps only a hash, so corner can't read that password. `corner up` leaves the account alone and says once to run `corner logins set kuma`, which asks for the username and password, checks them with Kuma, and saves them in `.env`. Later the hub wizard asks the same on screen.
+- Logins are saved single-quoted in `.env` (Compose reads them literally); a password with a `'` can't be saved (corner says to change it in Kuma). A login with 2FA can't be used.
+- The login and password go to the container on stdin as JSON data, never on a command line.
+- Checked against brook's real Kuma (read-only): the `check` action reached it and answered `needSetup: false` for the owner's hand-made account.

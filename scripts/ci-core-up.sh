@@ -83,6 +83,13 @@ check "Homepage shows the generated tile" grep -q 'Jellyfin' "$data/homepage/ser
 check "Uptime Kuma answers" bash -c '[[ $(curl -s -o /dev/null -w "%{http_code}" "$1") =~ ^(200|302)$ ]]' _ "http://127.0.0.1:$kuma_port/"
 check "corner status: all running" cli/bin/corner status --site "$data/site.toml"
 
+echo "== Uptime Kuma set up by corner up, no screens (T-033)"
+check "Kuma uses SQLite without asking (kuma.db made)" test -f "$data/apps/uptime-kuma/kuma.db"
+check "corner made Kuma's login and kept it in .env" grep -q "^CORNER_CORE__KUMA_PASSWORD='" "$data/.env"
+check ".env is still owner-only" test "$(stat -c %a "$data/.env")" = 600
+check "the saved login signs in to Kuma (corner logins --check)" cli/bin/corner logins --check --site "$data/site.toml" >/dev/null
+kuma_pw_before=$(grep '^CORNER_CORE__KUMA_PASSWORD=' "$data/.env")
+
 echo "== sign in with a Jellyfin account (T-022)"
 jf=http://127.0.0.1:$jellyfin_port
 hub=http://127.0.0.1:$hub_port
@@ -137,6 +144,7 @@ check "Uptime Kuma writes as this user" bash -c 'find "$1" -mindepth 1 ! -user "
 
 echo "== corner up again changes nothing"
 check "second corner up succeeds (its own ports aren't 'in use')" cli/bin/corner up --site "$data/site.toml" --timeout 120
+check "… and keeps Kuma's login as it was" test "$(grep '^CORNER_CORE__KUMA_PASSWORD=' "$data/.env")" = "$kuma_pw_before"
 
 echo "== corner down"
 cli/bin/corner down --site "$data/site.toml" >/dev/null

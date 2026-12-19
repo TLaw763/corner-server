@@ -1,5 +1,6 @@
 """Command line: `corner <command>`. Plain messages, exit 1 on any problem."""
 import argparse
+import getpass
 import sys
 from pathlib import Path
 
@@ -8,8 +9,9 @@ from .errors import CornerError
 from .hubregistry import write_or_check
 from .install import check_installed, install, installed_dir, remove
 from .modules import scan
-from .render import plan, render
+from .render import address, host_facts, plan, render
 from .site import load_site
+from . import kuma
 from . import up as up_mod
 
 DEFAULT_SITE = Path("/srv/corner/site.toml")
@@ -102,6 +104,33 @@ def cmd_up(args):
     return 0
 
 
+def cmd_logins(args):
+    site = load_site(args.site)
+    stack = up_mod.Stack(site.path.parent)
+    if args.action == "set":
+        if not sys.stdin.isatty():
+            raise CornerError("corner logins set asks for the password: run it in a terminal "
+                              "(after ssh into the server)")
+        user = input(f"Uptime Kuma username [{kuma.DEFAULT_USER}]: ").strip() or kuma.DEFAULT_USER
+        password = getpass.getpass("Uptime Kuma password (not shown): ")
+        kuma.set_login(site, stack, user, password)
+        print("saved: corner can now use this Uptime Kuma login (in the install's .env, owner-only)")
+        return 0
+    login = kuma.saved_login(site.data_dir)
+    _, values = plan(site, search_paths(site))
+    url = address(host_facts()["hostname"], values["core"]["kuma_port"])
+    if login is None:
+        print(f"Uptime Kuma  {url}  login not known to corner: run `corner logins set kuma` once")
+        return 1
+    if args.check:
+        result = kuma.exec_node(stack, kuma.script("login", *login))
+        if not result.get("loginOk"):
+            print(f"Uptime Kuma  {url}  saved login doesn't work: {result.get('error') or 'refused'}")
+            return 1
+    print(f"Uptime Kuma  {url}  user {login[0]}  password {login[1]}")
+    return 0
+
+
 def cmd_doctor(args):
     site = load_site(args.site)
     return 1 if up_mod.doctor(site, search_paths(site)) == "fail" else 0
@@ -140,6 +169,14 @@ def main(argv=None):
     p = sub.add_parser("doctor", help="check folders, free space, Docker and ports; changes nothing")
     p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
     p.set_defaults(func=cmd_doctor)
+
+    p = sub.add_parser("logins", help="show the app logins corner made (Uptime Kuma), or give it one")
+    p.add_argument("action", nargs="?", choices=["show", "set"], default="show",
+                   help="show (default), or set: give corner a login you made in the app yourself")
+    p.add_argument("app", nargs="?", choices=["kuma"], default="kuma", help="which app (only kuma for now)")
+    p.add_argument("--check", action="store_true", help="also check the saved login against the app")
+    p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
+    p.set_defaults(func=cmd_logins)
 
     p = sub.add_parser("down", help="stop and remove the services' containers (data stays)")
     p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
