@@ -5,7 +5,7 @@
  * link, so nothing in the UI hard-codes a colour.
  *
  * Every theme is checked by parseTheme before use, so a theme file can't
- * carry anything but plain values into the CSS (imports come in T-023 step 3).
+ * carry anything but plain values into the CSS, imported ones included.
  */
 import cornerTheme from "./themes/corner.json";
 
@@ -107,8 +107,8 @@ function builtin(data: unknown): Theme {
 export const BUILTIN_THEMES: Theme[] = [builtin(cornerTheme)];
 export const DEFAULT_THEME_ID = "corner";
 
-/** The install's theme. Always the default until admins can pick one (T-023 step 3). */
-export function activeTheme(): Theme {
+/** The default theme. The install's picked theme comes from theme-store.ts (T-023 step 3). */
+export function defaultTheme(): Theme {
   return BUILTIN_THEMES.find((t) => t.id === DEFAULT_THEME_ID)!;
 }
 
@@ -125,7 +125,7 @@ function vars(map: Record<string, string>, indent: string): string {
  * Older names stay for plugins written before D-023: --corner-radius (= lg)
  * and --corner-radius-small (= sm).
  */
-export function themeCss(theme: Theme = activeTheme()): string {
+export function themeCss(theme: Theme = defaultTheme()): string {
   const shared = {
     font: theme.font,
     "radius-lg": theme.radius.lg,

@@ -1,6 +1,7 @@
 import { clearedCookie, deleteSession, tokenFromCookies } from "../../../../core/auth";
 import { getDb } from "../../../../core/db";
 import { getKey } from "../../../../core/session";
+import { isForeign } from "../../../../core/same-origin";
 
 export const dynamic = "force-dynamic";
 
@@ -11,17 +12,7 @@ export const dynamic = "force-dynamic";
  */
 export function POST(request: Request): Response {
   // Only from the hub's own pages: another site's form mustn't sign people out.
-  const site = request.headers.get("sec-fetch-site");
-  const origin = request.headers.get("origin");
-  const host = request.headers.get("host");
-  let foreign = site !== null && site !== "same-origin" && site !== "none";
-  if (origin && origin !== "null") {
-    try {
-      foreign ||= new URL(origin).host !== host;
-    } catch {
-      foreign = true;
-    }
-  }
+  const foreign = isForeign(request);
   if (foreign) return Response.json({ error: "Sign out from the hub itself." }, { status: 403, headers: { "cache-control": "no-store" } });
   deleteSession(getDb(), getKey(), tokenFromCookies(request.headers.get("cookie")));
   const headers = { "set-cookie": clearedCookie(), "cache-control": "no-store" };

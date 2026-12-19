@@ -56,7 +56,7 @@ describe("openDb", () => {
   it("creates hub.db with the sessions table", () => {
     const dir = tmp();
     const { db, applied } = openDb(dir);
-    expect(applied).toEqual(["core/1 sessions"]);
+    expect(applied).toEqual(["core/1 sessions", "core/2 themes"]);
     expect(fs.existsSync(path.join(dir, "hub.db"))).toBe(true);
     db.close();
     expect(openDb(dir).applied).toEqual([]);
@@ -70,7 +70,7 @@ describe("openDb", () => {
     clarence.prepare("INSERT INTO sessions VALUES ('h', 'u', 'Sam', 1, 3, 1, ?)").run(Date.now() + 60_000);
     clarence.close();
     const { db, applied } = openDb(dir);
-    expect(applied).toEqual(["core/1 sessions"]);
+    expect(applied).toEqual(["core/1 sessions", "core/2 themes"]);
     expect(db.prepare("SELECT name, seerr_user_id FROM sessions").get()).toEqual(expect.objectContaining({ name: "Sam", seerr_user_id: 3 }));
   });
   it("removes expired sessions on open", () => {

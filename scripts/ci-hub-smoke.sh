@@ -117,6 +117,37 @@ check "example-web is built in" grep -q 'data-module="example-web" data-state="b
 check "example-worker is on, with no hub part" grep -q 'data-module="example-worker" data-state="on"' <<<"$admin"
 check "the Admin link is marked as the current page" grep -q 'href="/admin"[^>]*aria-current="page"' <<<"$admin"
 
+echo "== two-modules: themes in admin (T-023 step 3)"
+python3 -c 'import json,sys; t=json.load(open(sys.argv[1])); t.update(id="smoke", name="Smoke test"); t["light"]["accent"]="#123456"; json.dump(t,open(sys.argv[2],"w"))' \
+  hub/src/core/themes/corner.json "$tmp/smoke-theme.json"
+python3 -c 'import json,sys; t=json.load(open(sys.argv[1])); t["light"]["accent"]="#000; } body { display: none"; json.dump(t,open(sys.argv[2],"w"))' \
+  "$tmp/smoke-theme.json" "$tmp/bad-theme.json"
+json_post() { curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X "$1" -H 'Content-Type: application/json' "${@:4}" --data-binary "$3" "http://127.0.0.1:$port$2"; }
+viewer_status() { curl -s -b "$tmp/viewer" -o /dev/null -w '%{http_code}' "${@:2}" "http://127.0.0.1:$port$1"; }
+check "admin page has the Themes section" grep -q 'data-testid="admin-themes"' <<<"$admin"
+check "theme list: the default is active" grep -q '"active":"corner"' <<<"$(body /api/admin/themes)"
+check "theme list without a session → 401" test "$(anon_status /api/admin/themes)" = 401
+check "theme list for a viewer → 403" test "$(viewer_status /api/admin/themes)" = 403
+check "a viewer can't add a theme (403)" test "$(viewer_status /api/admin/themes -X POST -H 'Content-Type: application/json' --data-binary "@$tmp/smoke-theme.json")" = 403
+check "add a theme → 201" test "$(json_post POST /api/admin/themes "@$tmp/smoke-theme.json")" = 201
+check "the same id again → 409" test "$(json_post POST /api/admin/themes "@$tmp/smoke-theme.json")" = 409
+check "a theme with CSS in a colour → 400" test "$(json_post POST /api/admin/themes "@$tmp/bad-theme.json")" = 400
+check "from another site → 403" test "$(json_post POST /api/admin/themes "@$tmp/smoke-theme.json" -H 'Origin: http://evil.example')" = 403
+check "not JSON → 415" test "$(status /api/admin/themes -X POST -d 'id=x')" = 415
+check "too big → 413" test "$(json_post POST /api/admin/themes "{\"pad\":\"$(head -c 40000 /dev/zero | tr '\0' a)\"}")" = 413
+check "theme.css still the default before picking" grep -q -- '--corner-accent: #2c6b65;' <<<"$(anon_body /api/theme.css)"
+check "pick a theme that doesn't exist → 404" test "$(json_post PUT /api/admin/theme '{"id":"nope"}')" = 404
+check "a viewer can't pick (403)" test "$(viewer_status /api/admin/theme -X PUT -H 'Content-Type: application/json' -d '{"id":"smoke"}')" = 403
+check "pick the new theme → 200" test "$(json_post PUT /api/admin/theme '{"id":"smoke"}')" = 200
+check "theme.css serves it (for visitors too)" grep -q -- '--corner-accent: #123456;' <<<"$(anon_body /api/theme.css)"
+check "export is a download named after the theme" grep -qi '^content-disposition: attachment; filename="corner-theme-smoke.json"' <<<"$(curl -s -b "$jar" -o /dev/null -D - "http://127.0.0.1:$port/api/admin/themes/smoke" | tr -d '\r')"
+check "the export imports back as the same theme" bash -c 'diff <(python3 -c "import json,sys; print(json.dumps(json.load(open(sys.argv[1])), sort_keys=True))" "$1") <(python3 -c "import json,sys; print(json.dumps(json.loads(sys.stdin.read()), sort_keys=True))" <<<"$2")' _ "$tmp/smoke-theme.json" "$(body /api/admin/themes/smoke)"
+check "edit keeps the id: a different id in the body → 400" test "$(json_post PUT /api/admin/themes/smoke '{"id":"other"}')" = 400
+check "built-in themes can't be edited (409)" test "$(json_post PUT /api/admin/themes/corner "@$tmp/smoke-theme.json")" = 409
+check "built-in themes can't be deleted (409)" test "$(status /api/admin/themes/corner -X DELETE)" = 409
+check "delete the active theme → 200" test "$(status /api/admin/themes/smoke -X DELETE)" = 200
+check "… and theme.css is back to the default" grep -q -- '--corner-accent: #2c6b65;' <<<"$(anon_body /api/theme.css)"
+
 echo "== minimal (example-web on, worker off)"
 start "$tmp/minimal/hub/hub.json"
 check "the session survives a hub restart" test "$(status /api/auth/me)" = 200
