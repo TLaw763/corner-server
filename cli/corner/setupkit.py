@@ -44,7 +44,8 @@ def request(method, url, body=None, headers=None, timeout=30):
         with urllib.request.urlopen(req, timeout=timeout) as res:
             raw = res.read()
     except urllib.error.HTTPError as err:
-        text = err.read().decode("utf-8", "replace")[:300]
+        with err:
+            text = err.read().decode("utf-8", "replace")[:300]
         raise HttpError(err.code, text.strip() or err.reason) from None
     return json.loads(raw) if raw.strip() else None
 

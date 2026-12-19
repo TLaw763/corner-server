@@ -127,7 +127,10 @@ def read_env(path) -> dict:
         if not m:
             continue
         value = m.group(2).strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
-            value = value[1:-1]
+        if len(value) >= 2 and value[0] == value[-1] == "'":
+            value = value[1:-1]          # single quotes: taken literally
+        elif len(value) >= 2 and value[0] == value[-1] == '"':
+            # Double quotes, as render's env_value writes them: \\ \" and $$ (Compose's literal $).
+            value = re.sub(r'\\([\\"])|\$\$', lambda m: m.group(1) or "$", value[1:-1])
         out[m.group(1)] = value
     return out
