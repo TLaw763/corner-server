@@ -87,7 +87,7 @@ echo "== Uptime Kuma set up by corner up, no screens (T-033)"
 check "Kuma uses SQLite without asking (kuma.db made)" test -f "$data/apps/uptime-kuma/kuma.db"
 check "corner made Kuma's login and kept it in .env" grep -q "^CORNER_CORE__KUMA_PASSWORD='" "$data/.env"
 check ".env is still owner-only" test "$(stat -c %a "$data/.env")" = 600
-check "the saved login signs in to Kuma (corner logins --check)" cli/bin/corner logins --check --site "$data/site.toml" >/dev/null
+check "the saved login signs in to Kuma (corner logins --check)" bash -c 'cli/bin/corner logins --check --site "$1" >/dev/null' _ "$data/site.toml"
 kuma_pw_before=$(grep '^CORNER_CORE__KUMA_PASSWORD=' "$data/.env")
 
 echo "== sign in with a Jellyfin account (T-022)"
