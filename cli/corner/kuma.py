@@ -41,7 +41,10 @@ function done(result) {
 }
 setTimeout(() => done({ ok: false, error: "Kuma didn't answer in time" }), 30000);
 socket.on("connect_error", (e) => done({ ok: false, error: "can't connect to Kuma: " + e.message }));
-socket.on("connect", () => {
+// Kuma attaches its handlers only after it has sent "info" to a new
+// connection (server.js: `await sendInfo(socket)` first); anything sent
+// before that is dropped. So wait for "info", then ask.
+socket.once("info", () => {
   socket.emit("needSetup", (need) => {
     if (ARGS.action === "check") return done({ ok: true, needSetup: need });
     if (need && ARGS.action === "setup") {
