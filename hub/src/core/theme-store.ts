@@ -84,11 +84,13 @@ export function saveTheme(db: DatabaseSync, data: unknown, { replace = false, no
   if (builtinIds().has(theme.id)) {
     return { ok: false, status: 409, problems: [`"${theme.id}" is a built-in theme; save yours under another id`] };
   }
-  const exists = db.prepare("SELECT 1 FROM themes WHERE id = ?").get(theme.id) !== undefined;
+  // Only rows that still pass the check count. A row a later hub refuses is
+  // hidden everywhere, so it mustn't block its id or the limit: saving over
+  // it replaces it.
+  const exists = readCustom(db, theme.id) !== null;
   if (exists && !replace) return { ok: false, status: 409, problems: [`a theme with id "${theme.id}" already exists`] };
-  if (!exists) {
-    const { n } = db.prepare("SELECT COUNT(*) AS n FROM themes").get() as { n: number };
-    if (n >= MAX_CUSTOM_THEMES) return { ok: false, status: 409, problems: [`there are already ${MAX_CUSTOM_THEMES} custom themes; delete one first`] };
+  if (!exists && listThemes(db).filter((e) => !e.builtin).length >= MAX_CUSTOM_THEMES) {
+    return { ok: false, status: 409, problems: [`there are already ${MAX_CUSTOM_THEMES} custom themes; delete one first`] };
   }
   const json = JSON.stringify(theme);
   db.prepare(`INSERT INTO themes (id, json, created_at, updated_at) VALUES (?, ?, ?, ?)

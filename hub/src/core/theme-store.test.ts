@@ -64,6 +64,12 @@ describe("theme store (T-023 step 3)", () => {
     expect(saveTheme(db, mine("t0", "Edited"), { replace: true }).ok).toBe(true);   // editing still works
   });
 
+  it("broken rows don't count toward the limit", () => {
+    for (let i = 0; i < MAX_CUSTOM_THEMES; i++) saveTheme(db, mine(`t${i}`));
+    db.prepare("UPDATE themes SET json = 'not json' WHERE id = 't0'").run();
+    expect(saveTheme(db, mine("one-more")).ok).toBe(true);
+  });
+
   it("can't pick a theme that doesn't exist", () => {
     expect(setActiveTheme(db, "nope")).toBe(false);
     expect(activeTheme(db).id).toBe("corner");
@@ -84,6 +90,9 @@ describe("theme store (T-023 step 3)", () => {
     db.prepare("UPDATE themes SET json = ? WHERE id = 'mine'").run(JSON.stringify({ ...mine(), font: "x; } * { color: red" }));
     expect(activeTheme(db).id).toBe("corner");
     expect(listThemes(db).map((e) => e.theme.id)).toEqual(["corner"]);
+    // Its id and its place in the limit are free again: an import replaces it.
+    expect(saveTheme(db, mine())).toMatchObject({ ok: true, created: true });
+    expect(getTheme(db, "mine")?.theme.name).toBe("Mine");
     db.prepare("UPDATE themes SET json = 'not json' WHERE id = 'mine'").run();
     expect(getTheme(db, "mine")).toBeNull();
     // A row whose JSON names another id isn't found under either.

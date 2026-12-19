@@ -8,7 +8,9 @@ export function isForeign(request: Request): boolean {
   const origin = request.headers.get("origin");
   const host = request.headers.get("host");
   let foreign = site !== null && site !== "same-origin" && site !== "none";
-  if (origin && origin !== "null") {
+  // "null" is an opaque origin, e.g. a sandboxed plugin frame: never the hub's own page.
+  if (origin === "null") return true;
+  if (origin) {
     try {
       foreign ||= new URL(origin).host !== host;
     } catch {
