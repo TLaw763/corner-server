@@ -1,6 +1,6 @@
 # Session handoff
 
-**Last updated:** 2026-12-19 · **Latest session:** 2026-12-19 D-021/D-022 decided, PR #10 public image, PR #11 hub sign-in (fedora)
+**Last updated:** 2026-12-19 · **Latest session:** 2026-12-19 T-033 Kuma ready (PR #12, #13), deployed on brook (fedora)
 
 > Rules for this file (assistant):
 > - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
@@ -10,13 +10,35 @@
 
 ## First thing next session
 
-1. **D-021 done:** PR #10 merged 2026-12-19 as `9257316`; the code repo is public too (owner: "I don't actually mind of the repo is public", D-008 amended `6f7cb47`). The image is public: anonymous registry token + manifest 200, and `docker pull ghcr.io/tlaw763/corner-hub:0.1.0-rc.1` worked on brook with no login (2026-12-19).
-2. **T-022 done, owner-test:** PR #11 merged 2026-12-19 as `412da24` ("merge done"); tag `v0.1.0-rc.2` pushed with the owner's OK ("tag rc.2"), release run 50476334547 green, image public (manifest 200 anonymously, pulled on brook). No `latest` for rc, as designed.
-3. **Install 03/04 on brook:** the owner was given the commands on 2026-12-19 (re-copy code, site.toml, `corner up`, then doctor + Samba). Record the results in the tracker (T-020, T-021 owner-test → done). Use `hub_tag = "0.1.0-rc.2"` and re-copy the code first (rc.2 needs the new compose: `/state` mount, user, JELLYFIN_URL). Then the PR #11 sign-in checklist.
-4. **Next build:** T-023 hub look + admin skeleton (slice plan for the owner's OK first). T-031 (plugin gating, verifiable user headers) and T-032 (re-check sessions against Jellyfin) are planned, P2.
+1. **Install 04 on brook (owner, sudo):** `ssh brook .local/bin/corner doctor`, then the two `sudo` Samba commands in `docs/install/04-storage.md`. Record the results under T-021 (owner-test → done) and in the handoff.
+2. **Kuma password (owner):** the hand-made Kuma password is weak and was shown in a chat on 2026-12-19. Owner changes it in Kuma (Settings → Security), then `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins --check` (expect `login works`).
+3. **PR #11 sign-in checklist** on brook (hub rc.2 is up; owner said "signed in to the hub" on 2026-12-19, so tick what that covers and run the rest).
+4. **Next build:** T-023 hub look + admin skeleton (slice plan for the owner's OK first). T-031 and T-032 are planned, P2.
 5. Any time: T-018 (Actions off Node 20). T-012 when a cable is free; T-029 when a drive is added.
 
 ## Sessions
+
+### 2026-12-19 (afternoon): T-033 Uptime Kuma ready, logins hide the password (fedora)
+
+**Shipped**
+- PR #12 `feat/T-033-kuma-ready`, merged 2026-12-19 as `8b4a9be`: Kuma uses SQLite from env, `corner up` makes its admin login (random password saved to the install's `.env` first), `corner logins` / `logins set kuma` for an account made by hand (Kuma keeps only a hash), `cli/corner/kuma.py`, CI core job signs in with the saved login. Fresh-install race fixed (wait for Kuma's `info` event; `context/gotchas.md`).
+- Main `b71bd87`: lessons updated.
+- PR #13 `fix/T-033-logins-hide-password`, merged 2026-12-19 as `8500260`: `corner logins` and `--check` hide the password, `--check` says `login works`, `corner logins show kuma` prints it.
+
+**Verified**
+- Merged main: unit tests 129/129; corner's Kuma script against a fresh Podman Kuma 2.5.13 (check, setup, right/wrong login, second setup refused); container removed.
+- brook: `corner up` → hub, Jellyfin, Homepage, Uptime Kuma all healthy; ends with the expected "run once: corner logins set kuma". Owner saved the login; owner ran `corner logins --check` after #13 was copied over: `login works … password hidden`.
+- PR #13: unit tests 131/131, run on brook from a /tmp copy (removed), CI 5/5 green, `/code-review low`: no findings.
+
+**Not verified**
+- Install 04 (doctor + Samba) on brook: needs the owner's sudo.
+
+**Owner decisions**
+- Kuma: "either write a script that runs as part of the install or make it part of the install wizard … avoid any highly technical setups".
+- Hiding the password: "you can proceed"; PR #13 "merged and copied to brook".
+
+**Notes**
+- Before #13, `corner logins --check` printed the owner's Kuma password into the chat. It is weak; owner asked to change it (First thing, step 2).
 
 ### 2026-12-19: D-021 + D-022 decided, public image PR, hub sign-in (fedora)
 
@@ -42,30 +64,8 @@
 **Notes**
 - Plugins can't be gated by session yet: sandboxed frames don't send the hub cookie (no SameSite=None without HTTPS). Recorded in the T-022 plan "As built" and T-031.
 
-### 2026-12-17 (night): T-021 storage, no-terminal requirement (fedora)
-
-**Shipped**
-- PR #9 `feat/T-021-storage`, owner merged 2026-12-17 as `8e71f91` ("merge done"): `[storage] media` in the module contract (ADR-0003 amended), `corner doctor` (`cli/corner/doctor.py`), `corner up` storage checks (refuses under `[core] min_free_gb` 10, warns under `warn_free_gb` 60) and media folders, `core/host/setup.sh samba` + `core/host/smb.conf` (share `media`, sambashare members, SMB2+, no guests, ufw 445 private ranges), `docs/install/04-storage.md`. Tracker T-021 → owner-test.
-- Main: `1097d0e` install 03/04 call `.local/bin/corner` over ssh (brook's non-login ssh PATH lacks `~/.local/bin`; checked). `180cfec` scope + D-009 accepted (Clarence's owner not technical, no terminal from Phase 2), D-021 Proposed, T-030 added.
-
-**Verified**
-- Python 121/121 locally; on brook from a /tmp copy (removed): `ci-render-examples.sh` 15/15 and unit tests OK.
-- CI run 50128275971 green: core job 27/27 with real containers (media folders made and owned by the user, `corner doctor` passes, example-web serves); shell job runs `testparm -v` on the filled-in smb.conf.
-- `/code-review medium`: 5 findings, all fixed (CI site path clashing with the plugin install; doctor crashing on Docker missing or permission denied; doctor stopping on a plugin with Docker down; own ports blamed on another program; a file where a media folder belongs crashing `corner up`). Also a Jellyfin `/health` race in the CI check.
-
-**Not verified**
-- Samba step on a real machine (needs the owner's sudo). Install 03 and 04 on brook not run yet.
-
-**Owner decisions**
-- T-021 plan: "Continue the build I'll look at the install 03 later tonight". PR #9: "merge done".
-- On the GHCR token: "I would like for this to be install-able by someone without coding knowledge … if this is the nitended install process, we would need to roll back and reevaluate".
-- Clarence's owner: "not techinical at all … have their llm execute everything there. Once this project is built to the phase that the can start replacing clarence they should not need to interface with a terminal or any dev tools." → D-009 Accepted, product scope, T-030.
-- D-021 not decided: "park this for tonight … there is some input from me".
-
-**Notes**
-- I first said making the image public was low-cost to reverse; corrected in chat: GitHub doesn't allow a public package to go private again.
-
 ## Archive
+- [2026-12-17 storage, no-terminal requirement](../docs/session-notes/2026-12-17-storage-no-terminal.md)
 - [2026-12-17 hub proxy, Phase 1 plan](../docs/session-notes/2026-12-17-hub-proxy-phase1.md)
 - [2026-12-17 plugin installs](../docs/session-notes/2026-12-17-plugin-installs.md)
 - [2026-12-16 corner CLI](../docs/session-notes/2026-12-16-corner-cli.md)
