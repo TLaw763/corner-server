@@ -10,8 +10,8 @@
 
 ## First thing next session
 
-1. **PR #10 (D-021, no GHCR login):** CI green. Owner flips the `corner-hub` package to Public (GitHub → Packages → corner-hub → Package settings → Change visibility). Then check an anonymous pull works (token from `https://ghcr.io/token?scope=repository:tlaw763/corner-hub:pull`, then the manifest of `0.1.0-rc.1` → 200; it was 403 on 2026-12-19). Only then give `gh pr merge 10 --squash --delete-branch -R TLaw763/corner-server`.
-2. **PR #11 (T-022 hub sign-in):** CI green, review fixed (be7b2eb). #10 and #11 conflict in docs (`docs/install/03-core.md`, `docs/architecture.md`): after the first one merges, merge main into the other, resolve, wait for CI, then give its merge command. Check `gh pr view N --json mergeable` first.
+1. **D-021 done:** PR #10 merged 2026-12-19 as `9257316`; the code repo is public too (owner: "I don't actually mind of the repo is public", D-008 amended `6f7cb47`). The image is public: anonymous registry token + manifest 200, and `docker pull ghcr.io/tlaw763/corner-hub:0.1.0-rc.1` worked on brook with no login (2026-12-19).
+2. **PR #11 (T-022 hub sign-in):** CI green, review fixed (be7b2eb). Main merged in after #10 (`409d07e`, conflict in install 03 resolved), CI green, mergeable: `gh pr merge 11 --squash --delete-branch -R TLaw763/corner-server`.
 3. **Install 03/04 on brook:** the owner was given the commands on 2026-12-19 (re-copy code, site.toml, `corner up`, then doctor + Samba). Record the results in the tracker (T-020, T-021 owner-test → done). Note: hub sign-in needs a new hub release (T-022 is not in 0.1.0-rc.1); next rc after #11 merges, with the owner's OK to tag.
 4. **Next build:** T-023 hub look + admin skeleton (slice plan for the owner's OK first). T-031 (plugin gating, verifiable user headers) and T-032 (re-check sessions against Jellyfin) are planned, P2.
 5. Any time: T-018 (Actions off Node 20). T-012 when a cable is free; T-029 when a drive is added.
