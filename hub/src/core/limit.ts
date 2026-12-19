@@ -1,72 +1,77 @@
 /**
- * Slows down password guessing (T-022). After `max` failed sign-ins for one
- * username within `windowMs`, that username waits `waitMs` after each further
- * failure. The same holds for all usernames together at `globalMax`, since
- * the hub can't see a client's real address (it has no proxy in front, and
- * X-Forwarded-For is whatever the client sends). Kept in memory: a restart
- * forgets it, which is fine at home.
+ * Slows down password guessing (T-022). Each sign-in is counted *before*
+ * Jellyfin is asked, so requests sent all at once can't get past the limit.
+ * After `max` tries for one username within `windowMs`, the next one waits
+ * until `waitMs` after the last. A successful sign-in clears the username.
+ *
+ * Per username only. There is no limit across all usernames: the hub can't
+ * see a client's real address (no proxy in front; X-Forwarded-For is whatever
+ * the client sends), and a global limit would let anyone on the network lock
+ * the whole household out. `max` stays below Jellyfin's own lockout (by
+ * default it disables an account after 3 wrong passwords, 5 for admins), so
+ * the hub's wait comes first. Kept in memory: a restart forgets it.
  */
 
 export interface LimitOptions {
   max?: number;
-  globalMax?: number;
   windowMs?: number;
   waitMs?: number;
-  /** Most usernames remembered at once; the oldest go first. */
+  /** Most usernames remembered at once; the least recently tried go first. */
   maxKeys?: number;
 }
 
-const ALL = "\u0000all";
-
 export class FailureLimit {
-  private fails = new Map<string, number[]>();
+  private tries = new Map<string, number[]>();
   private readonly max: number;
-  private readonly globalMax: number;
   private readonly windowMs: number;
   private readonly waitMs: number;
   private readonly maxKeys: number;
 
   constructor(options: LimitOptions = {}) {
-    this.max = options.max ?? 5;
-    this.globalMax = options.globalMax ?? 50;
+    this.max = options.max ?? 2;
     this.windowMs = options.windowMs ?? 10 * 60 * 1000;
     this.waitMs = options.waitMs ?? 30 * 1000;
     this.maxKeys = options.maxKeys ?? 10_000;
   }
 
   private recent(key: string, now: number): number[] {
-    const list = (this.fails.get(key) ?? []).filter((t) => now - t < this.windowMs);
-    if (list.length) this.fails.set(key, list);
-    else this.fails.delete(key);
+    const list = (this.tries.get(key) ?? []).filter((t) => now - t < this.windowMs);
+    if (list.length) this.tries.set(key, list);
+    else this.tries.delete(key);
     return list;
-  }
-
-  private waitFor(key: string, limit: number, now: number): number {
-    const list = this.recent(key, now);
-    if (list.length < limit) return 0;
-    return Math.max(0, list[list.length - 1] + this.waitMs - now);
   }
 
   /** Milliseconds this username must still wait before Jellyfin is asked; 0 = go ahead. */
   blocked(username: string, now = Date.now()): number {
-    return Math.max(this.waitFor(username.toLowerCase(), this.max, now), this.waitFor(ALL, this.globalMax, now));
+    const list = this.recent(username.toLowerCase(), now);
+    if (list.length < this.max) return 0;
+    return Math.max(0, list[list.length - 1] + this.waitMs - now);
   }
 
-  fail(username: string, now = Date.now()): void {
-    for (const key of [username.toLowerCase(), ALL]) {
-      const list = this.recent(key, now);
-      list.push(now);
-      this.fails.delete(key); // re-insert: Map order = least recently failed first
-      this.fails.set(key, list);
+  /** Count a try now, before asking Jellyfin (call right after `blocked`, with no await between). */
+  attempt(username: string, now = Date.now()): void {
+    const key = username.toLowerCase();
+    const list = this.recent(key, now);
+    list.push(now);
+    this.tries.delete(key); // re-insert: Map order = least recently tried first
+    this.tries.set(key, list);
+    while (this.tries.size > this.maxKeys) {
+      const oldest = this.tries.keys().next().value as string;
+      this.tries.delete(oldest);
     }
-    while (this.fails.size > this.maxKeys) {
-      const oldest = [...this.fails.keys()].find((k) => k !== ALL);
-      if (oldest === undefined) break;
-      this.fails.delete(oldest);
-    }
+  }
+
+  /** Take back the try made at `at` (Jellyfin couldn't be asked, so it says nothing about the password). */
+  forgive(username: string, at: number): void {
+    const key = username.toLowerCase();
+    const list = this.tries.get(key);
+    if (!list) return;
+    const i = list.lastIndexOf(at);
+    if (i >= 0) list.splice(i, 1);
+    if (!list.length) this.tries.delete(key);
   }
 
   succeed(username: string): void {
-    this.fails.delete(username.toLowerCase());
+    this.tries.delete(username.toLowerCase());
   }
 }

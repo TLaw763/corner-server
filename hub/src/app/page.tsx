@@ -19,6 +19,8 @@ async function renderPanel(moduleId: string, panel: Panel, settings: Settings, s
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
+  const user = await currentUser();
+  if (!user) redirect("/login");
   const state = hubState();
   if (!state.ok) {
     return (
@@ -31,8 +33,6 @@ export default async function Home() {
       </main>
     );
   }
-  const user = await currentUser();
-  if (!user) redirect("/login");
   const { config, active, services, missing } = state;
   // hub.json order (dependency order), built-in and plugin panels mixed.
   type Item = { meta: HubJsonModule; panel: Panel; service?: undefined } | { meta: HubJsonModule; service: ServicePanel; panel?: undefined };

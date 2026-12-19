@@ -71,8 +71,13 @@ check "health stays open" test "$(anon_status /api/health)" = 200
 check "theme.css stays open" test "$(anon_status /api/theme.css)" = 200
 check "wrong password → 401" test "$(sign_in ci wrong "$tmp/nojar")" = 401
 check "sign-in that isn't JSON → 415" test "$(anon_status /api/auth/login -X POST -d 'username=ci&password=ci-pass')" = 415
-for _ in 1 2 3 4 5; do sign_in nobody wrong "$tmp/nojar" >/dev/null; done
-check "6th wrong password in a row → 429" test "$(sign_in nobody wrong "$tmp/nojar")" = 429
+for _ in 1 2; do sign_in nobody wrong "$tmp/nojar" >/dev/null; done
+check "3rd try in a row for one username → 429 (below Jellyfin's lockout)" test "$(sign_in nobody wrong "$tmp/nojar")" = 429
+# Wait for these 20 only: a bare `wait` would also wait for the hub and fake Jellyfin.
+burst=()
+for _ in $(seq 1 20); do sign_in burst wrong "$tmp/nojar" >>"$tmp/burst" & burst+=($!); done
+wait "${burst[@]}"
+check "20 tries at once: only 2 reach Jellyfin ($(tr -d '\n' <"$tmp/burst"))" test "$(grep -o 401 "$tmp/burst" | wc -l)" = 2
 check "another user isn't slowed down by it" test "$(sign_in viewer viewer-pass "$tmp/viewer")" = 200
 check "right password → 200" test "$(sign_in ci ci-pass)" = 200
 check "cookie is httpOnly and SameSite=Lax" grep -q '#HttpOnly_127.0.0.1' "$jar"
@@ -107,7 +112,8 @@ check "the module's other panel still renders" grep -q 'fail-panel<!-- --> from'
 
 echo "== no hub.json"
 start "$tmp/missing.json"
-check "home explains the missing setup" grep -q 'data-testid="setup-needed"' <<<"$(body /)"
+check "home explains the missing setup (signed in)" grep -q 'data-testid="setup-needed"' <<<"$(body /)"
+check "… but not to a visitor who isn't signed in" bash -c '! grep -q "setup-needed" <<<"$1"' _ "$(anon_body /)"
 check "health → 503" test "$(status /api/health)" = 503
 check "module API → 404" test "$(status /api/m/example-web/ping)" = 404
 
@@ -120,6 +126,8 @@ check "its API → 404" test "$(status /api/m/example-web/ping)" = 404
 
 echo "== sign out"
 start "$tmp/two-modules/hub/hub.json"
+check "another site can't sign you out (403)" test "$(status /api/auth/logout -X POST -H 'Origin: http://evil.example' -H 'Sec-Fetch-Site: cross-site')" = 403
+check "… and the session still works" test "$(status /api/auth/me)" = 200
 cp "$jar" "$tmp/old-jar"
 check "sign out → 303 to /login" grep -qi '^location: /login' <<<"$(curl -s -b "$jar" -c "$jar" -o /dev/null -D - -X POST "http://127.0.0.1:$port/api/auth/logout" | tr -d '\r')"
 check "the old cookie no longer works (ended on the server)" test "$(curl -s -b "$tmp/old-jar" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/auth/me")" = 401

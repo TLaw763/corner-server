@@ -32,15 +32,20 @@ export async function POST(request: Request): Promise<Response> {
   const wait = limit.blocked(username);
   if (wait > 0) {
     const seconds = Math.ceil(wait / 1000);
-    return answer(429, { error: `Too many wrong passwords. Try again in ${seconds} seconds.` }, { "retry-after": String(seconds) });
+    return answer(429, { error: `Too many tries for this username. Wait ${seconds} seconds, then try again.` }, { "retry-after": String(seconds) });
   }
+  // Counted before Jellyfin answers (no await since blocked()), so a burst of requests can't get past.
+  const at = Date.now();
+  limit.attempt(username, at);
 
   const result = await authenticate(username, password);
   if (!result.ok) {
     if (result.reason === "wrong") {
-      limit.fail(username);
-      return answer(401, { error: "Wrong username or password." });
+      return answer(401, {
+        error: "Wrong username or password. After a few wrong tries Jellyfin locks the account; a Jellyfin admin can unlock it (Dashboard → Users).",
+      });
     }
+    limit.forgive(username, at);
     return answer(502, { error: "Could not reach Jellyfin right now. Try again in a moment." });
   }
   limit.succeed(username);

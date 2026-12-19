@@ -1,15 +1,10 @@
 import { redirect } from "next/navigation";
 import { wizardDone } from "../../core/jellyfin";
 import { currentUser } from "../../core/session";
+import { safeNext } from "../../core/next-path";
 import { LoginForm } from "./form";
 
 export const dynamic = "force-dynamic";
-
-/** Only a path on this hub: never another site (open redirect). */
-function safeNext(next: string | string[] | undefined): string {
-  const value = Array.isArray(next) ? next[0] : next;
-  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/";
-}
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   const next = safeNext((await searchParams).next);
