@@ -68,6 +68,9 @@ services:
     profiles: ["core"]
     restart: unless-stopped
     user: "${CORNER_UID}:${CORNER_GID}"
+    environment:
+      # Skips Kuma's database screen (T-033); its admin account is made by corner up.
+      UPTIME_KUMA_DB_TYPE: sqlite
     volumes:
       - ${CORNER_DATA}/apps/uptime-kuma:/app/data
     ports:

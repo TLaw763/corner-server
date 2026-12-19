@@ -211,6 +211,18 @@ class UpTests(UpBase):
         self.assertTrue(any(line.startswith("hub ") and line.rstrip().endswith("80") for line in self.said))
         self.assertTrue(any("http://" in line and ".local/" in line for line in self.said))
 
+    def test_up_sets_up_kuma_after_health_only_when_kuma_runs(self):
+        calls = []
+        def node(stack, text):
+            calls.append(text)
+            return {"ok": True, "needSetup": False, "loginOk": True}
+        self.up(FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin")]]), kuma_node=node)
+        self.assertEqual(calls, [])   # no uptime-kuma service here
+        self.config["services"]["uptime-kuma"] = {"ports": [{"published": "3001", "target": 3001}]}
+        self.up(FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin"), ps_row("uptime-kuma")]]), kuma_node=node)
+        self.assertEqual(len(calls), 1)   # asked whether Kuma needs setup
+        self.assertTrue(any("corner logins set kuma" in line for line in self.said))  # account exists, login unknown
+
     def test_pull_flag(self):
         docker = FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin")]])
         self.up(docker, pull=True)
