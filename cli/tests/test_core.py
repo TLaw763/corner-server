@@ -337,28 +337,22 @@ class StorageUpTests(UpBase):
 
 
 class DoctorTests(UpBase):
-    def doctor(self, docker_ok=True, auths=None, free_gb=400, probe=lambda p: False):
-        cfg = self.root / "docker-config.json"
-        cfg.write_text(json.dumps(auths if auths is not None else {"auths": {"ghcr.io": {}}}))
-
+    def doctor(self, docker_ok=True, free_gb=400, probe=lambda p: False):
         def runner(cmd, capture=True):
             if cmd[:2] == ["docker", "info"]:
                 return (0, "29.1.0\n") if docker_ok else (1, "")
             return 0, ""
         return up_mod.doctor(self.site, [CORE], runner=runner, probe=probe, say=self.said.append,
-                             usage=fake_usage(free_gb), docker_config=cfg)
+                             usage=fake_usage(free_gb))
 
     def test_all_good(self):
         self.assertEqual(self.doctor(), "ok")
         self.assertIn("all good", self.said[-1])
         self.assertTrue(any("Docker 29.1.0" in line for line in self.said))
 
-    def test_no_ghcr_login_warns(self):
-        self.assertEqual(self.doctor(auths={}), "warn")
-        self.assertTrue(any("not logged in to ghcr.io" in line for line in self.said))
-
-    def test_credential_store_counts_as_unknown_not_missing(self):
-        self.assertEqual(self.doctor(auths={"credsStore": "pass"}), "ok")
+    def test_no_registry_login_needed(self):
+        self.assertEqual(self.doctor(), "ok")
+        self.assertFalse(any("ghcr.io" in line for line in self.said))
 
     def test_failures(self):
         self.assertEqual(self.doctor(docker_ok=False), "fail")
@@ -384,13 +378,11 @@ class DoctorRobustnessTests(DoctorTests):
     missing or down, and a file where a media folder belongs must not crash up."""
 
     def test_docker_missing_or_no_permission_is_a_fail_line_not_a_crash(self):
-        cfg = self.root / "docker-config.json"
-        cfg.write_text("{}")
 
         def runner(cmd, capture=True):
             raise CornerError("Docker said 'permission denied': add this user to the docker group")
         result = up_mod.doctor(self.site, [CORE], runner=runner, probe=lambda p: True, say=self.said.append,
-                               usage=fake_usage(400), docker_config=cfg)
+                               usage=fake_usage(400))
         self.assertEqual(result, "fail")
         text = "\n".join(self.said)
         self.assertIn("FAIL: Docker said 'permission denied'", text)
@@ -408,10 +400,8 @@ class DoctorRobustnessTests(DoctorTests):
         self.site_path.write_text(self.site_path.read_text() + "\n[modules.plug]\n")
         self.site = load_site(self.site_path)
         paths = [CORE, self.data / "modules"]
-        cfg = self.root / "docker-config.json"
-        cfg.write_text("{}")
         result = up_mod.doctor(self.site, paths, runner=lambda cmd, capture=True: (1, ""),
-                               probe=lambda p: False, say=self.said.append, usage=fake_usage(400), docker_config=cfg)
+                               probe=lambda p: False, say=self.said.append, usage=fake_usage(400))
         self.assertEqual(result, "fail")
         self.assertIn("can't reach Docker", "\n".join(self.said))
 
@@ -429,11 +419,8 @@ class DoctorRobustnessTests(DoctorTests):
         self.assertEqual(len(ctx.exception.problems), 2)
         self.assertTrue(all("move it away" in p for p in ctx.exception.problems))
         self.said.clear()
-        cfg = self.root / "docker-config.json"
-        cfg.write_text("{}")
         self.assertEqual(up_mod.doctor(self.site, [CORE, self.mods], runner=lambda c, capture=True: (0, "29\n"),
-                                       probe=lambda p: False, say=self.said.append, usage=fake_usage(400),
-                                       docker_config=cfg), "fail")
+                                       probe=lambda p: False, say=self.said.append, usage=fake_usage(400)), "fail")
         self.assertEqual(sum("move it away" in line for line in self.said), 2)
 
     def test_up_does_not_warn_about_folders_it_is_about_to_make(self):

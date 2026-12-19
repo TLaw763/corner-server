@@ -77,7 +77,7 @@ Per install, outside the repo, default `/srv/corner` (Clarence keeps `/srv/apps/
 Media live in one folder, `[core] media_dir` (default `/srv/media`; on brook the system disk, D-020). Modules list the folders they need inside it (`[storage] media`, e.g. `tv`, `downloads/tv`), the same tree as Clarence's, so downloads and library share a filesystem and downloads are hardlinked. `corner doctor` checks folders and free space; `corner up` refuses when a disk is nearly full. On the LAN the media folder is a Samba share (`core/host/setup.sh samba`). The two-tier pool and mover from Clarence wait for a second drive (T-029).
 
 ## Releases and updates (D-002, D-013)
-- PR → `main`; a release is a git tag `v<VERSION>`. CI builds the hub image (`hub/Dockerfile`) into the private GHCR as `ghcr.io/tlaw763/corner-hub`, then pulls and checks it (T-006, `docs/process/releases.md`). Android/Tizen app builds get attached later.
+- PR → `main`; a release is a git tag `v<VERSION>`. CI builds the hub image (`hub/Dockerfile`) into GHCR as `ghcr.io/tlaw763/corner-hub` (public, like the repo, D-008/D-021), then pulls and checks it (T-006, `docs/process/releases.md`). Android/Tizen app builds get attached later.
 - The hub admin page shows "update available" (it compares its version with the latest tag). **Update** writes a request file; a systemd path unit on the host runs `corner update` (same pattern as Clarence's reconnect bridge). Nothing updates on its own.
 - `corner update` keeps the previous tag and backup, and `corner rollback` restores both in one step.
 

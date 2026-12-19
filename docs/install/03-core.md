@@ -19,18 +19,7 @@ ssh -t brook sudo install -d -o enigmic -g enigmic /srv/media
 ```
 Success: no output; `ssh brook ls -ld /srv/media` shows `enigmic enigmic`. Modules make their own folders inside it when `corner up` runs (T-021).
 
-## 3. Let the machine pull the hub image (owner, once)
-The hub image is in the private GitHub registry (D-002, D-008), so the machine logs in once with a token that can **only read packages**:
-1. On GitHub: Settings → Developer settings → Personal access tokens → **Tokens (classic)** → Generate new token. Name it `brook ghcr read`, pick an expiry, tick **only `read:packages`**. (GitHub's fine-grained tokens don't work with its container registry.) Copy it.
-2. Log in on the machine and paste the token at the `Password:` prompt (it isn't shown, and it doesn't land in shell history):
-   ```bash
-   ssh -t brook docker login ghcr.io -u TLaw763
-   ```
-   Success: `Login Succeeded`. Docker keeps the login in `~/.docker/config.json` (readable only by the user), not in the repo or the install's `.env`.
-
-If the token ever leaks: delete it on GitHub; the machine only loses the ability to pull new hub images.
-
-## 4. site.toml (laptop, no sudo)
+## 3. site.toml (laptop, no sudo)
 ```bash
 ssh brook 'cat > /srv/corner/site.toml' <<'EOF'
 [site]
@@ -44,11 +33,11 @@ ssh brook .local/bin/corner check
 ```
 Success: `ok: /srv/corner/site.toml (1 module)`. Every `[core]` setting and its default: `core/module.toml` (ports 80, 8096, 3000, 3001).
 
-## 5. Start it
+## 4. Start it
 ```bash
 ssh brook .local/bin/corner up
 ```
-`corner up` renders the files, makes the app folders under `/srv/corner/apps/`, checks that no other program holds the ports, pulls the images (about 1.5 GB the first time; slow on Wi-Fi), starts everything and waits until each service is healthy (up to 5 minutes; Jellyfin's first start is the slow one). It ends with a table and the addresses:
+`corner up` renders the files, makes the app folders under `/srv/corner/apps/`, checks that no other program holds the ports, pulls the images (all public, no login needed, D-021; about 1.5 GB the first time; slow on Wi-Fi), starts everything and waits until each service is healthy (up to 5 minutes; Jellyfin's first start is the slow one). It ends with a table and the addresses:
 
 ```
 hub          http://brook.local/
@@ -60,11 +49,11 @@ Uptime Kuma  http://brook.local:3001/
 | Command | What |
 |---|---|
 | `corner status` | each service's state and health (exit 1 if any isn't running) |
-| `corner doctor` | checks folders, free space, Docker, the ghcr.io login and ports; changes nothing |
+| `corner doctor` | checks folders, free space, Docker and ports; changes nothing |
 | `corner down` | stop and remove the containers; `/srv/corner` and the media stay |
 | `corner up --pull` | pull every image again first |
 
-## 6. First-run setup in the apps (owner, browser)
+## 5. First-run setup in the apps (owner, browser)
 - **Jellyfin** (`http://brook.local:8096`): its setup wizard. Create the admin user, then add libraries from `/data/media/...` (that's `/srv/media` on the machine, read-only to Jellyfin).
 - **Hub** (`http://brook.local`): sign in with that Jellyfin user and password (T-022). Every Jellyfin account can sign in; Jellyfin admins are hub admins. Make more accounts in Jellyfin (Dashboard → Users), not in the hub. Sessions last 90 days; **Sign out** ends one. Two things to know: the hub remembers whether someone is an admin from when they signed in, so after deleting a user or taking away admin in Jellyfin, they stay signed in to the hub as before until they sign out or the session ends (T-032 will check Jellyfin again). And Jellyfin locks an account after a few wrong passwords; a Jellyfin admin unlocks it in Dashboard → Users. The hub makes you wait 30 s after 2 wrong tries for one username, so this rarely happens from the hub.
 - **Uptime Kuma** (`http://brook.local:3001`): create its admin user. Monitors come with the modules later.

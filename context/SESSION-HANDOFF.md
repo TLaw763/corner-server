@@ -1,6 +1,6 @@
 # Session handoff
 
-**Last updated:** 2026-12-17 (night) · **Latest session:** 2026-12-17 T-021 storage merged, no-terminal requirement for Clarence's owner, D-021 open (fedora)
+**Last updated:** 2026-12-19 · **Latest session:** 2026-12-19 D-021/D-022 decided, PR #10 public image, PR #11 hub sign-in (fedora)
 
 > Rules for this file (assistant):
 > - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
@@ -10,14 +10,37 @@
 
 ## First thing next session
 
-1. **Owner's input first (they said so, 2026-12-17: "there is some input from me").** Ask before anything else.
-2. **D-021 decision (Proposed, `docs/decision-register.md`):** how installs get the software. Recommended A: make the hub image public (GitHub: profile → Packages → `corner-hub` → Package settings → Change visibility → Public); code repo stays private. Tell the owner again: a public GitHub package **can't be made private again** (only delete + republish under a new name). Anonymous pull of `ghcr.io/tlaw763/corner-hub:0.1.0-rc.1` returned 403 on 2026-12-17 (private). If A: record it (amend D-002, D-008), check the pull without login works, then a PR removing the GHCR login from `docs/install/03-core.md` §3, `corner doctor` (`cli/corner/doctor.py` `docker_checks`) and `docs/releases.md`.
-3. **Install 03 on brook** (`docs/install/03-core.md`), parked 2026-12-17 night. Skip §3 (token) only if D-021 A is done; otherwise a 7-day classic token with only `read:packages`. Then install 04. Record results in PR #8/#9, tracker (T-020, T-021 owner-test → done) and here.
-4. **T-030** (new, P1): no-terminal path for Clarence's owner. Settle before Phase 2; it also shapes T-027 (update/bridge) and T-028 (install), so do its plan before T-027. Open issue: D-018 shows root commands to the owner, which Clarence's owner can't run.
-5. **Next build:** T-022 hub login with Jellyfin (slice plan for the owner's OK first). The owner was offered it 2026-12-17 and hasn't answered.
-6. Any time: T-018 (Actions off Node 20). T-012 when a cable is free; T-029 when a drive is added.
+1. **PR #10 (D-021, no GHCR login):** CI green. Owner flips the `corner-hub` package to Public (GitHub → Packages → corner-hub → Package settings → Change visibility). Then check an anonymous pull works (token from `https://ghcr.io/token?scope=repository:tlaw763/corner-hub:pull`, then the manifest of `0.1.0-rc.1` → 200; it was 403 on 2026-12-19). Only then give `gh pr merge 10 --squash --delete-branch -R TLaw763/corner-server`.
+2. **PR #11 (T-022 hub sign-in):** CI green, review fixed (be7b2eb). #10 and #11 conflict in docs (`docs/install/03-core.md`, `docs/architecture.md`): after the first one merges, merge main into the other, resolve, wait for CI, then give its merge command. Check `gh pr view N --json mergeable` first.
+3. **Install 03/04 on brook:** the owner was given the commands on 2026-12-19 (re-copy code, site.toml, `corner up`, then doctor + Samba). Record the results in the tracker (T-020, T-021 owner-test → done). Note: hub sign-in needs a new hub release (T-022 is not in 0.1.0-rc.1); next rc after #11 merges, with the owner's OK to tag.
+4. **Next build:** T-023 hub look + admin skeleton (slice plan for the owner's OK first). T-031 (plugin gating, verifiable user headers) and T-032 (re-check sessions against Jellyfin) are planned, P2.
+5. Any time: T-018 (Actions off Node 20). T-012 when a cable is free; T-029 when a drive is added.
 
 ## Sessions
+
+### 2026-12-19: D-021 + D-022 decided, public image PR, hub sign-in (fedora)
+
+**Shipped**
+- Main: `12cd890` T-022 and T-030 plans; `82ca94c` D-022 Accepted (root steps only at install and host updates), D-018 + ADR-0003 amended, T-030 done, `docs/handover/agent-runbook.md` outline.
+- PR #10 `feat/D-021-public-image` (open, green): D-021 Accepted (A, image only); `corner doctor` drops the ghcr.io login check; install 03 loses the token step (sections renumbered); D-002/D-008 amended. Main merged in to resolve the register conflict.
+- PR #11 `feat/T-022-hub-login` (open, green): sign-in with Jellyfin accounts, HMAC'd sessions (`session.key`), `/state/hub.db` with numbered migrations (core/1 = Clarence's sessions table), per-username limit (2 tries, then 30 s), user headers to plugins, `scripts/fake-jellyfin.py`, real Jellyfin wizard + sign-in in the CI core job. T-031 and T-032 added.
+
+**Verified**
+- PR #10: Python tests locally; CI all 5 jobs green.
+- PR #11: Vitest 129/129, `ci-hub-smoke.sh` 45/45, `ci-plugin-proxy.sh` 41/41 (python runner), `ci-image-check.sh` 9/9 on a Podman build, `ci-render-examples.sh` on brook from a /tmp copy (removed); CI all 6 jobs green, including the core job with real Jellyfin.
+- `/code-review medium` on #11: 8 findings, all fixed or documented (PR comment).
+
+**Not verified**
+- Anonymous pull of the hub image (still private on 2026-12-19). Sign-in on brook (needs install 03 and a new hub release). No real-browser test of the form (D-005).
+
+**Owner decisions**
+- D-021: "You can make the repo public", clarified as "Image only".
+- T-030: "you have my ok"; D-022: "go with your recommendation for root steps".
+- T-022: "you have my yes here as well", then "build the login".
+- Storage: "remain on the system drive" (D-020 unchanged).
+
+**Notes**
+- Plugins can't be gated by session yet: sandboxed frames don't send the hub cookie (no SameSite=None without HTTPS). Recorded in the T-022 plan "As built" and T-031.
 
 ### 2026-12-17 (night): T-021 storage, no-terminal requirement (fedora)
 
@@ -42,37 +65,8 @@
 **Notes**
 - I first said making the image public was low-cost to reverse; corrected in chat: GitHub doesn't allow a public package to go private again.
 
-### 2026-12-17 (later): T-015 PR B hub proxy (fedora)
-
-**Shipped**
-- `b0e90c6` on the PR branch: two lessons committed (mergeability check before merge commands; gh lacks `read:packages`).
-- PR #7 `feat/T-015b-hub-proxy`, owner merged 2026-12-17 16:57 UTC as `4650c50` ("Merge done"): hub proxy `/m/<id>/…` → plugin `/…`, `/api/m/<id>/…` → plugin `/api/…` (`hub/src/core/proxy.ts`); sandboxed panel frames (`hub/src/app/frame.tsx`); `GET /api/theme.css` (`hub/src/core/theme.ts`); health lists `services`; `scripts/ci-plugin-proxy.sh` in the CI hub job (Docker); plugin guide corrected (API path) and extended; plan "PR B as built". Tracker T-015 → Done.
-
-**Verified**
-- Local: build + typecheck clean (Next 16.5.2, Node 22.23.4); Vitest 86/86; Python 78/78 (`cli/` unchanged); `ci-hub-smoke.sh` 17/17; `ci-plugin-proxy.sh` 36/36 with `PLUGIN_RUNNER=python`, back-to-back runs, ports freed.
-- CI (run 50106290746): all jobs green; proxy check ran with Docker, 36/36.
-- `/code-review medium`: 8 findings (chunked bodies, double prefix on redirects, wrong API X-Forwarded-Prefix, slow uploads hitting the timeout, built-in HEAD/OPTIONS lost, `panels` not a list crashing the hub, `..` panel paths, deny-list response headers). All fixed in the second commit, listed in a PR #7 comment.
-
-**Not verified**
-- No real browser: sandbox, resize and the `Origin: null` fetch were checked by headers only.
-- The hub reaching a plugin by service name in compose (Phase 1; the hub isn't in compose yet). Owner checklist in PR #7 for brook after Phase 1.
-
-- Later the same session: Phase 0 gate record `docs/phases/00-phase-gate.md`; D-005 Accepted (`6477135`); Phase 1 plan `docs/phases/01-core-media-plan.md` (9 slices, T-020..T-028; approved `fec341c`).
-- PR #8 `feat/T-020-core-compose` (CI green, mergeable, waits for the owner): core module `core/module.toml` + `core/compose.yml` (hub from GHCR, Jellyfin 10.11.11, Homepage v1.13.2, Uptime Kuma 2.5.13, all from GHCR), `[core]` in site.toml, `hub/hub.json` folder (T-017), Homepage tiles, `corner up/down/status`, CI `core` job (`scripts/ci-core-up.sh`, 17 checks with real containers), `docs/install/03-core.md`. Review: 3 findings fixed (down orphans, broken core dropped silently, symlinked data_dir).
-- T-020 verified: Python 100/100 (laptop; 98/98 on brook before the review fixes, from a /tmp copy, removed); `ci-render-examples.sh` 15/15 on brook (render + config only); CI core job 17/17 (all five services healthy, hub reaches the plugin by service name, hub sees only hub.json and can't write, apps write as the user, second `up` fine, `down` leaves nothing). Not verified: the GHCR pull of 0.1.0-rc.1 on brook (needs the owner's token) and anything run on brook itself.
-
-**Owner decisions**
-- PR #7 merged: "Merge done".
-- T-002 inventory: "inventory OK". Phase 0 gate accepted with carry-overs (`docs/phases/00-phase-gate.md`).
-- Phase 1 plan: "looks good proceed :)" (2026-12-17).
-- PR #8 merged: "Merge done". Storage: "use the system disk, if there is a new drive I will let you know." → D-020.
-- D-005 testing strategy, option A (layers 1+2 in CI = verified; brook checklists; no browser tests yet): "We can proceed with your recomendation." Recorded in the register and `docs/process/testing-and-verification.md`.
-
-**Notes**
-- A test script's exit trap under `set -e` stopped early (a false `[[ … ]] &&` at the end of a function) and left the hub running; the next runs silently tested the old build. Fixed with plain ifs and a "port already in use" guard (gotchas).
-- Node's fetch refuses the `Expect` header, so curl uploads over 1 MB failed until the proxy dropped it.
-
 ## Archive
+- [2026-12-17 hub proxy, Phase 1 plan](../docs/session-notes/2026-12-17-hub-proxy-phase1.md)
 - [2026-12-17 plugin installs](../docs/session-notes/2026-12-17-plugin-installs.md)
 - [2026-12-16 corner CLI](../docs/session-notes/2026-12-16-corner-cli.md)
 - [2026-12-16 brook install](../docs/session-notes/2026-12-16-brook-install.md)

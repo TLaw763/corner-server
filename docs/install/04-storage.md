@@ -12,7 +12,7 @@ One line per check, ending with `all good`, or `works, with warnings above`. Eac
 - the data folder (`/srv/corner`) and the media folder (`/srv/media`) exist and are writable by you;
 - free space on each disk: a warning under 60 GB, a failure under 10 GB. `corner up` refuses to start under 10 GB, because the OS shares the disk. Both limits are settings: `warn_free_gb` and `min_free_gb` in `[core]`;
 - the media folders the enabled modules need (`tv`, `movies`, `downloads/tv`, …) exist and are on one disk, so downloads are hardlinked into the library instead of copied (`corner up` makes them);
-- Docker answers, you're logged in to ghcr.io, and no other program holds the install's ports.
+- Docker answers, and no other program holds the install's ports.
 
 `corner doctor` changes nothing. Run it whenever something looks wrong.
 
