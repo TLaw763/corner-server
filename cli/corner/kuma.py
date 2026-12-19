@@ -13,12 +13,11 @@ CORNER_CORE__KUMA_PASSWORD. Kuma itself keeps only a hash, so a login made
 by hand in Kuma's screen can't be read back; corner says so and asks once.
 """
 import json
-import os
 import secrets
 import subprocess
-import tempfile
 from pathlib import Path
 
+from .envfile import env_value_ok, set_env  # noqa: F401  (set_env: kept here for callers)
 from .errors import CornerError
 from .site import read_env
 
@@ -83,39 +82,6 @@ def exec_node(stack, text):
         return json.loads(lines[-1])
     except ValueError:
         return {"ok": False, "error": "Kuma's answer wasn't readable"}
-
-
-def env_value_ok(value):
-    """Can this go in .env safely? (Written single-quoted: no ' and no line breaks.)"""
-    return "'" not in value and "\n" not in value and "\r" not in value
-
-
-def set_env(path, updates):
-    """Set KEY='value' lines in the .env file, keeping the rest; stays owner-only."""
-    path = Path(path)
-    for key, value in updates.items():
-        if not env_value_ok(value):
-            raise CornerError(f"{key} can't contain a ' or a line break")
-    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
-    out, done = [], set()
-    for line in lines:
-        key = line.split("=", 1)[0].strip()
-        if key in updates:
-            if key not in done:
-                out.append(f"{key}='{updates[key]}'")
-                done.add(key)
-            continue
-        out.append(line)
-    out += [f"{k}='{v}'" for k, v in updates.items() if k not in done]
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".env.")
-    try:
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write("\n".join(out) + "\n")
-        os.replace(tmp, path)
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
 
 
 def saved_login(data_dir):

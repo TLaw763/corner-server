@@ -223,6 +223,26 @@ class UpTests(UpBase):
         self.assertEqual(len(calls), 1)   # asked whether Kuma needs setup
         self.assertTrue(any("corner logins set kuma" in line for line in self.said))  # account exists, login unknown
 
+    def test_setup_steps_run_after_health_and_a_failure_is_an_error(self):
+        from corner.setup import StepResult
+        seen = []
+        def steps(site, ordered, say):
+            seen.append([m.id for m in ordered])
+            return [StepResult("x", "first", "done", "ok"), StepResult("x", "second", "failed", "boom")]
+        with self.assertRaises(CornerError) as cm:
+            self.up(FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin")]]), run_steps=steps)
+        self.assertEqual(seen, [["core"]])
+        text = "\n".join(cm.exception.problems)
+        self.assertIn("the services are up", text)
+        self.assertIn("x/second: boom", text)
+        self.assertNotIn("x/first", text)
+
+    def test_skipped_setup_steps_are_not_an_error(self):
+        from corner.setup import StepResult
+        rows = self.up(FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin")]]),
+                       run_steps=lambda site, ordered, say: [StepResult("x", "one", "skipped", "needs a key")])
+        self.assertTrue(rows)
+
     def test_pull_flag(self):
         docker = FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin")]])
         self.up(docker, pull=True)

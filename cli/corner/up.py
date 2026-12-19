@@ -18,6 +18,7 @@ from pathlib import Path
 
 from . import doctor as doc
 from . import kuma
+from . import setup as setup_steps
 from .errors import CornerError
 from .render import address, host_facts, plan, render, render_plan
 
@@ -201,7 +202,8 @@ def make_media_folders(ordered, values):
 
 
 def up(site, search_paths, *, pull=False, timeout=HEALTH_WAIT, runner=run, probe=port_in_use,
-       say=print, sleep=time.sleep, clock=time.monotonic, usage=None, kuma_node=kuma.exec_node):
+       say=print, sleep=time.sleep, clock=time.monotonic, usage=None, kuma_node=kuma.exec_node,
+       run_steps=setup_steps.run_steps):
     """Render, check storage, prepare, start and wait. Returns the service rows."""
     _, ordered, values = render_plan(site, search_paths)
     storage = doc.storage_checks(site, ordered, values, media_tree=False, **({"usage": usage} if usage else {}))
@@ -239,6 +241,12 @@ def up(site, search_paths, *, pull=False, timeout=HEALTH_WAIT, runner=run, probe
         say(f"{name:12} {url}")
     if kuma.SERVICE in services:
         kuma.ensure(site, stack, say=say, run_node=kuma_node)   # T-033: no setup screens
+    # Modules' own setup steps (T-024), now that their apps answer.
+    failed = [r for r in run_steps(site, ordered, say=say) if r.state == "failed"]
+    if failed:
+        raise CornerError(["the services are up, but setup didn't finish:"]
+                          + [f"{r.module}/{r.step}: {r.message}" for r in failed]
+                          + ["fix that, then run corner up again (finished steps are skipped)"])
     return rows
 
 

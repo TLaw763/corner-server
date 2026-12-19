@@ -24,6 +24,7 @@ import tempfile
 from pathlib import Path
 
 from . import compose_rules, core_version
+from .envfile import fill_generated
 from .errors import CornerError, Problems
 from .modules import port_numbers, scan, service_url
 from .resolve import resolve
@@ -318,6 +319,9 @@ def render_plan(site, search_paths, out_dir=None):
     for path in files:
         path.parent.mkdir(parents=True, exist_ok=True)
     ensure_env_file(site.data_dir)
+    # Secrets a module asks corner to make (an app's API key): once, before the
+    # app first starts, so the app and corner agree on it (T-024).
+    fill_generated(site.data_dir / ".env", ordered)
     _write_all(files)
     # hub.json used to sit next to .env (before T-017); never leave a stale copy there.
     stale = out_dir / "hub.json"

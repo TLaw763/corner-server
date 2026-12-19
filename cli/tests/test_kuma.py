@@ -117,10 +117,12 @@ class KumaTests(unittest.TestCase):
 class LoginsWordsTests(unittest.TestCase):
     def test_every_documented_form(self):
         from corner.cli import logins_words
-        for words, want in [([], "list"), (["kuma"], "list"), (["show", "kuma"], "show"),
-                            (["show"], "show"), (["set", "kuma"], "set"), (["set"], "set")]:
-            self.assertEqual(logins_words(words), (want, "kuma"))
-        for bad in (["nope"], ["show", "set"], ["set", "kuma", "x"]):
+        for words, want in [([], ("list", None)), (["kuma"], ("list", "kuma")), (["show", "kuma"], ("show", "kuma")),
+                            (["show"], ("show", None)), (["set", "kuma"], ("set", "kuma")), (["set"], ("set", "kuma")),
+                            (["jellyfin"], ("list", "jellyfin")), (["show", "jellyfin"], ("show", "jellyfin")),
+                            (["set", "jellyfin"], ("set", "jellyfin"))]:
+            self.assertEqual(logins_words(words), want, words)
+        for bad in (["nope"], ["show", "set"], ["set", "kuma", "x"], ["kuma", "jellyfin"]):
             with self.assertRaises(CornerError):
                 logins_words(bad)
 

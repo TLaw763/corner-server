@@ -1,0 +1,96 @@
+"""Helpers for modules' setup steps (T-024): `from corner import setupkit as kit`.
+
+Python stdlib only, like the rest of corner. A step reads its settings from
+the environment corner gives it (see setup.py), talks to apps over their
+published ports on this machine, prints one line per change, and ends with
+kit.done(), kit.skip() or kit.fail().
+"""
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from .settings import env_name
+
+
+def setting(key, module=None):
+    """A setting of this module (or another), from corner.env or .env; None if unset."""
+    value = os.environ.get(env_name(module or os.environ["CORNER_MODULE"], key))
+    return value if value not in (None, "") else None
+
+
+def local_url(port):
+    """An app on this machine, by its published port."""
+    return f"http://127.0.0.1:{int(port)}"
+
+
+class HttpError(Exception):
+    def __init__(self, status, message):
+        super().__init__(f"HTTP {status}: {message}")
+        self.status = status
+
+
+def request(method, url, body=None, headers=None, timeout=30):
+    """JSON in, JSON out (None for an empty answer). Raises HttpError or OSError."""
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(url, data=data, method=method, headers=dict(headers or {}))
+    if data is not None:
+        req.add_header("Content-Type", "application/json")
+    req.add_header("Accept", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as res:
+            raw = res.read()
+    except urllib.error.HTTPError as err:
+        text = err.read().decode("utf-8", "replace")[:300]
+        raise HttpError(err.code, text.strip() or err.reason) from None
+    return json.loads(raw) if raw.strip() else None
+
+
+def wait_until(check, what, timeout=120, every=2, clock=time.monotonic, sleep=time.sleep):
+    """Call check() until it returns something truthy; fail() if it never does."""
+    end = clock() + timeout
+    last = None
+    while True:
+        try:
+            result = check()
+            if result:
+                return result
+        except (HttpError, OSError, ValueError) as err:
+            last = err
+        if clock() >= end:
+            fail(f"{what} didn't answer within {timeout} s" + (f" ({last})" if last else ""))
+        sleep(every)
+
+
+def jellyfin():
+    """(base URL, API key) of the core's Jellyfin; skip() if corner has no key yet (D-024)."""
+    key = setting("jellyfin_api_key", "core")
+    if not key:
+        skip("needs a Jellyfin API key: run once `corner logins set jellyfin`, then `corner up`")
+    return local_url(setting("jellyfin_port", "core") or 8096), key
+
+
+def jellyfin_headers(key):
+    return {"Authorization": f'MediaBrowser Token="{key}"'}
+
+
+def say(line):
+    print(line, flush=True)
+
+
+def done(message="done"):
+    say(message)
+    sys.exit(0)
+
+
+def skip(message):
+    say(message)
+    sys.exit(2)
+
+
+def fail(message):
+    say(message)
+    sys.exit(1)

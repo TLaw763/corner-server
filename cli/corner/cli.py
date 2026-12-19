@@ -11,7 +11,7 @@ from .install import check_installed, install, installed_dir, remove
 from .modules import scan
 from .render import address, host_facts, plan, render
 from .site import load_site
-from . import kuma
+from . import jellyfin, kuma
 from . import up as up_mod
 
 DEFAULT_SITE = Path("/srv/corner/site.toml")
@@ -104,17 +104,24 @@ def cmd_up(args):
     return 0
 
 
-def logins_words(words):
-    """`corner logins`, `logins kuma`, `logins show kuma`, `logins set kuma`, `logins set`: (action, app).
+APPS = ("kuma", "jellyfin")
 
-    The action is "list" (no password shown), "show" (asked for by name: prints the password)
-    or "set"."""
-    unknown = [w for w in words if w not in ("show", "set", "kuma")]
-    if unknown or len(words) > 2 or ("show" in words and "set" in words):
-        raise CornerError(f"corner logins: don't know '{' '.join(words)}'; "
-                          "use `corner logins`, `corner logins show kuma` or `corner logins set kuma`")
+
+def logins_words(words):
+    """`corner logins [show|set] [kuma|jellyfin]`: (action, app or None for all).
+
+    The action is "list" (no password shown), "show" (asked for by name: prints
+    the password or key) or "set" (needs an app)."""
+    unknown = [w for w in words if w not in ("show", "set") + APPS]
+    apps = [w for w in words if w in APPS]
+    if unknown or len(words) > 2 or len(apps) > 1 or ("show" in words and "set" in words):
+        raise CornerError(f"corner logins: don't know '{' '.join(words)}'; use `corner logins`, "
+                          "`corner logins show kuma` or `corner logins set kuma|jellyfin`")
     action = "set" if "set" in words else "show" if "show" in words else "list"
-    return action, "kuma"
+    app = apps[0] if apps else None
+    if action == "set" and app is None:
+        app = "kuma"   # before T-024 `corner logins set` meant Kuma
+    return action, app
 
 
 def login_line(url, login, *, reveal, works=None):
@@ -124,27 +131,28 @@ def login_line(url, login, *, reveal, works=None):
     return f"Uptime Kuma  {url}  {status}user {login[0]}  {password}"
 
 
-def cmd_logins(args):
-    action, _app = logins_words(args.words)
-    site = load_site(args.site)
-    stack = up_mod.Stack(site.path.parent)
-    if action == "set":
-        if not sys.stdin.isatty():
-            raise CornerError("corner logins set asks for the password: run it in a terminal "
-                              "(after ssh into the server)")
-        user = input(f"Uptime Kuma username [{kuma.DEFAULT_USER}]: ").strip() or kuma.DEFAULT_USER
-        password = getpass.getpass("Uptime Kuma password (not shown): ")
-        kuma.set_login(site, stack, user, password)
-        print("saved: corner can now use this Uptime Kuma login (in the install's .env, owner-only)")
-        return 0
+def jellyfin_line(url, key, *, reveal, works=None):
+    shown = f"key {key}" if reveal else "key hidden (`corner logins show jellyfin` prints it)"
+    status = "key works  " if works else ""
+    return f"Jellyfin     {url}  {status}API key \"{jellyfin.KEY_NAME}\"  {shown}"
+
+
+def ask_login(app_name, default_user=""):
+    if not sys.stdin.isatty():
+        raise CornerError("corner logins set asks for the password: run it in a terminal "
+                          "(after ssh into the server)")
+    prompt = f"{app_name} username" + (f" [{default_user}]" if default_user else "") + ": "
+    user = input(prompt).strip() or default_user
+    return user, getpass.getpass(f"{app_name} password (not shown): ")
+
+
+def kuma_login(site, stack, url, action, check):
     login = kuma.saved_login(site.data_dir)
-    _, values = plan(site, search_paths(site))
-    url = address(host_facts()["hostname"], values["core"]["kuma_port"])
     if login is None:
         print(f"Uptime Kuma  {url}  login not known to corner: run `corner logins set kuma` once")
         return 1
     works = None
-    if args.check:
+    if check:
         result = kuma.exec_node(stack, kuma.script("login", *login))
         if not result.get("loginOk"):
             print(f"Uptime Kuma  {url}  saved login doesn't work: {result.get('error') or 'refused'}")
@@ -152,6 +160,50 @@ def cmd_logins(args):
         works = True
     print(login_line(url, login, reveal=(action == "show"), works=works))
     return 0
+
+
+def jellyfin_login(site, url, local, action, check):
+    key = jellyfin.saved_key(site.data_dir)
+    if key is None:
+        print(f"Jellyfin     {url}  no API key yet: run `corner logins set jellyfin` once (D-024)")
+        return 1
+    works = None
+    if check:
+        if not jellyfin.check_key(local, key):
+            print(f"Jellyfin     {url}  the saved API key doesn't work (deleted in Jellyfin?): "
+                  "run `corner logins set jellyfin`")
+            return 1
+        works = True
+    print(jellyfin_line(url, key, reveal=(action == "show"), works=works))
+    return 0
+
+
+def cmd_logins(args):
+    action, app = logins_words(args.words)
+    site = load_site(args.site)
+    stack = up_mod.Stack(site.path.parent)
+    _, values = plan(site, search_paths(site))
+    hostname = host_facts()["hostname"]
+    jf_port = values["core"]["jellyfin_port"]
+    jf_local = f"http://127.0.0.1:{jf_port}"
+    if action == "set" and app == "kuma":
+        user, password = ask_login("Uptime Kuma", kuma.DEFAULT_USER)
+        kuma.set_login(site, stack, user, password)
+        print("saved: corner can now use this Uptime Kuma login (in the install's .env, owner-only)")
+        return 0
+    if action == "set":
+        print("corner signs in to Jellyfin once to make an API key named \"corner\"; "
+              "it keeps only the key, never the password.")
+        user, password = ask_login("Jellyfin admin")
+        jellyfin.set_login(site, jf_local, user, password)
+        print("saved: Jellyfin API key \"corner\" (in the install's .env, owner-only). Run corner up to use it.")
+        return 0
+    code = 0
+    if app in (None, "kuma"):
+        code |= kuma_login(site, stack, address(hostname, values["core"]["kuma_port"]), action, args.check)
+    if app in (None, "jellyfin"):
+        code |= jellyfin_login(site, address(hostname, jf_port), jf_local, action, args.check)
+    return code
 
 
 def cmd_doctor(args):
@@ -193,12 +245,12 @@ def main(argv=None):
     p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
     p.set_defaults(func=cmd_doctor)
 
-    p = sub.add_parser("logins", help="the app logins corner keeps (Uptime Kuma), or give it one")
-    p.add_argument("words", nargs="*", metavar="show|set kuma",
-                   help="nothing: the login without its password; show: with the password; "
-                        "set: give corner a login you made in the app yourself. "
-                        "The app: kuma (the only one for now)")
-    p.add_argument("--check", action="store_true", help="also check the saved login against the app")
+    p = sub.add_parser("logins", help="the app logins and keys corner keeps (Uptime Kuma, Jellyfin), or give it one")
+    p.add_argument("words", nargs="*", metavar="show|set kuma|jellyfin",
+                   help="nothing: each login without its password or key; show: with it; "
+                        "set kuma: give corner a Kuma login you made yourself; "
+                        "set jellyfin: sign in once as a Jellyfin admin so corner makes its API key (D-024)")
+    p.add_argument("--check", action="store_true", help="also check each saved login or key against its app")
     p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
     p.set_defaults(func=cmd_logins)
 
