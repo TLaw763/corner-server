@@ -17,3 +17,4 @@ Format: **symptom** → cause → fix or how to avoid. Add the date and versions
 <!-- Example:
 - **Tests pass locally but fail in CI with a timezone mismatch** (2026-11-20, Node 24) → the local machine runs SAST, CI runs UTC → set `TZ=UTC` in the test script so both agree.
 -->
+- **Test script hangs forever after starting requests in the background** (2026-12-19, bash 5, `scripts/ci-hub-smoke.sh`) → a bare `wait` waits for *every* background job, including the hub and fake Jellyfin servers the script started → collect the pids (`pids+=($!)`) and `wait "${pids[@]}"`; run new checks under `timeout` the first time.

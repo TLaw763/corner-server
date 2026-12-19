@@ -10,6 +10,7 @@
  * hub's address.
  */
 
+import type { User } from "./auth";
 import { SANDBOX } from "./frame-message";
 
 export { SANDBOX };
@@ -29,6 +30,8 @@ const DROP_REQUEST = new Set([
   "cookie", "authorization", "proxy-authorization",
   "expect", // Node's fetch refuses it; the hub has already read the request
   "forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-forwarded-prefix", "x-real-ip",
+  // Who is signed in: only the hub sets these (T-022); a client's own copies never pass.
+  "x-corner-user", "x-corner-user-name", "x-corner-admin",
 ]);
 
 /**
@@ -58,6 +61,8 @@ export interface ProxyTarget {
 export interface ProxyOptions {
   timeoutMs?: number;
   maxBodyBytes?: number;
+  /** The signed-in user, told to the plugin in X-Corner-* headers (T-022). */
+  user?: User | null;
 }
 
 function names(headerValue: string | null): string[] {
@@ -69,8 +74,13 @@ export function pluginRoot(moduleId: string): string {
   return `/m/${encodeURIComponent(moduleId)}`;
 }
 
-/** Headers to send to the plugin; `prefix` is its root on the hub (X-Forwarded-Prefix). */
-export function requestHeaders(incoming: Headers, prefix: string): Headers {
+/**
+ * Headers to send to the plugin; `prefix` is its root on the hub
+ * (X-Forwarded-Prefix). With a signed-in user: X-Corner-User (Jellyfin user
+ * id), X-Corner-User-Name (URI-encoded, names can be any Unicode) and
+ * X-Corner-Admin ("1" or "0").
+ */
+export function requestHeaders(incoming: Headers, prefix: string, user: User | null = null): Headers {
   const out = new Headers();
   const alsoDrop = new Set(names(incoming.get("connection")));
   incoming.forEach((value, key) => {
@@ -81,6 +91,11 @@ export function requestHeaders(incoming: Headers, prefix: string): Headers {
   // The body comes back decoded by fetch; ask for it plain so nothing is lost.
   out.set("accept-encoding", "identity");
   out.set("x-forwarded-prefix", prefix);
+  if (user) {
+    out.set("x-corner-user", encodeURIComponent(user.id));
+    out.set("x-corner-user-name", encodeURIComponent(user.name));
+    out.set("x-corner-admin", user.isAdmin ? "1" : "0");
+  }
   return out;
 }
 
@@ -272,7 +287,7 @@ export async function proxy(request: Request, target: ProxyTarget, options: Prox
   try {
     upstream = await fetch(url, {
       method: request.method,
-      headers: requestHeaders(request.headers, pluginRoot(target.moduleId)),
+      headers: requestHeaders(request.headers, pluginRoot(target.moduleId), options.user ?? null),
       body,
       redirect: "manual",
       cache: "no-store",

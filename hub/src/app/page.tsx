@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { hubState } from "../core/hub";
+import { currentUser } from "../core/session";
 import type { Panel, Settings } from "../core/module";
 import type { HubJsonModule, ServicePanel } from "../core/config";
 import { PluginFrame } from "./frame";
@@ -17,6 +19,8 @@ async function renderPanel(moduleId: string, panel: Panel, settings: Settings, s
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
+  const user = await currentUser();
+  if (!user) redirect("/login");
   const state = hubState();
   if (!state.ok) {
     return (
@@ -41,7 +45,13 @@ export default async function Home() {
   }
   return (
     <main>
-      <h1>{config.site.name}</h1>
+      <header className="topbar">
+        <h1>{config.site.name}</h1>
+        <form method="post" action="/api/auth/logout">
+          <span className="muted" data-testid="signed-in-as">{user.name}{user.isAdmin ? " (admin)" : ""}</span>{" "}
+          <button type="submit">Sign out</button>
+        </form>
+      </header>
       {items.length === 0 && <p className="muted">No module with a hub panel is turned on.</p>}
       <section className="panels">
         {await Promise.all(

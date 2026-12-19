@@ -54,7 +54,8 @@ Uptime Kuma  http://brook.local:3001/
 | `corner up --pull` | pull every image again first |
 
 ## 5. First-run setup in the apps (owner, browser)
-- **Jellyfin** (`http://brook.local:8096`): its setup wizard. Create the admin user, then add libraries from `/data/media/...` (that's `/srv/media` on the machine, read-only to Jellyfin). The hub's login uses Jellyfin accounts later (T-022).
+- **Jellyfin** (`http://brook.local:8096`): its setup wizard. Create the admin user, then add libraries from `/data/media/...` (that's `/srv/media` on the machine, read-only to Jellyfin).
+- **Hub** (`http://brook.local`): sign in with that Jellyfin user and password (T-022). Every Jellyfin account can sign in; Jellyfin admins are hub admins. Make more accounts in Jellyfin (Dashboard → Users), not in the hub. Sessions last 90 days; **Sign out** ends one. Two things to know: the hub remembers whether someone is an admin from when they signed in, so after deleting a user or taking away admin in Jellyfin, they stay signed in to the hub as before until they sign out or the session ends (T-032 will check Jellyfin again). And Jellyfin locks an account after a few wrong passwords; a Jellyfin admin unlocks it in Dashboard → Users. The hub makes you wait 30 s after 2 wrong tries for one username, so this rarely happens from the hub.
 - **Uptime Kuma** (`http://brook.local:3001`): create its admin user. Monitors come with the modules later.
 - **Homepage** (`http://brook.local:3000`): nothing to set; its tiles come from `corner render`. It answers only on `brook.local`, `brook`, `localhost` and `127.0.0.1`, not on the IP address (Homepage's guard against DNS rebinding).
 

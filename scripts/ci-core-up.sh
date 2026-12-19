@@ -70,7 +70,6 @@ echo "== core services answer"
 check "hub /api/health → 200" test "$(code "http://127.0.0.1:$hub_port/api/health")" = 200
 check "hub health lists the plugin" grep -q '"services":\[{"id":"example-plugin"' <<<"$(curl -s "http://127.0.0.1:$hub_port/api/health")"
 check "hub reaches the plugin by service name (/m/example-plugin/panel → 200)" test "$(code "http://127.0.0.1:$hub_port/m/example-plugin/panel")" = 200
-check "hub home frames the plugin" grep -q 'src="/m/example-plugin/panel"' <<<"$(curl -s "http://127.0.0.1:$hub_port/")"
 # 200 with "Healthy" or "Degraded" (ASP.NET health checks; a fresh, unconfigured Jellyfin may say Degraded).
 # Docker can call it healthy while /health still says "loading" (seen in CI): wait up to 60 s.
 for _ in $(seq 1 30); do
@@ -84,6 +83,43 @@ check "Homepage shows the generated tile" grep -q 'Jellyfin' "$data/homepage/ser
 check "Uptime Kuma answers" bash -c '[[ $(curl -s -o /dev/null -w "%{http_code}" "$1") =~ ^(200|302)$ ]]' _ "http://127.0.0.1:$kuma_port/"
 check "corner status: all running" cli/bin/corner status --site "$data/site.toml"
 
+echo "== sign in with a Jellyfin account (T-022)"
+jf=http://127.0.0.1:$jellyfin_port
+hub=http://127.0.0.1:$hub_port
+jar=$tmp/cookies
+check "before Jellyfin's wizard, the sign-in page says to finish it" grep -q 'data-testid="jellyfin-setup-needed"' <<<"$(curl -s "$hub/login")"
+# Jellyfin's first-run wizard through its API, as a person would in the browser.
+wizard() {
+  curl -sf -X POST "$jf/Startup/Configuration" -H 'Content-Type: application/json' \
+    -d '{"UICulture":"en-US","MetadataCountryCode":"US","PreferredMetadataLanguage":"en"}' >/dev/null &&
+  curl -sf "$jf/Startup/User" >/dev/null &&
+  curl -sf -X POST "$jf/Startup/User" -H 'Content-Type: application/json' -d '{"Name":"ci","Password":"ci-pass"}' >/dev/null &&
+  curl -sf -X POST "$jf/Startup/Complete" >/dev/null
+}
+done_wizard=no
+for _ in $(seq 1 15); do
+  if wizard; then done_wizard=yes; break; fi
+  sleep 2
+done
+check "Jellyfin's setup wizard done through its API" test "$done_wizard" = yes
+sign_in() { curl -s -c "$jar" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "{\"username\":\"$1\",\"password\":\"$2\"}" "$hub/api/auth/login"; }
+check "hub without a session → sign-in page" grep -qi '^location: /login' <<<"$(curl -s -o /dev/null -D - "$hub/" | tr -d '\r')"
+check "wrong Jellyfin password → 401" test "$(sign_in ci wrong)" = 401
+check "Jellyfin admin signs in to the hub → 200" test "$(sign_in ci ci-pass)" = 200
+check "hub knows them as an admin" grep -q '"name":"ci","isAdmin":true' <<<"$(curl -s -b "$jar" "$hub/api/auth/me")"
+home=$(curl -s -b "$jar" "$hub/")
+check "home shows who is signed in" grep -q 'data-testid="signed-in-as"' <<<"$home"
+check "hub home frames the plugin" grep -q 'src="/m/example-plugin/panel"' <<<"$home"
+check "the plugin is told who is signed in" grep -q '"x-corner-user":' <<<"$(curl -s -b "$jar" "$hub/api/m/example-plugin/headers")"
+check "hub's state folder belongs to this user" test "$(stat -c %u "$data/apps/hub/hub.db")" = "$(id -u)"
+check "session key is owner-only" test "$(stat -c %a "$data/apps/hub/session.key")" = 600
+docker compose -p "$project" restart hub >/dev/null 2>&1
+for _ in $(seq 1 30); do
+  if [ "$(code "$hub/api/health")" = 200 ]; then break; fi
+  sleep 1
+done
+check "session survives a hub restart" test "$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' "$hub/api/auth/me")" = 200
+
 echo "== storage (T-021)"
 check "corner up made example-web's media folders" test -d "$tmp/media/web" -a -d "$tmp/media/downloads/web"
 check "media folders belong to this user" test "$(stat -c %u "$tmp/media/downloads/web")" = "$(id -u)"
@@ -93,6 +129,7 @@ check "example-web serves" test "$(code "http://127.0.0.1:18090/")" != 000
 echo "== what the hub container sees"
 hub_ls=$(docker compose -p "$project" exec -T hub ls -A /data)
 check "hub's /data holds only hub.json (no .env, T-017)" test "$hub_ls" = "hub.json"
+check "hub's /state holds only its own files" test "$(docker compose -p "$project" exec -T hub ls -A /state | grep -v -E '^(hub\.db(-wal|-shm)?|session\.key)$' | wc -l)" = 0
 check "hub can't write its root filesystem" bash -c '! docker compose -p "$1" exec -T hub touch /app/x 2>/dev/null' _ "$project"
 check "hub can't write /data" bash -c '! docker compose -p "$1" exec -T hub touch /data/x 2>/dev/null' _ "$project"
 check "app folders were made by corner up, owned by this user" test "$(stat -c %u "$data/apps/jellyfin")" = "$(id -u)"

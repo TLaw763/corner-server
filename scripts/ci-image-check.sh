@@ -36,8 +36,11 @@ done
 
 health=$(curl -s "http://127.0.0.1:$port/api/health" || true)
 check "health answers with the example's modules ($health)" grep -q '"modules":\["example-web"\]' <<<"$health"
-check "home shows the example panel" grep -q 'Welcome \$USER<!-- --> from' <<<"$(curl -s "http://127.0.0.1:$port/")"
-check "module API answers" grep -q '"ok":true' <<<"$(curl -s "http://127.0.0.1:$port/api/m/example-web/ping")"
+# No Jellyfin here: the sign-in itself is checked by ci-hub-smoke.sh and ci-core-up.sh.
+check "home sends a visitor to sign in (T-022)" grep -qi '^location: /login' <<<"$(curl -s -o /dev/null -D - "http://127.0.0.1:$port/" | tr -d '\r')"
+check "sign-in page renders" grep -q 'data-testid="login-form"' <<<"$(curl -s "http://127.0.0.1:$port/login")"
+check "module API needs a session" test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/m/example-web/ping")" = 401
+check "database made in /state at start" "$engine" exec "$name" test -s /state/hub.db -a -s /state/session.key
 uid=$("$engine" exec "$name" id -u)
 check "runs as a non-root user (uid $uid)" test "$uid" != 0
 check "server code is read-only for that user" "$engine" exec "$name" sh -c '! test -w hub/server.js && ! touch hub/server.js 2>/dev/null'

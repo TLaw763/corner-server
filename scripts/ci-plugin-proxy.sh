@@ -16,8 +16,9 @@ image=public.ecr.aws/docker/library/python:3.13-alpine
 runner=${PLUGIN_RUNNER:-$(command -v docker >/dev/null && echo docker || echo python)}
 
 tmp=$(mktemp -d)
-hub_pid="" plugin_pid="" container=""
-port=3098 plugin_port=18080
+hub_pid="" plugin_pid="" container="" jf_pid=""
+port=3098 plugin_port=18080 jf_port=18197
+jar=$tmp/cookies
 # Plain ifs: under set -e a false `[[ … ]] &&` at the end of a function makes
 # it fail, which would end the exit trap before the hub is stopped.
 stop_plugin() {
@@ -27,6 +28,7 @@ stop_plugin() {
 cleanup() {
   stop_plugin
   if [[ -n $hub_pid ]]; then kill "$hub_pid" 2>/dev/null || true; wait "$hub_pid" 2>/dev/null || true; fi
+  if [[ -n $jf_pid ]]; then kill "$jf_pid" 2>/dev/null || true; fi
   rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -36,9 +38,10 @@ check() {  # check <message> <command…>
   local msg=$1; shift
   if "$@"; then echo "ok:   $msg"; else echo "FAIL: $msg"; fail=1; fi
 }
-status() { curl -s -o /dev/null -w '%{http_code}' "${@:2}" "http://127.0.0.1:$port$1"; }
-body() { curl -s "${@:2}" "http://127.0.0.1:$port$1"; }
-headers() { curl -s -o /dev/null -D - "${@:2}" "http://127.0.0.1:$port$1" | tr -d '\r'; }
+# Signed in as ci (T-022) through the cookie jar.
+status() { curl -s -b "$jar" -o /dev/null -w '%{http_code}' "${@:2}" "http://127.0.0.1:$port$1"; }
+body() { curl -s -b "$jar" "${@:2}" "http://127.0.0.1:$port$1"; }
+headers() { curl -s -b "$jar" -o /dev/null -D - "${@:2}" "http://127.0.0.1:$port$1" | tr -d '\r'; }
 
 wait_for() {  # wait_for <url> <what>
   for _ in $(seq 1 75); do
@@ -61,7 +64,7 @@ start_plugin() {
 }
 
 # A server left on these ports would answer instead and fake the results.
-for p in $port $plugin_port; do
+for p in $port $plugin_port $jf_port; do
   if curl -s -o /dev/null "http://127.0.0.1:$p/"; then echo "port $p is already in use: stop what runs there first"; exit 1; fi
 done
 
@@ -83,9 +86,16 @@ d["modules"].append({
 json.dump(d, open(sys.argv[2], "w"))
 PY
 
-HUB_CONFIG=$tmp/hub.json PORT=$port HOSTNAME=127.0.0.1 NEXT_TELEMETRY_DISABLED=1 node "$server" >"$tmp/hub.log" 2>&1 &
+PORT=$jf_port python3 -I scripts/fake-jellyfin.py &
+jf_pid=$!
+wait_for "http://127.0.0.1:$jf_port/System/Info/Public" "fake Jellyfin"
+HUB_CONFIG=$tmp/hub.json HUB_STATE=$tmp/state JELLYFIN_URL=http://127.0.0.1:$jf_port \
+  PORT=$port HOSTNAME=127.0.0.1 NEXT_TELEMETRY_DISABLED=1 node "$server" >"$tmp/hub.log" 2>&1 &
 hub_pid=$!
 wait_for "http://127.0.0.1:$port/api/health" hub || { cat "$tmp/hub.log"; exit 1; }
+signed=$(curl -s -c "$jar" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+  -d '{"username":"ci","password":"ci-pass"}' "http://127.0.0.1:$port/api/auth/login")
+[[ $signed == 200 ]] || { echo "sign-in as ci failed ($signed)"; cat "$tmp/hub.log"; exit 1; }
 
 echo "== panel and pages"
 home=$(body /)
@@ -110,6 +120,13 @@ check "the hub's Cookie doesn't reach the plugin" bash -c '! grep -q hub_session
 check "the hub's Authorization doesn't reach the plugin" bash -c '! grep -qi "\"authorization\"" <<<"$1"' _ "$echo_headers"
 check "a client's X-Forwarded-For doesn't reach the plugin" bash -c '! grep -q 6.6.6.6 <<<"$1"' _ "$echo_headers"
 check "the plugin gets its root as X-Forwarded-Prefix" grep -q '"x-forwarded-prefix": "/m/example-plugin"' <<<"$echo_headers"
+check "the hub's session cookie doesn't reach the plugin" bash -c '! grep -q corner_session <<<"$1"' _ "$(body /api/m/example-plugin/headers)"
+user_headers=$(body /api/m/example-plugin/headers -H 'X-Corner-User: someone-else' -H 'X-Corner-Admin: 1')
+check "the plugin is told who is signed in (X-Corner-User)" grep -q '"x-corner-user": "id-ci"' <<<"$user_headers"
+check "… and their name and admin flag" bash -c 'grep -q "\"x-corner-user-name\": \"ci\"" <<<"$1" && grep -q "\"x-corner-admin\": \"1\"" <<<"$1"' _ "$user_headers"
+check "a client's own X-Corner-User doesn't pass" bash -c '! grep -q someone-else <<<"$1"' _ "$user_headers"
+anon_headers=$(curl -s -H 'X-Corner-User: someone-else' -H 'X-Corner-Admin: 1' "http://127.0.0.1:$port/api/m/example-plugin/headers")
+check "without a session: no user headers, spoofed ones dropped (plugins not gated yet, T-031)" bash -c '! grep -qi "x-corner-" <<<"$1"' _ "$anon_headers"
 check "the plugin's Set-Cookie doesn't reach the browser" bash -c '! grep -qi "^set-cookie" <<<"$1"' _ "$(headers /api/m/example-plugin/headers)"
 head -c 3000000 /dev/zero > "$tmp/upload"
 check "POST 3 MB body is forwarded whole" grep -q '"length": 3000000' <<<"$(body /api/m/example-plugin/echo -X POST --data-binary @"$tmp/upload")"

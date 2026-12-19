@@ -1,6 +1,7 @@
 import { notFound } from "../../../../core/dispatch";
 import { hubState } from "../../../../core/hub";
 import { findService, proxyPage } from "../../../../core/service";
+import { userFromRequest } from "../../../../core/session";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ async function handle(request: Request, { params }: Context): Promise<Response> 
   if (url.pathname === `/m/${encodeURIComponent(module)}`) {
     return new Response(null, { status: 308, headers: { location: `${url.pathname}/${url.search}` } });
   }
-  return proxyPage(request, service);
+  return proxyPage(request, service, userFromRequest(request));
 }
 
 export { handle as GET, handle as HEAD, handle as POST, handle as PUT, handle as PATCH, handle as DELETE, handle as OPTIONS };
