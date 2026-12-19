@@ -117,12 +117,31 @@ class KumaTests(unittest.TestCase):
 class LoginsWordsTests(unittest.TestCase):
     def test_every_documented_form(self):
         from corner.cli import logins_words
-        for words, want in [([], "show"), (["kuma"], "show"), (["show", "kuma"], "show"),
-                            (["set", "kuma"], "set"), (["set"], "set")]:
+        for words, want in [([], "list"), (["kuma"], "list"), (["show", "kuma"], "show"),
+                            (["show"], "show"), (["set", "kuma"], "set"), (["set"], "set")]:
             self.assertEqual(logins_words(words), (want, "kuma"))
         for bad in (["nope"], ["show", "set"], ["set", "kuma", "x"]):
             with self.assertRaises(CornerError):
                 logins_words(bad)
+
+
+class LoginLineTests(unittest.TestCase):
+    url, login = "http://brook.local:3001/", ("admin", "S3cret-pw")
+
+    def line(self, **kw):
+        from corner.cli import login_line
+        return login_line(self.url, self.login, **kw)
+
+    def test_password_hidden_unless_shown_by_name(self):
+        for works in (None, True):
+            line = self.line(reveal=False, works=works)
+            self.assertNotIn("S3cret-pw", line)
+            self.assertIn("corner logins show kuma", line)
+        self.assertIn("password S3cret-pw", self.line(reveal=True))
+
+    def test_check_says_the_login_works(self):
+        self.assertIn("login works", self.line(reveal=False, works=True))
+        self.assertNotIn("login works", self.line(reveal=False))
 
 
 if __name__ == "__main__":
