@@ -6,6 +6,7 @@
  * here only explain problems sooner.
  */
 import { useMemo, useState, type CSSProperties } from "react";
+import { BACKDROPS, backdropUrl } from "../../core/backdrops";
 import { COLOR_KEYS, RADIUS_KEYS, parseTheme, type ColorKey, type Theme } from "../../core/theme";
 
 export interface ThemeItem {
@@ -51,8 +52,12 @@ function previewStyle(theme: Theme, mode: Mode): CSSProperties {
     "--corner-radius-lg": theme.radius.lg,
     "--corner-radius-md": theme.radius.md,
     "--corner-radius-sm": theme.radius.sm,
+    "--corner-blur": theme.blur ?? "0px",
     colorScheme: mode,
   };
+  const backdrop = theme.backdrop ? BACKDROPS[theme.backdrop] : undefined;
+  // Always set, or the preview would show the install's own backdrop through.
+  style["--corner-backdrop"] = backdrop ? `url("${backdropUrl(backdrop, mode === "light" ? backdrop.light : backdrop.dark)}")` : "none";
   for (const k of COLOR_KEYS) style[`--corner-${k}`] = theme[mode][k];
   return style as CSSProperties;
 }
@@ -72,10 +77,9 @@ async function send(method: string, url: string, body?: unknown): Promise<{ ok: 
   return { ok: res.ok, data };
 }
 
-/** Load the new theme.css so the page itself shows the change. */
-function refreshThemeCss() {
-  const link = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"][href^="/api/theme.css"]');
-  if (link) link.href = `/api/theme.css?v=${Date.now()}`;
+/** Show the install's new theme: the page reloads, so its backdrop and mood apply too. */
+function showNewTheme() {
+  window.location.reload();
 }
 
 function Swatches({ theme }: { theme: Theme }) {
@@ -150,6 +154,22 @@ function Editor({ editing, onCancel, onSaved }: { editing: Editing; onCancel: ()
                  onChange={(e) => { setIdTouched(true); set({ id: e.target.value.trim() }); }} />
         </label>
         <label>Font <input type="text" value={draft.font} maxLength={200} spellCheck={false} onChange={(e) => set({ font: e.target.value })} /></label>
+        <label>Backdrop (a picture behind the hub; it changes with the time of day)
+          <select value={draft.backdrop ?? ""} onChange={(e) => setDraft((d) => {
+            const { backdrop: _drop, ...rest } = d;
+            return e.target.value ? { ...rest, backdrop: e.target.value } : rest;
+          })}>
+            <option value="">None</option>
+            {Object.values(BACKDROPS).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        </label>
+        <label>Glass blur behind bars and panels (e.g. 12px; empty for none)
+          <input type="text" value={draft.blur ?? ""} spellCheck={false} onChange={(e) => setDraft((d) => {
+            const { blur: _drop, ...rest } = d;
+            const v = e.target.value.trim();
+            return v ? { ...rest, blur: v } : rest;
+          })} />
+        </label>
         <fieldset>
           <legend>Corners</legend>
           {RADIUS_KEYS.map((k) => (
@@ -208,15 +228,14 @@ export function Themes({ initial, initialActive }: { initial: ThemeItem[]; initi
     const out = await send("PUT", "/api/admin/theme", { id });
     if (!out.ok) return setMessage({ text: out.data.error ?? "That didn't work.", error: true });
     setActive(id);
-    refreshThemeCss();
-    setMessage({ text: "Theme changed for everyone. Open pages pick it up on their next load." });
+    showNewTheme();
   }
 
   async function remove(item: ThemeItem) {
     if (!window.confirm(`Delete the theme “${item.theme.name}”? Export it first if you may want it back.`)) return;
     const out = await send("DELETE", `/api/admin/themes/${encodeURIComponent(item.theme.id)}`);
     if (!out.ok) return setMessage({ text: out.data.error ?? "That didn't work.", error: true });
-    if (item.theme.id === active) refreshThemeCss();
+    if (item.theme.id === active) return showNewTheme();
     setMessage({ text: `Deleted “${item.theme.name}”.` });
     await reload();
   }
@@ -238,7 +257,7 @@ export function Themes({ initial, initialActive }: { initial: ThemeItem[]; initi
   async function saved(theme: Theme) {
     setEditing(null);
     setMessage({ text: `Saved “${theme.name}”.${theme.id === active ? "" : " Press Use to make it this server's theme."}` });
-    if (theme.id === active) refreshThemeCss();
+    if (theme.id === active) return showNewTheme();
     await reload();
   }
 

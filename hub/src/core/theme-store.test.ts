@@ -29,7 +29,7 @@ const mine = (id = "mine", name = "Mine", accent = "#aa3355") => {
 
 describe("theme store (T-023 step 3)", () => {
   it("starts with the built-in default, active", () => {
-    expect(listThemes(db).map((e) => `${e.theme.id}:${e.builtin}`)).toEqual(["corner:true"]);
+    expect(listThemes(db).map((e) => `${e.theme.id}:${e.builtin}`)).toEqual(["corner:true", "clarence:true"]);
     expect(activeTheme(db).id).toBe("corner");
   });
 
@@ -37,7 +37,7 @@ describe("theme store (T-023 step 3)", () => {
     const saved = saveTheme(db, mine());
     expect(saved).toMatchObject({ ok: true, created: true });
     saveTheme(db, mine("another", "Another"));
-    expect(listThemes(db).map((e) => e.theme.id)).toEqual(["corner", "another", "mine"]);
+    expect(listThemes(db).map((e) => e.theme.id)).toEqual(["corner", "clarence", "another", "mine"]);
     expect(setActiveTheme(db, "mine")).toBe(true);
     expect(activeTheme(db).light.accent).toBe("#aa3355");
   });
@@ -89,7 +89,7 @@ describe("theme store (T-023 step 3)", () => {
     setActiveTheme(db, "mine");
     db.prepare("UPDATE themes SET json = ? WHERE id = 'mine'").run(JSON.stringify({ ...mine(), font: "x; } * { color: red" }));
     expect(activeTheme(db).id).toBe("corner");
-    expect(listThemes(db).map((e) => e.theme.id)).toEqual(["corner"]);
+    expect(listThemes(db).map((e) => e.theme.id)).toEqual(["corner", "clarence"]);
     // Its id and its place in the limit are free again: an import replaces it.
     expect(saveTheme(db, mine())).toMatchObject({ ok: true, created: true });
     expect(getTheme(db, "mine")?.theme.name).toBe("Mine");
