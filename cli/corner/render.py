@@ -206,7 +206,8 @@ def render_hub(site, ordered, values):
     data = {
         "schema": HUB_SCHEMA,
         "core": core_version(),
-        "site": {"name": site.name},
+        # dock: the hub lists modules in the order site.toml turns them on (D-023).
+        "site": {"name": site.name, "dock": [mid for mid in site.enabled if mid in {m.id for m in ordered}]},
         "modules": [
             {
                 "id": m.id,

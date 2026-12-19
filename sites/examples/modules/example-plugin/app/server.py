@@ -29,7 +29,7 @@ PANEL = """<!doctype html>
 <link rel="stylesheet" href="/api/theme.css">
 <style>
   body {{ margin: 0; padding: 0.75rem; font-family: var(--corner-font, system-ui, sans-serif);
-         background: var(--corner-bg, transparent); color: var(--corner-fg, inherit); }}
+         background: transparent; color: var(--corner-fg, inherit); }}
   button {{ border-radius: var(--corner-radius, 6px); border: 1px solid var(--corner-accent, #888);
            background: none; color: inherit; padding: 0.3rem 0.8rem; cursor: pointer; }}
 </style>

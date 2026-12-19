@@ -411,6 +411,7 @@ class RenderTests(TempTree):
         self.assertIn(json.dumps(str(self.root / "data" / ".env")), compose)
         hub = json.loads((out / "hub" / "hub.json").read_text())
         self.assertEqual([m["id"] for m in hub["modules"]], ["noop", "web"])
+        self.assertEqual(hub["site"], {"name": "Home", "dock": ["web", "noop"]})  # site.toml order (D-023)
         self.assertEqual(hub["modules"][1]["settings"], {"title": "Hi"})
         self.assertEqual(hub["core"], core_version())
 

@@ -116,7 +116,8 @@ check "Jellyfin admin signs in to the hub → 200" test "$(sign_in ci ci-pass)" 
 check "hub knows them as an admin" grep -q '"name":"ci","isAdmin":true' <<<"$(curl -s -b "$jar" "$hub/api/auth/me")"
 home=$(curl -s -b "$jar" "$hub/")
 check "home shows who is signed in" grep -q 'data-testid="signed-in-as"' <<<"$home"
-check "hub home frames the plugin" grep -q 'src="/m/example-plugin/panel"' <<<"$home"
+check "the dock lists the plugin" grep -q 'href="/?m=example-plugin"' <<<"$home"
+check "the plugin's page frames its panel" grep -q 'src="/m/example-plugin/panel"' <<<"$(curl -s -b "$jar" "$hub/?m=example-plugin")"
 check "the plugin is told who is signed in" grep -q '"x-corner-user":' <<<"$(curl -s -b "$jar" "$hub/api/m/example-plugin/headers")"
 check "hub's state folder belongs to this user" test "$(stat -c %u "$data/apps/hub/hub.db")" = "$(id -u)"
 check "session key is owner-only" test "$(stat -c %a "$data/apps/hub/session.key")" = 600

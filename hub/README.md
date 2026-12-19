@@ -2,7 +2,7 @@
 
 The web app of a corner-server install (T-005). Next.js 16 + React 19 + TypeScript, the same stack as Clarence's hub (D-001, D-010).
 
-It reads `hub.json` (written by `corner render`, see `cli/README.md`) from `HUB_CONFIG` (default `/data/hub.json`) and shows a panel for each enabled module that has a hub part. Module APIs answer under `/api/m/<module>/<path>`; a module that is off, or a path it doesn't declare, gets a JSON 404 (405 for a wrong method). `GET /api/health` returns the core version and active modules (503 without a usable `hub.json`). `hub.json` is re-read when it changes; no restart needed.
+It reads `hub.json` (written by `corner render`, see `cli/README.md`) from `HUB_CONFIG` (default `/data/hub.json`) and shows each enabled module that has a hub part in the dock (in `site.toml` order, from `site.dock`); the deck shows the chosen module's panels (`/?m=<id>`, else the first). Top bar: site name, clock, each person's light/dark/auto switch (cookie `corner_mode`), who's signed in. Module APIs answer under `/api/m/<module>/<path>`; a module that is off, or a path it doesn't declare, gets a JSON 404 (405 for a wrong method). `GET /api/health` returns the core version and active modules (503 without a usable `hub.json`). `hub.json` is re-read when it changes; no restart needed.
 
 ## Run it
 
@@ -41,7 +41,7 @@ A module installed at runtime (`corner module install`) runs in its own containe
 
 - `/m/<id>/<path>` → the plugin's `/<path>`; `/api/m/<id>/<path>` → its `/api/<path>`.
 - Credentials never go to a plugin; only content and caching headers come back (an allow list); bodies are buffered (10 MB) and sent with a length; every proxied response is CSP-sandboxed, so a plugin page is an opaque origin even on the hub's address. Details for plugin authors: `docs/modules/writing-a-plugin.md`.
-- `GET /api/theme.css`: the design tokens as CSS variables (`src/core/theme.ts`), for the hub and plugin panels.
+- `GET /api/theme.css`: the active theme (D-023) as CSS variables, for the hub and plugin panels. Themes are JSON (`src/core/themes/*.json`), checked by `parseTheme` in `src/core/theme.ts`; the built-in default is `corner`. The layout (`src/app/globals.css`) uses only these variables.
 - A plugin that's down gives 502 on its own paths only; the home page and `/api/health` don't call plugins. Health lists them under `services`.
 - `bash scripts/ci-plugin-proxy.sh` runs the example plugin (Docker, or local `python3` without Docker) behind the built hub and checks all of this.
 
