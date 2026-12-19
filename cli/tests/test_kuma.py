@@ -114,5 +114,16 @@ class KumaTests(unittest.TestCase):
         self.assertNotIn('x");process', text.split("const ARGS = ")[1].split(";\n")[0].replace('\\"', ""))
 
 
+class LoginsWordsTests(unittest.TestCase):
+    def test_every_documented_form(self):
+        from corner.cli import logins_words
+        for words, want in [([], "show"), (["kuma"], "show"), (["show", "kuma"], "show"),
+                            (["set", "kuma"], "set"), (["set"], "set")]:
+            self.assertEqual(logins_words(words), (want, "kuma"))
+        for bad in (["nope"], ["show", "set"], ["set", "kuma", "x"]):
+            with self.assertRaises(CornerError):
+                logins_words(bad)
+
+
 if __name__ == "__main__":
     unittest.main()

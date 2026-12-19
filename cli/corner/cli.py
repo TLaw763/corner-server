@@ -104,10 +104,20 @@ def cmd_up(args):
     return 0
 
 
+def logins_words(words):
+    """`corner logins`, `logins kuma`, `logins set kuma`, `logins show kuma`, `logins set`: (action, app)."""
+    unknown = [w for w in words if w not in ("show", "set", "kuma")]
+    if unknown or len(words) > 2 or ("show" in words and "set" in words):
+        raise CornerError(f"corner logins: don't know '{' '.join(words)}'; "
+                          "use `corner logins` or `corner logins set kuma`")
+    return ("set" if "set" in words else "show"), "kuma"
+
+
 def cmd_logins(args):
+    action, _app = logins_words(args.words)
     site = load_site(args.site)
     stack = up_mod.Stack(site.path.parent)
-    if args.action == "set":
+    if action == "set":
         if not sys.stdin.isatty():
             raise CornerError("corner logins set asks for the password: run it in a terminal "
                               "(after ssh into the server)")
@@ -171,9 +181,9 @@ def main(argv=None):
     p.set_defaults(func=cmd_doctor)
 
     p = sub.add_parser("logins", help="show the app logins corner made (Uptime Kuma), or give it one")
-    p.add_argument("action", nargs="?", choices=["show", "set"], default="show",
-                   help="show (default), or set: give corner a login you made in the app yourself")
-    p.add_argument("app", nargs="?", choices=["kuma"], default="kuma", help="which app (only kuma for now)")
+    p.add_argument("words", nargs="*", metavar="show|set kuma",
+                   help="show (default) or set (give corner a login you made in the app yourself), "
+                        "and the app: kuma (the only one for now)")
     p.add_argument("--check", action="store_true", help="also check the saved login against the app")
     p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
     p.set_defaults(func=cmd_logins)
