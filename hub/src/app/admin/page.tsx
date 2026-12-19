@@ -1,14 +1,17 @@
 /**
  * /admin (T-023 step 2): for Jellyfin admins only. Which core and hub image
- * this is, the server's name, and every module with its state. Read-only:
- * updates come with T-027, themes with step 3.
+ * this is, the server's name, every module with its state (step 2), and the
+ * install's themes (step 3). Updates come with T-027.
  */
 import { notFound, redirect } from "next/navigation";
 import { adminView, imageVersion, STATE_LABELS } from "../../core/admin";
 import { hubState } from "../../core/hub";
 import { currentUser } from "../../core/session";
+import { getDb } from "../../core/db";
+import { activeThemeId, listThemes } from "../../core/theme-store";
 import { registry } from "../../generated/registry";
 import { TopBar } from "../topbar";
+import { Themes } from "./themes";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +38,9 @@ export default async function Admin() {
     );
   }
   const view = adminView(state.config, registry, image);
+  const db = getDb();
+  const themes = listThemes(db).map((e) => ({ builtin: e.builtin, theme: e.theme }));
+  const active = activeThemeId(db);
   return (
     <div className="shell">
       <TopBar siteName={view.site} user={user} current="admin" />
@@ -74,6 +80,11 @@ export default async function Admin() {
               </table>
             </div>
           )}
+        </section>
+        <section className="panel">
+          <h3>Themes</h3>
+          <p className="muted">The theme is the same for everyone on this server. Each person still picks light, dark or auto at the top.</p>
+          <Themes initial={themes} initialActive={active} />
         </section>
       </main>
       <footer className="footer muted">core {view.core} · hub {view.image}</footer>

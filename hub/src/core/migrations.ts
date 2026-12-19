@@ -34,4 +34,23 @@ export const CORE_MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS sessions_expires_at ON sessions (expires_at);
     `,
   },
+  {
+    module: "core",
+    version: 2,
+    name: "themes",
+    sql: `
+      -- Themes made or imported in /admin (T-023 step 3); built-in ones live in the image.
+      CREATE TABLE themes (
+        id          TEXT PRIMARY KEY,
+        json        TEXT NOT NULL,
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+      );
+      -- Install-wide hub settings, e.g. key 'theme' = the active theme's id.
+      CREATE TABLE settings (
+        key    TEXT PRIMARY KEY,
+        value  TEXT NOT NULL
+      );
+    `,
+  },
 ];

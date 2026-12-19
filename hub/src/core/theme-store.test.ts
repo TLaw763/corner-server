@@ -1,0 +1,101 @@
+import { DatabaseSync } from "node:sqlite";
+import { beforeEach, describe, expect, it } from "vitest";
+import { migrate } from "./db";
+import corner from "./themes/corner.json";
+import {
+  MAX_CUSTOM_THEMES,
+  activeTheme,
+  deleteTheme,
+  exportTheme,
+  getTheme,
+  listThemes,
+  saveTheme,
+  setActiveTheme,
+} from "./theme-store";
+
+let db: DatabaseSync;
+beforeEach(() => {
+  db = new DatabaseSync(":memory:");
+  migrate(db);
+});
+
+const mine = (id = "mine", name = "Mine", accent = "#aa3355") => {
+  const t = JSON.parse(JSON.stringify(corner));
+  t.id = id;
+  t.name = name;
+  t.light.accent = accent;
+  return t;
+};
+
+describe("theme store (T-023 step 3)", () => {
+  it("starts with the built-in default, active", () => {
+    expect(listThemes(db).map((e) => `${e.theme.id}:${e.builtin}`)).toEqual(["corner:true"]);
+    expect(activeTheme(db).id).toBe("corner");
+  });
+
+  it("saves a custom theme, lists it after the built-ins, and makes it active", () => {
+    const saved = saveTheme(db, mine());
+    expect(saved).toMatchObject({ ok: true, created: true });
+    saveTheme(db, mine("another", "Another"));
+    expect(listThemes(db).map((e) => e.theme.id)).toEqual(["corner", "another", "mine"]);
+    expect(setActiveTheme(db, "mine")).toBe(true);
+    expect(activeTheme(db).light.accent).toBe("#aa3355");
+  });
+
+  it("refuses a broken theme with its problems", () => {
+    const bad = mine();
+    bad.light.accent = "red; } body { display: none";
+    const out = saveTheme(db, bad);
+    expect(out).toMatchObject({ ok: false, status: 400 });
+    expect(out.ok ? [] : out.problems.join()).toContain("light.accent");
+  });
+
+  it("never replaces a built-in, and replaces a custom one only when asked", () => {
+    expect(saveTheme(db, mine("corner"))).toMatchObject({ ok: false, status: 409 });
+    saveTheme(db, mine());
+    expect(saveTheme(db, mine("mine", "Mine", "#000000"))).toMatchObject({ ok: false, status: 409 });
+    expect(saveTheme(db, mine("mine", "Mine 2", "#000000"), { replace: true })).toMatchObject({ ok: true, created: false });
+    expect(getTheme(db, "mine")?.theme).toMatchObject({ name: "Mine 2", light: { accent: "#000000" } });
+  });
+
+  it("caps the number of custom themes", () => {
+    for (let i = 0; i < MAX_CUSTOM_THEMES; i++) expect(saveTheme(db, mine(`t${i}`)).ok).toBe(true);
+    expect(saveTheme(db, mine("one-more"))).toMatchObject({ ok: false, status: 409 });
+    expect(saveTheme(db, mine("t0", "Edited"), { replace: true }).ok).toBe(true);   // editing still works
+  });
+
+  it("can't pick a theme that doesn't exist", () => {
+    expect(setActiveTheme(db, "nope")).toBe(false);
+    expect(activeTheme(db).id).toBe("corner");
+  });
+
+  it("deleting the active theme goes back to the default; built-ins can't be deleted", () => {
+    saveTheme(db, mine());
+    setActiveTheme(db, "mine");
+    expect(deleteTheme(db, "corner")).toBe("builtin");
+    expect(deleteTheme(db, "mine")).toBe("deleted");
+    expect(deleteTheme(db, "mine")).toBe("missing");
+    expect(activeTheme(db).id).toBe("corner");
+  });
+
+  it("a hand-edited row that no longer passes the check is ignored, never served", () => {
+    saveTheme(db, mine());
+    setActiveTheme(db, "mine");
+    db.prepare("UPDATE themes SET json = ? WHERE id = 'mine'").run(JSON.stringify({ ...mine(), font: "x; } * { color: red" }));
+    expect(activeTheme(db).id).toBe("corner");
+    expect(listThemes(db).map((e) => e.theme.id)).toEqual(["corner"]);
+    db.prepare("UPDATE themes SET json = 'not json' WHERE id = 'mine'").run();
+    expect(getTheme(db, "mine")).toBeNull();
+    // A row whose JSON names another id isn't found under either.
+    db.prepare("UPDATE themes SET json = ? WHERE id = 'mine'").run(JSON.stringify(mine("other")));
+    expect(getTheme(db, "mine")).toBeNull();
+  });
+
+  it("exports a file that imports back unchanged", () => {
+    saveTheme(db, mine());
+    const file = exportTheme(getTheme(db, "mine")!.theme);
+    deleteTheme(db, "mine");
+    expect(saveTheme(db, JSON.parse(file))).toMatchObject({ ok: true });
+    expect(exportTheme(getTheme(db, "mine")!.theme)).toBe(file);
+  });
+});

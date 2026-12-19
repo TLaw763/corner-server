@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILTIN_THEMES, COLOR_KEYS, activeTheme, isColor, parseTheme, themeCss, type Colors } from "./theme";
+import { BUILTIN_THEMES, COLOR_KEYS, defaultTheme, isColor, parseTheme, themeCss, type Colors } from "./theme";
 import corner from "./themes/corner.json";
 
 const clone = () => JSON.parse(JSON.stringify(corner));
@@ -17,7 +17,7 @@ function contrast(a: string, b: string): number {
 
 describe("themes (D-023)", () => {
   it("the default is the built-in corner theme", () => {
-    expect(activeTheme().id).toBe("corner");
+    expect(defaultTheme().id).toBe("corner");
     expect(BUILTIN_THEMES.map((t) => t.id)).toContain("corner");
   });
 
@@ -26,7 +26,7 @@ describe("themes (D-023)", () => {
   });
 
   it.each(["light", "dark"] as const)("corner %s text is readable (WCAG AA 4.5:1)", (mode) => {
-    const c: Colors = activeTheme()[mode];
+    const c: Colors = defaultTheme()[mode];
     for (const [fg, bg] of [["fg", "bg"], ["fg", "surface"], ["fg", "surface-2"], ["muted", "surface"], ["muted", "bg"],
                             ["accent-fg", "accent"], ["accent", "surface"]] as const) {
       expect(contrast(c[fg], c[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
@@ -79,7 +79,7 @@ describe("themes (D-023)", () => {
 
   it("CSS: light by default, dark by system, and the person's choice wins", () => {
     const css = themeCss();
-    const theme = activeTheme();
+    const theme = defaultTheme();
     expect(css).toContain(`--corner-bg: ${theme.light.bg};`);
     expect(css).toMatch(/@media \(prefers-color-scheme: dark\) \{\n  :root \{\n    --corner-bg: /);
     expect(css).toContain(`:root[data-mode="light"] {\n  color-scheme: light;`);
