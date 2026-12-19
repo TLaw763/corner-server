@@ -42,6 +42,20 @@ describe("requestHeaders", () => {
   });
 });
 
+describe("requestHeaders: the signed-in user (T-022)", () => {
+  const spoofed = new Headers({ "x-corner-user": "admin-id", "x-corner-user-name": "Mallory", "x-corner-admin": "1" });
+  it("drops a client's own X-Corner-* headers when nobody is signed in", () => {
+    const out = requestHeaders(spoofed, "/m/weather");
+    for (const name of ["x-corner-user", "x-corner-user-name", "x-corner-admin"]) expect(out.has(name)).toBe(false);
+  });
+  it("replaces them with the signed-in user's, names URI-encoded", () => {
+    const out = requestHeaders(spoofed, "/m/weather", { id: "abc123", name: "Zoë Smith", isAdmin: false });
+    expect(out.get("x-corner-user")).toBe("abc123");
+    expect(decodeURIComponent(out.get("x-corner-user-name")!)).toBe("Zoë Smith");
+    expect(out.get("x-corner-admin")).toBe("0");
+  });
+});
+
 describe("responseHeaders", () => {
   const upstream = new Headers([
     ["set-cookie", "a=1"],

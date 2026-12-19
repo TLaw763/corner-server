@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Hub smoke test (T-005, D-005 layer 1): start the built standalone hub with
-# each example site's hub.json and check what it shows and answers.
+# each example site's hub.json and check what it shows and answers, and the
+# sign-in (T-022) against scripts/fake-jellyfin.py.
 # Needs a finished `npm -w hub run build`. Run from anywhere.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,22 +10,45 @@ server=hub/.next/standalone/hub/server.js
 [[ -f $server ]] || { echo "no $server: run npm -w hub run build first"; exit 1; }
 
 tmp=$(mktemp -d)
-pid=""
-cleanup() { [[ -n $pid ]] && kill "$pid" 2>/dev/null; rm -rf "$tmp"; }
+pid="" jf_pid=""
+cleanup() {
+  if [[ -n $pid ]]; then kill "$pid" 2>/dev/null || true; fi
+  if [[ -n $jf_pid ]]; then kill "$jf_pid" 2>/dev/null || true; fi
+  rm -rf "$tmp"
+}
 trap cleanup EXIT
 fail=0
-port=3099
+port=3099 jf_port=18196
+jar=$tmp/cookies
 
 check() {  # check <message> <command…>
   local msg=$1; shift
   if "$@"; then echo "ok:   $msg"; else echo "FAIL: $msg"; fail=1; fi
 }
-status() { curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$1"; }
-body() { curl -s "http://127.0.0.1:$port$1"; }
+# Signed in (cookie jar) unless asked otherwise: anon_status / anon_body.
+status() { curl -s -b "$jar" -o /dev/null -w '%{http_code}' "${@:2}" "http://127.0.0.1:$port$1"; }
+body() { curl -s -b "$jar" "${@:2}" "http://127.0.0.1:$port$1"; }
+anon_status() { curl -s -o /dev/null -w '%{http_code}' "${@:2}" "http://127.0.0.1:$port$1"; }
+anon_body() { curl -s "${@:2}" "http://127.0.0.1:$port$1"; }
+sign_in() {  # sign_in <user> <password> [jar]: prints the status
+  curl -s -c "${3:-$jar}" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+    -d "{\"username\":\"$1\",\"password\":\"$2\"}" "http://127.0.0.1:$port/api/auth/login"
+}
+
+for p in $port $jf_port; do
+  if curl -s -o /dev/null "http://127.0.0.1:$p/"; then echo "port $p is already in use: stop what runs there first"; exit 1; fi
+done
+PORT=$jf_port python3 -I scripts/fake-jellyfin.py &
+jf_pid=$!
+for _ in $(seq 1 50); do
+  if curl -s -o /dev/null "http://127.0.0.1:$jf_port/System/Info/Public"; then break; fi
+  sleep 0.1
+done
 
 start() {  # start <hub.json path>
   [[ -n $pid ]] && { kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }
-  HUB_CONFIG=$1 PORT=$port HOSTNAME=127.0.0.1 NEXT_TELEMETRY_DISABLED=1 node "$server" >"$tmp/server.log" 2>&1 &
+  HUB_CONFIG=$1 HUB_STATE=$tmp/state JELLYFIN_URL=http://127.0.0.1:$jf_port \
+    PORT=$port HOSTNAME=127.0.0.1 NEXT_TELEMETRY_DISABLED=1 node "$server" >"$tmp/server.log" 2>&1 &
   pid=$!
   for _ in $(seq 1 50); do
     [[ $(status /api/health) =~ ^(200|503)$ ]] && return 0
@@ -37,20 +61,40 @@ for site in two-modules minimal; do
   cli/bin/corner render --site "sites/examples/$site/site.toml" --out "$tmp/$site" >/dev/null
 done
 
-echo "== two-modules"
+echo "== two-modules: sign-in (T-022)"
 start "$tmp/two-modules/hub/hub.json"
+check "home without a session → redirect to /login" grep -qi '^location: /login' <<<"$(curl -s -o /dev/null -D - "http://127.0.0.1:$port/" | tr -d '\r')"
+check "sign-in page has the form" grep -q 'data-testid="login-form"' <<<"$(anon_body /login)"
+check "built-in module API without a session → 401" test "$(anon_status /api/m/example-web/ping)" = 401
+check "/api/auth/me without a session → 401" test "$(anon_status /api/auth/me)" = 401
+check "health stays open" test "$(anon_status /api/health)" = 200
+check "theme.css stays open" test "$(anon_status /api/theme.css)" = 200
+check "wrong password → 401" test "$(sign_in ci wrong "$tmp/nojar")" = 401
+check "sign-in that isn't JSON → 415" test "$(anon_status /api/auth/login -X POST -d 'username=ci&password=ci-pass')" = 415
+for _ in 1 2 3 4 5; do sign_in nobody wrong "$tmp/nojar" >/dev/null; done
+check "6th wrong password in a row → 429" test "$(sign_in nobody wrong "$tmp/nojar")" = 429
+check "another user isn't slowed down by it" test "$(sign_in viewer viewer-pass "$tmp/viewer")" = 200
+check "right password → 200" test "$(sign_in ci ci-pass)" = 200
+check "cookie is httpOnly and SameSite=Lax" grep -q '#HttpOnly_127.0.0.1' "$jar"
+check "state folder has hub.db and an owner-only session.key" test -f "$tmp/state/hub.db" -a "$(stat -c %a "$tmp/state/session.key")" = 600
+check "/api/auth/me → the admin user" grep -q '"name":"ci","isAdmin":true' <<<"$(body /api/auth/me)"
+check "a viewer isn't an admin" grep -q '"isAdmin":false' <<<"$(curl -s -b "$tmp/viewer" "http://127.0.0.1:$port/api/auth/me")"
+check "a forged cookie → 401" test "$(curl -s -o /dev/null -w '%{http_code}' -b "corner_session=$(printf 'a%.0s' {1..64})" "http://127.0.0.1:$port/api/auth/me")" = 401
+
+echo "== two-modules"
 home=$(body /)
 check "home shows the example-web panel with its greeting" grep -q 'Welcome \$USER<!-- --> from <!-- -->Sam&#x27;s corner \$HOME' <<<"$home"
 check "home shows the site name" grep -q "<h1>Sam&#x27;s corner \$HOME</h1>" <<<"$home"
 check "GET /api/m/example-web/ping → 200 with the port setting" grep -q '"port":8090' <<<"$(body /api/m/example-web/ping)"
 check "route params: echo/hello → hello" grep -q '"word":"hello"' <<<"$(body /api/m/example-web/echo/hello)"
-check "POST to a GET route → 405" test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$port/api/m/example-web/ping")" = 405
+check "POST to a GET route → 405" test "$(status /api/m/example-web/ping -X POST)" = 405
 check "unknown route of an enabled module → 404" test "$(status /api/m/example-web/nope)" = 404
 check "module without a hub part → 404" test "$(status /api/m/example-worker/x)" = 404
 check "health lists example-web" grep -q '"modules":\["example-web"\]' <<<"$(body /api/health)"
 
 echo "== minimal (example-web on, worker off)"
 start "$tmp/minimal/hub/hub.json"
+check "the session survives a hub restart" test "$(status /api/auth/me)" = 200
 check "home shows example-web with its default greeting" grep -q 'Hello<!-- --> from <!-- -->Minimal' <<<"$(body /)"
 
 echo "== a panel that throws"
@@ -73,5 +117,28 @@ python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d["modules"]=[m for
 start "$tmp/off.json"
 check "panel hidden" bash -c '! grep -q "data-module=\"example-web\"" <<<"$1"' _ "$(body /)"
 check "its API → 404" test "$(status /api/m/example-web/ping)" = 404
+
+echo "== sign out"
+start "$tmp/two-modules/hub/hub.json"
+cp "$jar" "$tmp/old-jar"
+check "sign out → 303 to /login" grep -qi '^location: /login' <<<"$(curl -s -b "$jar" -c "$jar" -o /dev/null -D - -X POST "http://127.0.0.1:$port/api/auth/logout" | tr -d '\r')"
+check "the old cookie no longer works (ended on the server)" test "$(curl -s -b "$tmp/old-jar" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/auth/me")" = 401
+
+echo "== Jellyfin's wizard not done"
+kill "$jf_pid"; wait "$jf_pid" 2>/dev/null || true
+FAKE_JF_WIZARD=0 PORT=$jf_port python3 -I scripts/fake-jellyfin.py &
+jf_pid=$!
+sleep 0.5
+check "sign-in page says to finish Jellyfin's setup" grep -q 'data-testid="jellyfin-setup-needed"' <<<"$(anon_body /login)"
+kill "$jf_pid"; wait "$jf_pid" 2>/dev/null || true; jf_pid=""
+check "Jellyfin down: sign-in page says so" grep -q 'data-testid="jellyfin-unreachable"' <<<"$(anon_body /login)"
+check "Jellyfin down: sign-in → 502" test "$(sign_in ci ci-pass "$tmp/nojar")" = 502
+
+echo "== state folder can't be written"
+kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; pid=""
+mkdir "$tmp/ro" && chmod 500 "$tmp/ro"
+if HUB_CONFIG=$tmp/two-modules/hub/hub.json HUB_STATE=$tmp/ro/state PORT=$port HOSTNAME=127.0.0.1 timeout 20 node "$server" >"$tmp/ro.log" 2>&1; then rc=0; else rc=$?; fi
+check "hub stops (exit $rc) instead of serving without a database" test "$rc" = 1
+check "and says why" grep -q "hub can't start: its database" "$tmp/ro.log"
 
 exit "$fail"

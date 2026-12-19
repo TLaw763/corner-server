@@ -11,8 +11,12 @@ From the repo root (an npm workspace, so module code outside `hub/` resolves its
 ```bash
 npm install
 cli/bin/corner render --site sites/examples/two-modules/site.toml --out /tmp/corner-example
-HUB_CONFIG=/tmp/corner-example/hub/hub.json npm -w hub run dev    # http://localhost:3080
+PORT=18196 python3 -I scripts/fake-jellyfin.py &    # sign in as ci / ci-pass (admin) or viewer / viewer-pass
+HUB_CONFIG=/tmp/corner-example/hub/hub.json HUB_STATE=/tmp/corner-example/state \
+  JELLYFIN_URL=http://127.0.0.1:18196 npm -w hub run dev    # http://localhost:3080
 ```
+
+Sign-in (T-022): Jellyfin accounts, from `JELLYFIN_URL` (default `http://jellyfin:8096`, the compose service). The hub keeps its database and session key in `HUB_STATE` (default `/state`); it stops at start if that folder can't be written. `/api/health` and `/api/theme.css` work without signing in; everything else of the hub's own needs a session.
 
 | What | Command (repo root) |
 |---|---|
@@ -43,4 +47,4 @@ A module installed at runtime (`corner module install`) runs in its own containe
 
 The hub can reach a plugin by its service name once the hub itself runs in the same compose project (Phase 1); until then, test against a published port as the script does.
 
-Not here yet: login, admin, hub database, Clarence's old device paths (`api_aliases`), installing plugins from the hub (Store).
+Not here yet: admin, session gating for plugins (T-031), Clarence's old device paths (`api_aliases`), installing plugins from the hub (Store).

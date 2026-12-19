@@ -1,6 +1,6 @@
 # Slice plan: T-022 hub login with Jellyfin, sessions, database
 
-> Draft 2026-12-19, waiting for the owner's OK. Phase 1 slice 3 ([Phase 1 plan](01-core-media-plan.md)). The owner said yes to building it on 2026-12-19 ("you have my yes here as well"); this plan is the detail.
+> Approved 2026-12-19, owner: "build the login". Phase 1 slice 3 ([Phase 1 plan](01-core-media-plan.md)). See **As built** at the end for what differs.
 
 - **Tracker item / phase:** T-022 · Phase 1
 - **Decisions it depends on:** D-001 (Next.js + `node:sqlite`), D-003 (data in `/srv/corner`), D-010 (keep Clarence's API paths and DB tables), T-017 (the hub sees only its own folder). All Accepted.
@@ -53,3 +53,10 @@ Revert the PR and release. The `apps/hub` folder can stay or be deleted; nothing
 
 ## Out of scope
 Seerr user matching (T-025, the column stays empty until then). Hub look and the admin page (T-023). HTTPS (later, with Tailscale). Users made in the hub (Jellyfin stays the place for accounts).
+
+## As built (2026-12-19)
+- **Plugins aren't gated by a session.** The plan said plugin pages and APIs need one. They can't yet: a plugin's panel is a sandboxed frame (opaque origin), so its own requests (fetch, images, scripts, links) don't carry the hub's cookie, and the cookie can't be `SameSite=None` without HTTPS. Requiring a session would break every plugin panel. Built instead: the user headers are added when the cookie came along and always stripped from clients; the plugin guide says plugins must not rely on them. Gating plugins properly (a per-frame token) is **T-031**. Hub pages and built-in module APIs do need a session.
+- **Failure limit per username and overall, not per address.** The hub has no proxy in front, so it can't see a client's real address (`X-Forwarded-For` is whatever the client sends). 5 failures per username, 50 overall, within 10 minutes; then 30 s waits.
+- Migrations run once at start from `hub/src/instrumentation-node.ts`; a failure stops the hub with one line (`hub can't start: its database …`).
+- No CLI change was needed: `corner up` already makes missing mount folders under the install's folders, so `apps/hub` is made as the user.
+- The hub ends the Jellyfin session its sign-in creates (`/Sessions/Logout`), so Jellyfin doesn't collect one "device" per sign-in.

@@ -17,8 +17,15 @@ services:
       - /app/hub/.next/cache
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    # As the install's user, so its state folder belongs to them (T-022).
+    user: "${CORNER_UID}:${CORNER_GID}"
+    environment:
+      JELLYFIN_URL: http://jellyfin:8096
+      TZ: ${CORNER_TZ}
     volumes:
       - ${CORNER_RENDERED}/hub:/data:ro
+      # The hub's database and session key; its only writable folder (T-017, T-022).
+      - ${CORNER_DATA}/apps/hub:/state
     ports:
       - "${CORNER_CORE__HUB_PORT}:3080"
 

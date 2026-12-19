@@ -52,8 +52,12 @@ check(set(minimal) == {"example-web"} | CORE, f"minimal runs example-web and the
 hub = two.get("hub", {})
 check(hub.get("read_only") is True, "hub runs with a read-only root filesystem")
 mounts = {v.get("target"): v for v in hub.get("volumes", [])}
-check(set(mounts) == {"/data"} and mounts["/data"].get("read_only") is True and mounts["/data"]["source"].endswith("/hub"),
-      f"hub mounts only the rendered hub/ folder, read-only ({sorted(mounts)})")
+check(set(mounts) == {"/data", "/state"} and mounts["/data"].get("read_only") is True and mounts["/data"]["source"].endswith("/hub"),
+      f"hub mounts only the rendered hub/ folder read-only, plus its state ({sorted(mounts)})")
+check(mounts.get("/state", {}).get("source", "").endswith("/apps/hub") and not mounts["/state"].get("read_only"),
+      "hub's state is its own apps/hub folder, writable (T-022)")
+check(str(hub.get("user", "")).count(":") == 1 and not str(hub.get("user")).startswith("0:"), f"hub runs as the install's user ({hub.get('user')!r})")
+check((hub.get("environment") or {}).get("JELLYFIN_URL") == "http://jellyfin:8096", "hub reaches Jellyfin by service name")
 check(hub.get("image", "").startswith("ghcr.io/tlaw763/corner-hub:"), f"hub image from GHCR ({hub.get('image')!r})")
 check(any(str(p.get("published")) == "80" and p.get("target") == 3080 for p in hub.get("ports", [])), "hub on port 80")
 images = {name: s.get("image", "") for name, s in two.items() if name in CORE}

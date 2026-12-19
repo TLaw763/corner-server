@@ -1,6 +1,7 @@
 import { dispatch, notFound } from "../../../../../core/dispatch";
 import { hubState } from "../../../../../core/hub";
 import { findService, proxyApi } from "../../../../../core/service";
+import { unauthorized, userFromRequest } from "../../../../../core/session";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,11 @@ async function handle(request: Request, { params }: Context): Promise<Response> 
   const state = hubState();
   if (!state.ok) return notFound(state.reason);
   const service = findService(state.services, module);
-  if (service) return proxyApi(request, service);
+  const user = userFromRequest(request);
+  // Plugins: the user goes along when the browser sent the cookie, but a
+  // session isn't required yet (their sandboxed frames can't send it; T-031).
+  if (service) return proxyApi(request, service, user);
+  if (!user) return unauthorized();
   // Built-in modules declare GET…DELETE only; answer HEAD and OPTIONS as Next would.
   if (request.method === "HEAD") {
     const res = await dispatch(new Request(request.url, { headers: request.headers }), state.active, module, path);
