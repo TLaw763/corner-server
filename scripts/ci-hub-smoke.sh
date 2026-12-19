@@ -69,6 +69,9 @@ check "built-in module API without a session → 401" test "$(anon_status /api/m
 check "/api/auth/me without a session → 401" test "$(anon_status /api/auth/me)" = 401
 check "health stays open" test "$(anon_status /api/health)" = 200
 check "theme.css stays open" test "$(anon_status /api/theme.css)" = 200
+check "theme.css has light, dark and the person's choice (D-023)" bash -c 'grep -q "prefers-color-scheme: dark" <<<"$1" && grep -q ":root\[data-mode=\"dark\"\]" <<<"$1" && grep -q -- "--corner-surface:" <<<"$1"' _ "$(curl -s "http://127.0.0.1:$port/api/theme.css")"
+check "corner_mode=dark → <html data-mode=\"dark\">" grep -q '<html lang="en" data-mode="dark"' <<<"$(curl -s -b corner_mode=dark "http://127.0.0.1:$port/login")"
+check "an unknown corner_mode is ignored (auto)" bash -c '! grep -q "data-mode=" <<<"$1"' _ "$(curl -s -b 'corner_mode="><script>' "http://127.0.0.1:$port/login")"
 check "wrong password → 401" test "$(sign_in ci wrong "$tmp/nojar")" = 401
 check "sign-in that isn't JSON → 415" test "$(anon_status /api/auth/login -X POST -d 'username=ci&password=ci-pass')" = 415
 for _ in 1 2; do sign_in nobody wrong "$tmp/nojar" >/dev/null; done
@@ -90,6 +93,9 @@ echo "== two-modules"
 home=$(body /)
 check "home shows the example-web panel with its greeting" grep -q 'Welcome \$USER<!-- --> from <!-- -->Sam&#x27;s corner \$HOME' <<<"$home"
 check "home shows the site name" grep -q "<h1>Sam&#x27;s corner \$HOME</h1>" <<<"$home"
+check "home has the top bar, the dock and the deck (D-023)" bash -c 'grep -q "data-testid=\"topbar\"" <<<"$1" && grep -q "data-testid=\"dock\"" <<<"$1" && grep -q "data-testid=\"deck\"" <<<"$1"' _ "$home"
+check "the dock has example-web, marked as shown" grep -q 'href="/?m=example-web"[^>]*aria-current="page"' <<<"$home"
+check "the appearance switch is there" grep -q 'data-testid="mode-toggle"' <<<"$home"
 check "GET /api/m/example-web/ping → 200 with the port setting" grep -q '"port":8090' <<<"$(body /api/m/example-web/ping)"
 check "route params: echo/hello → hello" grep -q '"word":"hello"' <<<"$(body /api/m/example-web/echo/hello)"
 check "POST to a GET route → 405" test "$(status /api/m/example-web/ping -X POST)" = 405

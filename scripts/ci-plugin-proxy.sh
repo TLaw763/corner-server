@@ -99,8 +99,9 @@ signed=$(curl -s -c "$jar" -o /dev/null -w '%{http_code}' -H 'Content-Type: appl
 
 echo "== panel and pages"
 home=$(body /)
-check "home frames the plugin panel, sandboxed" grep -q '<iframe[^>]*src="/m/example-plugin/panel"[^>]*sandbox="allow-scripts allow-forms allow-popups"' <<<"$home"
-check "home still shows the built-in panel" grep -q 'data-module="example-web"' <<<"$home"
+check "the dock lists the built-in module and the plugin" bash -c 'grep -q "href=\"/?m=example-web\"" <<<"$1" && grep -q "href=\"/?m=example-plugin\"" <<<"$1"' _ "$home"
+check "the plugin's page frames its panel, sandboxed" grep -q '<iframe[^>]*src="/m/example-plugin/panel"[^>]*sandbox="allow-scripts allow-forms allow-popups"' <<<"$(body '/?m=example-plugin')"
+check "the built-in module's page shows its panel" grep -q 'data-module="example-web"' <<<"$(body '/?m=example-web')"
 check "home links the theme" grep -q 'href="/api/theme.css"' <<<"$home"
 check "theme.css has the tokens" grep -q -- '--corner-accent' <<<"$(body /api/theme.css)"
 panel_headers=$(headers /m/example-plugin/panel)

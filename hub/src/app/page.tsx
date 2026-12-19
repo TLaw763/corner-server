@@ -1,16 +1,17 @@
 import { redirect } from "next/navigation";
 import { hubState } from "../core/hub";
 import { currentUser } from "../core/session";
-import type { Panel, Settings } from "../core/module";
-import type { HubJsonModule, ServicePanel } from "../core/config";
+import { buildDock, pickItem, type DeckPanel } from "../core/deck";
+import type { Settings } from "../core/module";
 import { PluginFrame } from "./frame";
+import { TopBar } from "./topbar";
 
 /** One panel failing must not take the page down; it shows a small notice instead. */
-async function renderPanel(moduleId: string, panel: Panel, settings: Settings, site: { name: string }) {
+async function renderPanel(item: DeckPanel & { kind: "builtin" }, settings: Settings, site: { name: string }) {
   try {
-    return await panel.render({ settings, site });
+    return await item.panel.render({ settings, site });
   } catch (err) {
-    console.error(`panel ${moduleId}/${panel.id} failed:`, err);
+    console.error(`panel ${item.meta.id}/${item.panel.id} failed:`, err);
     return <p className="notice" data-testid="panel-error">This panel couldn&apos;t load.</p>;
   }
 }
@@ -18,62 +19,71 @@ async function renderPanel(moduleId: string, panel: Panel, settings: Settings, s
 // hub.json can change at any time (`corner render`), so never prerender.
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ m?: string | string[] }> }) {
   const user = await currentUser();
   if (!user) redirect("/login");
   const state = hubState();
   if (!state.ok) {
     return (
-      <main>
-        <h1>corner hub</h1>
-        <div className="notice" data-testid="setup-needed">
-          <p><strong>This hub has no setup yet.</strong> {state.reason}.</p>
-          <p>On the server, run <code>corner render</code>; this page picks it up on the next reload.</p>
-        </div>
-      </main>
+      <div className="shell">
+        <TopBar siteName="corner hub" user={user} />
+        <main className="deck">
+          <div className="notice" data-testid="setup-needed">
+            <p><strong>This hub has no setup yet.</strong> {state.reason}.</p>
+            <p>On the server, run <code>corner render</code>; this page picks it up on the next reload.</p>
+          </div>
+        </main>
+      </div>
     );
   }
   const { config, active, services, missing } = state;
-  // hub.json order (dependency order), built-in and plugin panels mixed.
-  type Item = { meta: HubJsonModule; panel: Panel; service?: undefined } | { meta: HubJsonModule; service: ServicePanel; panel?: undefined };
-  const items: Item[] = [];
-  for (const meta of config.modules) {
-    const builtin = active.find((m) => m.meta.id === meta.id);
-    for (const panel of builtin?.hub.panels ?? []) items.push({ meta, panel });
-    const plugin = services.find((s) => s.meta.id === meta.id);
-    for (const service of plugin?.panels ?? []) items.push({ meta, service });
-  }
+  const dock = buildDock(config, active, services);
+  const current = pickItem(dock, (await searchParams).m);
   return (
-    <main>
-      <header className="topbar">
-        <h1>{config.site.name}</h1>
-        <form method="post" action="/api/auth/logout">
-          <span className="muted" data-testid="signed-in-as">{user.name}{user.isAdmin ? " (admin)" : ""}</span>{" "}
-          <button type="submit">Sign out</button>
-        </form>
-      </header>
-      {items.length === 0 && <p className="muted">No module with a hub panel is turned on.</p>}
-      <section className="panels">
-        {await Promise.all(
-          items.map(async ({ meta, panel, service }) =>
-            service ? (
-              <article className="panel" key={`${meta.id}/${service.id}`} data-module={meta.id} data-mode="service">
-                <h2>{service.title}</h2>
-                <PluginFrame src={`/m/${encodeURIComponent(meta.id)}${service.path}`} title={service.title} />
-              </article>
-            ) : (
-              <article className="panel" key={`${meta.id}/${panel.id}`} data-module={meta.id}>
-                <h2>{panel.title}</h2>
-                {await renderPanel(meta.id, panel, meta.settings, config.site)}
-              </article>
-            ),
-          ),
-        )}
-      </section>
-      {missing.length > 0 && (
-        <p className="muted">Turned on but not in this hub version: {missing.join(", ")}. An update may add them.</p>
+    <div className="shell">
+      <TopBar siteName={config.site.name} user={user} />
+      {dock.length > 0 && (
+        <nav className="dock" aria-label="Modules" data-testid="dock">
+          {dock.map((item) => (
+            <a key={item.id} href={`/?m=${encodeURIComponent(item.id)}`} className="dock-item"
+               aria-current={item.id === current?.id ? "page" : undefined} data-dock={item.id}>
+              <span className="dock-mark" aria-hidden="true">{item.name.charAt(0).toUpperCase()}</span>
+              <span>{item.name}</span>
+            </a>
+          ))}
+        </nav>
       )}
-      <p className="muted">core {config.core}</p>
-    </main>
+      <main className="deck" data-testid="deck">
+        {!current && (
+          <div className="empty" data-testid="dock-empty">
+            <p><strong>Nothing to show yet.</strong></p>
+            <p className="muted">Modules you turn on for this server (series, movies, …) show up here, each with its own place in the dock.</p>
+          </div>
+        )}
+        {current && (
+          <section className="panels">
+            {await Promise.all(
+              current.panels.map(async (item) =>
+                item.kind === "service" ? (
+                  <article className="panel" key={`${item.meta.id}/${item.panel.id}`} data-module={item.meta.id} data-mode="service">
+                    <h2>{item.panel.title}</h2>
+                    <PluginFrame src={`/m/${encodeURIComponent(item.meta.id)}${item.panel.path}`} title={item.panel.title} />
+                  </article>
+                ) : (
+                  <article className="panel" key={`${item.meta.id}/${item.panel.id}`} data-module={item.meta.id}>
+                    <h2>{item.panel.title}</h2>
+                    {await renderPanel(item, item.meta.settings, config.site)}
+                  </article>
+                ),
+              ),
+            )}
+          </section>
+        )}
+        {missing.length > 0 && (
+          <p className="muted">Turned on but not in this hub version: {missing.join(", ")}. An update may add them.</p>
+        )}
+      </main>
+      <footer className="footer muted">core {config.core}</footer>
+    </div>
   );
 }
