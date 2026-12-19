@@ -2,24 +2,24 @@
 
 > One screen. The assistant updates it whenever the state changes. Details live in the linked files.
 
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-20
 
 | | |
 |---|---|
 | **Project** | corner-server: a modular base for home entertainment servers like Clarence; core + per-household modules, one repo, updates to every install |
-| **Status** | brook runs Debian 13 + host setup; `corner` CLI, hub, plugins, core services (T-020 `1005cdf`) and storage (T-021 `8e71f91`) merged; core services up on brook (hub rc.2, Kuma set up by `corner up`, T-033); storage + Samba share done (T-021) |
+| **Status** | brook runs Debian 13 + host setup; `corner` CLI, hub, plugins, core services (T-020 `1005cdf`) and storage (T-021 `8e71f91`) merged; core services up on brook (hub rc.3: admin page, themes, Clarence theme active; T-023 done); storage + Samba share done (T-021) |
 | **Phase** | Phase 1: Core + media on brook ([roadmap](docs/roadmap.md)); Phase 0 accepted 2026-12-17 ([gate](docs/phases/00-phase-gate.md)) |
 | **Stack** | Next.js 16 hub + `node:sqlite`, Docker Compose profiles, `corner` CLI in Python stdlib (D-001) |
 | **Runs on / hosting** | Debian 13 iMacs with Docker; releases = tags, code and hub image public on GitHub, no licence (D-008, D-021); manual update button (D-002, D-013) |
 | **Repo** | https://github.com/TLaw763/corner-server (public since 2026-12-19, no licence) |
 
 ## In flight
-- No PRs open. T-033 (Kuma ready) merged 2026-12-19 as `8b4a9be` + `8500260` and running on brook.
+- T-024 `series` + `movies` (plan approved 2026-12-20, D-024, D-025): PR A setup steps next.
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. T-023 hub look + admin skeleton (slice plan first)
-2. Owner: change the Kuma password, `corner logins set kuma` again
-3. T-018 Actions off Node 20 (any time)
+1. T-024 PRs A–D
+2. T-025 `downloads` module (needs T-024)
+3. Owner: change the Kuma password, `corner logins set kuma` again
 
 ## Waiting on the owner (at home)
 - T-012: Wi-Fi → NetworkManager on brook once a network cable is there
