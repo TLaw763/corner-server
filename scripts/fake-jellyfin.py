@@ -39,6 +39,16 @@ ITEMS = {
                 "ProviderIds": {"Tmdb": "95396"}, "ImageTags": {"Primary": "t1"}}],
     "Movie": [{"Id": "fedcba9876543210fedcba9876543210", "Name": "Home video", "ProductionYear": 2019}],
 }
+# Home (T-035): ci is halfway through Severance S1E1, S1E2 is next; the
+# viewer has watched nothing. Latest is an array, as in Jellyfin 10.11.
+EPISODE_1 = {"Id": "11111111111111111111111111111111", "Name": "Good News About Hell", "Type": "Episode",
+             "SeriesId": SEVERANCE_ID, "SeriesName": "Severance", "SeriesPrimaryImageTag": "t1",
+             "ParentIndexNumber": 1, "IndexNumber": 1, "UserData": {"PlayedPercentage": 30.2}}
+EPISODE_2 = {"Id": "22222222222222222222222222222222", "Name": "Half Loop", "Type": "Episode",
+             "SeriesId": SEVERANCE_ID, "SeriesName": "Severance", "SeriesPrimaryImageTag": "t1",
+             "ParentIndexNumber": 1, "IndexNumber": 2, "UserData": {}}
+HOME = {"/UserItems/Resume": {"id-ci": [EPISODE_1]},
+        "/Shows/NextUp": {"id-ci": [EPISODE_2]}}
 SEVERANCE = {"title": "Severance", "year": 2022, "tmdbId": 95396, "network": "Apple TV", "runtime": 49,
              "status": "continuing", "overview": "Mark leads a team of office workers.", "genres": ["Drama"],
              "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}, {"seasonNumber": 2}],
@@ -49,6 +59,8 @@ DUNE = {"title": "Dune", "year": 2021, "tmdbId": 438631, "studio": "Legendary Pi
         "images": [{"coverType": "poster", "remoteUrl": "https://image.tmdb.org/t/p/original/d5.jpg"}]}
 # Seerr and the queues (T-025). Media status: 2 pending, 3 processing, 4 partly, 5 available.
 SEERR_KEY = "fake-seerr-key"
+REQUESTS = []   # made through POST /api/v1/request, newest last (Home's "Your requests", T-035)
+TITLES = {95396: "Severance", 225171: "Pluribus", 438631: "Dune"}
 SEERR_USERS = [{"id": 1, "jellyfinUserId": "id-ci", "permissions": 2}]
 SEERR_MEDIA = {
     ("tv", 95396): {"status": 4, "seasons": [{"seasonNumber": 1, "status": 5}], "requests": []},
@@ -100,12 +112,30 @@ class Handler(BaseHTTPRequestHandler):
     def media(self, path, query):
         """The T-024 calls; None when the path isn't one of them."""
         arg = lambda name: (query.get(name) or [""])[0]
+        if path in HOME or path == "/Items/Latest":
+            if token_of(self) != JF_KEY:
+                return self.send(401, None)
+            if not arg("userId"):
+                return self.send(400, {})
+            if path == "/Items/Latest":
+                if arg("userId") != "id-ci":
+                    return self.send(200, [])
+                wanted = arg("includeItemTypes").split(",")
+                latest = ([ITEMS["Series"][0] | {"Type": "Series"}] if "Episode" in wanted else []) + \
+                         ([ITEMS["Movie"][0] | {"Type": "Movie"}] if "Movie" in wanted else [])
+                return self.send(200, latest)
+            items = HOME[path].get(arg("userId"), [])
+            return self.send(200, {"Items": items, "TotalRecordCount": len(items)})
         if path == "/Items" or path.startswith("/Items/"):
             if token_of(self) != JF_KEY:
                 return self.send(401, None)
             if path == "/Items":
                 if not arg("userId"):
                     return self.send(400, {})
+                if arg("ids"):
+                    ids = arg("ids").split(",")
+                    items = [i for group in ITEMS.values() for i in group if i["Id"] in ids]
+                    return self.send(200, {"Items": items, "TotalRecordCount": len(items)})
                 items = [i for t in arg("IncludeItemTypes").split(",") for i in ITEMS.get(t, [])]
                 return self.send(200, {"Items": items, "TotalRecordCount": len(items)})
             parts = path.split("/")
@@ -172,7 +202,17 @@ class Handler(BaseHTTPRequestHandler):
                 media["requests"].append({"status": status, "seasons": [{"seasonNumber": n} for n in seasons]})
             if media["status"] < 3:
                 media["status"] = 3 if approved else 2
-            return self.send(201, {"id": len(media["requests"]) + 1, "status": status})
+            made = {"id": len(REQUESTS) + 1, "status": status, "requestedBy": {"id": as_user["id"]},
+                    "media": {"tmdbId": key[1], "mediaType": key[0], "status": media["status"]},
+                    "seasons": [{"seasonNumber": n} for n in seasons] if key[0] == "tv" else []}
+            REQUESTS.append(made)
+            return self.send(201, {"id": made["id"], "status": status})
+        if method == "GET" and path == "/api/v1/request":
+            query = parse_qs(urlparse(self.path).query)
+            by = (query.get("requestedBy") or [""])[0]
+            mine = [r for r in reversed(REQUESTS) if not by or str(r["requestedBy"]["id"]) == by]
+            take = int((query.get("take") or ["20"])[0])
+            return self.send(200, {"pageInfo": {"results": len(mine)}, "results": mine[:take]})
         if method == "GET" and path == "/api/v1/media":
             results = [{"tmdbId": k[1], "mediaType": k[0], "status": m["status"]} for k, m in SEERR_MEDIA.items()]
             return self.send(200, {"pageInfo": {"results": len(results)}, "results": results})
@@ -181,7 +221,7 @@ class Handler(BaseHTTPRequestHandler):
             kind, tmdb = parts[3], int(parts[4])
             if (kind == "tv" and tmdb not in SEERR_TV_SEASONS) or (kind == "movie" and tmdb not in SEERR_MOVIES):
                 return self.send(404, {"message": "Unable to retrieve media."})
-            out = {"id": tmdb}
+            out = {"id": tmdb, ("name" if kind == "tv" else "title"): TITLES.get(tmdb, f"Title {tmdb}")}
             if kind == "tv":
                 out["seasons"] = SEERR_TV_SEASONS[tmdb]
             if (kind, tmdb) in SEERR_MEDIA:
@@ -208,7 +248,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.seerr("GET", url.path, {})
         if url.path in ("/api/v3/queue", "/api/v3/history"):
             return self.arr_activity(url.path)
-        if url.path.startswith(("/Items", "/api/v3/")):
+        if url.path.startswith(("/Items", "/UserItems/", "/Shows/", "/api/v3/")):
             return self.media(url.path, parse_qs(url.query))
         if self.path == "/System/Info/Public":
             self.send(200, {"ServerName": "fake", "StartupWizardCompleted": os.environ.get("FAKE_JF_WIZARD", "1") == "1"})

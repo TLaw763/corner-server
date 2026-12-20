@@ -14,7 +14,7 @@ import { KIND_OF, MediaError, MEDIA_TIMEOUT_MS, type MediaEnv, type MediaKind, t
 
 // ---------- statuses ----------
 
-export type StatusKind = "available" | "partly" | "downloading" | "requested" | "waiting";
+export type StatusKind = "available" | "partly" | "downloading" | "requested" | "waiting" | "declined";
 export interface MediaStatus {
   kind: StatusKind;
   label: string;
@@ -113,6 +113,19 @@ const seerrMessage = (data: unknown) => {
   return typeof m === "string" && m.trim() ? m.trim().slice(0, 300) : null;
 };
 
+/** The person's Seerr user id by their Jellyfin id, or null if Seerr doesn't know them. Reads only. */
+export async function findSeerrUser(env: MediaEnv, user: User): Promise<number | null> {
+  const want = normId(user.id);
+  if (!want) return null;
+  const list = await seerr(env, "GET", "/user?take=1000");
+  if (list.status === 403) throw new MediaError("no_key", "Seerr");
+  if (list.status !== 200) throw new MediaError("bad_response", "Seerr");
+  const results = (list.data as { results?: unknown })?.results;
+  const found = Array.isArray(results) ? results.find((u) => normId((u as { jellyfinUserId?: unknown })?.jellyfinUserId) === want) : null;
+  const id = (found as { id?: unknown } | null | undefined)?.id;
+  return Number.isInteger(id) ? (id as number) : null;
+}
+
 /**
  * The person's Seerr user id, by their Jellyfin id. Someone Seerr doesn't
  * know yet (a Jellyfin account made since the last `corner up`) is imported
@@ -120,12 +133,8 @@ const seerrMessage = (data: unknown) => {
  */
 export async function seerrUserId(env: MediaEnv, user: User): Promise<number> {
   const want = normId(user.id);
-  const list = await seerr(env, "GET", "/user?take=1000");
-  if (list.status === 403) throw new MediaError("no_key", "Seerr");
-  if (list.status !== 200) throw new MediaError("bad_response", "Seerr");
-  const results = (list.data as { results?: unknown })?.results;
-  const found = Array.isArray(results) ? results.find((u) => normId((u as { jellyfinUserId?: unknown })?.jellyfinUserId) === want) : null;
-  if (found && Number.isInteger((found as { id?: unknown }).id)) return (found as { id: number }).id;
+  const known = await findSeerrUser(env, user);
+  if (known !== null) return known;
 
   const made = await seerr(env, "POST", "/user/import-from-jellyfin", { jellyfinUserIds: [user.id] });
   const created = Array.isArray(made.data) ? (made.data as { id?: unknown; jellyfinUserId?: unknown }[]) : [];
@@ -237,6 +246,100 @@ export async function requestInfo(env: MediaEnv, type: MediaType, tmdbId: number
     status: statusFrom(int(info?.status), percents.get(tmdbId)),
     seasons: type === "tv" ? seasonChoices(data?.seasons, info) : [],
   };
+}
+
+// ---------- the person's own requests (Home, T-035) ----------
+
+export const MY_REQUESTS = 6;
+
+export interface MyRequest {
+  /** "request:<id>". */
+  key: string;
+  type: MediaType;
+  tmdbId: number;
+  title: string;
+  /** "Seasons 1–3", "Season 2", "All seasons"; null for a movie. */
+  seasons: string | null;
+  status: MediaStatus;
+  /** ISO time it was asked for. */
+  date: string | null;
+}
+
+interface SeerrListedRequest {
+  id?: unknown;
+  status?: unknown;
+  createdAt?: unknown;
+  type?: unknown;
+  media?: { tmdbId?: unknown; mediaType?: unknown; status?: unknown };
+  seasons?: { seasonNumber?: unknown }[];
+}
+
+/** "Season 2", "Seasons 1–3", "Seasons 1, 3"; null when there are none. Pure. */
+export function seasonsLabel(numbers: number[]): string | null {
+  const ns = [...new Set(numbers.filter((n) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b);
+  if (!ns.length) return null;
+  if (ns.length === 1) return `Season ${ns[0]}`;
+  const run = ns.every((n, i) => i === 0 || n === ns[i - 1] + 1);
+  return `Seasons ${run ? `${ns[0]}–${ns[ns.length - 1]}` : ns.join(", ")}`;
+}
+
+/**
+ * What a request of the person's has come to: Seerr's request status first
+ * (waiting, declined), then the title's own (downloading with the queue's
+ * percentage, available). Pure.
+ */
+export function myRequestStatus(requestStatus: number | null, mediaStatus: number | null, percent: number | null | undefined): MediaStatus {
+  if (requestStatus === REQUEST.PENDING) return { kind: "waiting", label: "Waiting for approval" };
+  if (requestStatus === REQUEST.DECLINED) return { kind: "declined", label: "Not approved" };
+  return statusFrom(mediaStatus, percent) ?? { kind: "requested", label: "Requested" };
+}
+
+/**
+ * The signed-in person's latest requests (newest first), as Seerr has them.
+ * Someone Seerr doesn't know yet has none: Home never makes a Seerr user.
+ */
+export async function myRequests(env: MediaEnv, user: User): Promise<MyRequest[]> {
+  const as = await findSeerrUser(env, user);
+  if (as === null) return [];
+  const [answer, tv, movies] = await Promise.all([
+    seerr(env, "GET", `/request?take=${MY_REQUESTS}&skip=0&filter=all&sort=added&sortDirection=desc&requestedBy=${as}`),
+    queuePercents(env, "series").catch(() => new Map<number, number>()),
+    queuePercents(env, "movies").catch(() => new Map<number, number>()),
+  ]);
+  if (answer.status === 403) throw new MediaError("no_key", "Seerr");
+  if (answer.status !== 200) throw new MediaError("bad_response", "Seerr");
+  const results = (answer.data as { results?: unknown })?.results;
+  const listed = (Array.isArray(results) ? results : []) as SeerrListedRequest[];
+  // Seerr's list has no titles: ask for each title once (Seerr caches TMDB).
+  const out = await Promise.all(listed.slice(0, MY_REQUESTS).map(async (r): Promise<MyRequest | null> => {
+    const id = int(r.id), tmdbId = int(r.media?.tmdbId);
+    const type = r.media?.mediaType === "tv" || r.media?.mediaType === "movie" ? r.media.mediaType : r.type === "tv" || r.type === "movie" ? r.type : null;
+    // Seerr's own: only this person's requests come back; still check, never show another's.
+    const by = (r as { requestedBy?: { id?: unknown } }).requestedBy?.id;
+    if (id === null || tmdbId === null || type === null || (by !== undefined && by !== as)) return null;
+    let title: string | null = null;
+    try {
+      const d = await seerr(env, "GET", `/${type}/${tmdbId}`);
+      const data = d.status === 200 ? (d.data as { title?: unknown; name?: unknown } | null) : null;
+      const t = type === "movie" ? data?.title : data?.name;
+      title = typeof t === "string" && t.trim() ? t.trim() : null;
+    } catch (err) {
+      if (!(err instanceof MediaError)) throw err;
+    }
+    const seasons = type === "tv"
+      ? seasonsLabel((r.seasons ?? []).map((s) => int(s.seasonNumber)).filter((n): n is number => n !== null))
+      : null;
+    return {
+      key: `request:${id}`,
+      type,
+      tmdbId,
+      title: title ?? (type === "movie" ? "A movie" : "A show"),
+      seasons,
+      status: myRequestStatus(int(r.status), int(r.media?.status), (type === "tv" ? tv : movies).get(tmdbId)),
+      date: typeof r.createdAt === "string" ? r.createdAt : null,
+    };
+  }));
+  return out.filter((r): r is MyRequest => r !== null);
 }
 
 export const MEDIA_PAGE = 500;

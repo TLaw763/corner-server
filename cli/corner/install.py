@@ -29,7 +29,7 @@ MAX_BYTES = 50 * 1024 * 1024
 SKIP_DIRS = {".git", "__pycache__", "__MACOSX"}
 # A plugin's data folder is <data_dir>/<id>, so these ids would hand it a
 # folder the install itself uses.
-RESERVED_IDS = {"modules", "backups", "hub", "core", "corner", "bridge", "apps", "homepage"}
+RESERVED_IDS = {"modules", "backups", "hub", "core", "corner", "bridge", "apps", "homepage", "home"}  # home: the hub's Home (T-035)
 # Service names the core uses on the shared compose network.
 RESERVED_SERVICES = {"hub", "jellyfin", "homepage", "uptime-kuma"}  # core/compose.yml (T-020)
 

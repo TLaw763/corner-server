@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { User } from "./auth";
 import { explain, MediaError, type MediaEnv } from "./media";
 import {
-  activity, arrivalFrom, downloadFrom, MEDIA_PAGE, OUTCOMES, requestInfo, requestMedia, RequestRefused, seasonChoices, seerrUserId,
-  statusFrom, statusIndex, timeLeft,
+  activity, arrivalFrom, downloadFrom, findSeerrUser, MEDIA_PAGE, myRequests, myRequestStatus, OUTCOMES, requestInfo, requestMedia,
+  RequestRefused, seasonChoices, seasonsLabel, seerrUserId, statusFrom, statusIndex, timeLeft,
 } from "./requests";
 
 type Call = { method: string; path: string; query: URLSearchParams; headers: Record<string, string>; body: unknown };
@@ -235,5 +235,68 @@ describe("downloads and arrivals", () => {
     expect(a.downloading.map((d) => d.title)).toEqual(["A"]);
     expect(a.arrived.map((d) => d.title)).toEqual(["New", "Old"]);
     expect(a.problems).toEqual(["The hub has no working Radarr key. On the server: corner up."]);
+  });
+});
+
+describe("the person's own requests (Home, T-035)", () => {
+  it("labels seasons as a run, a list or one", () => {
+    expect(seasonsLabel([2])).toBe("Season 2");
+    expect(seasonsLabel([3, 1, 2])).toBe("Seasons 1–3");
+    expect(seasonsLabel([1, 3, 3])).toBe("Seasons 1, 3");
+    expect(seasonsLabel([0, -1])).toBeNull();
+    expect(seasonsLabel([])).toBeNull();
+  });
+
+  it("puts the request's own state first, then the title's", () => {
+    expect(myRequestStatus(1, 2, null).kind).toBe("waiting");
+    expect(myRequestStatus(3, 3, null)).toEqual({ kind: "declined", label: "Not approved" });
+    expect(myRequestStatus(2, 3, 40)).toEqual({ kind: "downloading", label: "Downloading 40%", percent: 40 });
+    expect(myRequestStatus(2, 5, null).kind).toBe("available");
+    expect(myRequestStatus(2, null, null)).toEqual({ kind: "requested", label: "Requested" });
+  });
+
+  it("finds the person in Seerr without making them", async () => {
+    const { env, calls } = fakeEnv({ "GET seerr/api/v1/user": users });
+    expect(await findSeerrUser(env, admin)).toBe(1);
+    expect(await findSeerrUser(env, kid)).toBeNull();
+    expect(calls.every((c) => c.method === "GET")).toBe(true);
+  });
+
+  it("lists only this person's requests, newest first, with titles and progress", async () => {
+    const { env, calls } = fakeEnv({
+      "GET seerr/api/v1/user": users,
+      "GET seerr/api/v1/request": () => Response.json({ results: [
+        { id: 9, status: 2, createdAt: "2026-12-20T19:00:00Z", requestedBy: { id: 1 }, media: { tmdbId: 97546, mediaType: "tv", status: 3 }, seasons: [{ seasonNumber: 1 }, { seasonNumber: 2 }] },
+        { id: 8, status: 1, requestedBy: { id: 1 }, media: { tmdbId: 372058, mediaType: "movie", status: 2 } },
+        { id: 7, status: 2, requestedBy: { id: 5 }, media: { tmdbId: 1, mediaType: "movie", status: 3 } },   // someone else's: never shown
+        { id: 6, status: 2, requestedBy: { id: 1 }, media: { tmdbId: 2, mediaType: "movie", status: 5 } },
+      ] }),
+      "GET seerr/api/v1/tv/97546": () => Response.json({ name: "Ted Lasso" }),
+      "GET seerr/api/v1/movie/372058": () => Response.json({ title: "Your Name." }),
+      "GET seerr/api/v1/movie/2": () => new Response("{}", { status: 500 }),
+      "GET sonarr/api/v3/queue": () => Response.json({ records: [{ series: { tmdbId: 97546 }, size: 100, sizeleft: 75, status: "downloading", title: "x" }] }),
+      "GET radarr/api/v3/queue": emptyQueue,
+    });
+    const list = await myRequests(env, admin);
+    const asked = calls.find((c) => c.path === "seerr/api/v1/request")!;
+    expect(asked.query.get("requestedBy")).toBe("1");
+    expect(asked.headers["x-api-user"]).toBeUndefined();
+    expect(list.map((r) => [r.key, r.title, r.seasons, r.status.kind])).toEqual([
+      ["request:9", "Ted Lasso", "Seasons 1–2", "downloading"],
+      ["request:8", "Your Name.", null, "waiting"],
+      ["request:6", "A movie", null, "available"],
+    ]);
+    expect(list[0].status.percent).toBe(25);
+  });
+
+  it("has none for someone Seerr doesn't know, and asks nothing more", async () => {
+    const { env, calls } = fakeEnv({ "GET seerr/api/v1/user": users });
+    expect(await myRequests(env, kid)).toEqual([]);
+    expect(calls.map((c) => c.path)).toEqual(["seerr/api/v1/user"]);
+  });
+
+  it("says so when Seerr can't be asked", async () => {
+    const { env } = fakeEnv({}, "");
+    await expect(myRequests(env, admin)).rejects.toBeInstanceOf(MediaError);
   });
 });

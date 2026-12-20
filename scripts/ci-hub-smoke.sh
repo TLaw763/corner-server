@@ -230,6 +230,18 @@ check "… and a search box" grep -q 'data-testid="search-series"' <<<"$series"
 check "the library panels take the whole width" grep -q 'class="panel panel-wide" data-module="series" data-panel="library"' <<<"$series"
 found=$(body '/?m=series&q=s')
 check "search: Sonarr's results" bash -c 'grep -q "data-testid=\"search-results\"" <<<"$1" && grep -q "Pluribus" <<<"$1"' _ "$found"
+
+echo "== Home (T-035, D-031)"
+home=$(body /)
+check "the hub opens on Home" grep -q 'href="/?m=home"[^>]*aria-current="page"' <<<"$home"
+check "… in the middle of the dock: Series, Home, Movies (D-023)" grep -qE 'data-dock="series".*data-dock="home".*data-dock="movies"' <<<"$home"
+check "Continue watching: Severance S1 · E1 at 30%, with Resume" bash -c 'grep -q "data-testid=\"home-resume\"" <<<"$1" && grep -q "S1 · E1 · Good News About Hell" <<<"$1" && grep -q "aria-valuenow=\"30\"" <<<"$1" && grep -q "data-testid=\"home-play\">Resume<" <<<"$1"' _ "$home"
+check "… the show's poster through the hub, and its details page from the show's TMDB id" bash -c 'grep -q "src=\"/api/img/jellyfin/$2?maxWidth=300\"" <<<"$1" && grep -q "<a href=\"/details/tv/95396\">" <<<"$1"' _ "$home" "$sev"
+check "Next up: S1 · E2 · Half Loop" bash -c 'grep -q "data-testid=\"home-next-up\"" <<<"$1" && grep -q "S1 · E2 · Half Loop" <<<"$1"' _ "$home"
+check "Recently added: Severance and Home video" bash -c 'grep -q "data-testid=\"home-latest\"" <<<"$1" && grep -q "Home video" <<<"$1"' _ "$home"
+check "no downloads module: no Downloading now or Your requests" bash -c '! grep -q "data-module=\"downloads\"" <<<"$1"' _ "$home"
+sign_in viewer viewer-pass "$tmp/home-viewer" >/dev/null
+check "a viewer who has watched nothing gets one plain line" bash -c 'grep -q "data-testid=\"home-empty\"" <<<"$1" && ! grep -q "Good News About Hell" <<<"$1"' _ "$(curl -s -b "$tmp/home-viewer" "http://127.0.0.1:$port/")"
 check "search: Severance marked as in the library" grep -q 'data-key="tv:95396"><a href="/details/tv/95396">.*In your library' <<<"$found"
 check "search: nothing found says so" grep -q 'data-testid="search-empty"' <<<"$(body '/?m=series&q=zzz')"
 movies=$(body '/?m=movies')
@@ -309,6 +321,11 @@ check "viewer asks for season 2 → waits for an admin (D-030)" test "$(ask "$vj
 sdet=$(curl -s -b "$vjar" "http://127.0.0.1:$port/details/tv/95396?req=waiting")
 check "… the page says so, and season 2 is Waiting for approval" bash -c 'grep -q "data-outcome=\"waiting\"" <<<"$1" && grep -q "Season 2 <span class=\"tag status status-waiting\"" <<<"$1" && grep -q "seasons-all-asked" <<<"$1"' _ "$sdet"
 check "a show with no season ticked → back with req=seasons" test "$(ask "$jar" -d type=tv -d id=225171)" = "303 http://127.0.0.1:$port/details/tv/225171?req=seasons"
+home=$(body /)
+check "Home: Downloading now, Pluribus at 40%, and a link to all downloads" bash -c 'grep -q "data-testid=\"home-downloads\"" <<<"$1" && grep -q "Pluribus" <<<"$1" && grep -q "data-testid=\"home-all-downloads\" href=\"/?m=downloads\"\|href=\"/?m=downloads\" data-testid=\"home-all-downloads\"" <<<"$1"' _ "$home"
+check "Home: the admin's own requests: Dune, Requested" bash -c 'r=$(sed "s|</ul>|\n|g" <<<"$1" | grep "data-testid=\"home-requests\""); grep -q "Dune" <<<"$r" && grep -q "status-requested" <<<"$r" && ! grep -q "Season 2" <<<"$r"' _ "$home"
+vhome=$(curl -s -b "$vjar" "http://127.0.0.1:$port/")
+check "Home: the viewer sees only their own: Severance Season 2, Waiting for approval" bash -c 'r=$(sed "s|</ul>|\n|g" <<<"$1" | grep "data-testid=\"home-requests\""); grep -q "Severance" <<<"$r" && grep -q "Season 2" <<<"$r" && grep -q "status-waiting" <<<"$r" && ! grep -q "Dune" <<<"$r"' _ "$vhome"
 check "the pages never show the Seerr key" bash -c '! grep -q "fake-seerr-key" <<<"$1$2$3$4"' _ "$dock" "$mdet" "$sdet" "$act"
 seerr=no start "$tmp/dl/hub/hub.json"
 check "no Seerr key: details say what to run, and no button" bash -c 'grep -q "data-testid=\"request-problem\">Requests aren&#x27;t set up yet. On the server: corner logins set seerr" <<<"$1" && ! grep -q "request-button" <<<"$1"' _ "$(body /details/movie/438631)"

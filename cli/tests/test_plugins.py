@@ -310,6 +310,11 @@ class InstallTests(TempTree):
                 self.run_install(folder)
         self.assertEqual(sorted(p.name for p in (self.root / "data" / "modules").iterdir()), [".staging"])
 
+    def test_home_is_the_hubs_own(self):
+        # The hub's Home dock item (T-035) owns the id "home".
+        with self.assertRaisesRegex(CornerError, "'home' is a name the server uses itself"):
+            self.run_install(self.plugin("home"))
+
     def test_compose_problems_stop_the_install(self):
         def bad_loader(module, **kw):
             config = good_loader(module, **kw)

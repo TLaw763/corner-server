@@ -1,13 +1,14 @@
 /**
  * Media views for the series and movies panels, the details page (T-024),
- * and requests and downloads (T-025). Server components only.
+ * requests and downloads (T-025), and Home (T-035). Server components only.
  */
 import { headers } from "next/headers";
 import type { User } from "../core/auth";
-import type { MediaViews } from "../core/module";
+import type { HomeList, MediaViews } from "../core/module";
 import type { HubJson } from "../core/config";
 import { explain, library, mediaEnv, search, type MediaCard, type MediaEnv, type MediaKind } from "../core/media";
-import { activity, OUTCOMES, statusIndex, type Activity, type MediaStatus } from "../core/requests";
+import { activity, myRequests, OUTCOMES, statusIndex, type Activity, type MediaStatus } from "../core/requests";
+import { homeData, type HomeCard, type HomeData } from "../core/home";
 
 const NOUN: Record<MediaKind, { one: string; many: string }> = {
   series: { one: "show", many: "shows" },
@@ -231,6 +232,112 @@ export async function ArrivalsList({ load }: { load: () => Promise<Activity> }) 
   );
 }
 
+/** How many downloads Home shows before "All downloads". */
+export const HOME_DOWNLOADS = 4;
+
+/** One Home card: the poster opens the details page (or Jellyfin); Play opens Jellyfin. */
+function HomeTile({ card, web }: { card: HomeCard; web: string | null }) {
+  const play = playUrl(web, card.jellyfinId);
+  const href = card.detailUrl ?? play;
+  const body = (
+    <>
+      {card.poster ? (
+        <img className="poster-img" src={card.poster} alt="" loading="lazy" decoding="async" />
+      ) : (
+        <span className="poster-img poster-none" aria-hidden="true">{card.title.charAt(0).toUpperCase()}</span>
+      )}
+      {card.percent !== null && (
+        <span className="bar home-progress" role="progressbar" aria-valuenow={card.percent} aria-valuemin={0} aria-valuemax={100}
+              aria-label={`${card.title}: ${card.percent}% watched`}>
+          <span style={{ width: `${card.percent}%` }} />
+        </span>
+      )}
+      <span className="poster-title">{card.title}</span>
+      {card.subtitle && <span className="muted home-sub">{card.subtitle}</span>}
+    </>
+  );
+  return (
+    <li className="poster home-card" data-key={card.key} data-kind={card.kind}>
+      {href ? <a href={href}>{body}</a> : body}
+      {play && card.kind !== "series" && (card.percent !== null || card.kind === "episode") && (
+        <a className="button home-play" href={play} data-testid="home-play">{card.percent !== null ? "Resume" : "Play"}</a>
+      )}
+    </li>
+  );
+}
+
+const HOME_TEST_ID: Record<HomeList, string> = { resume: "home-resume", nextUp: "home-next-up", latest: "home-latest" };
+
+/** A Home row, or null when the list is empty (Home leaves the section out). */
+export async function homeRow(load: () => Promise<HomeData>, list: HomeList, web: string | null): Promise<React.ReactNode | null> {
+  let data: HomeData;
+  try {
+    data = await load();
+  } catch (err) {
+    // Jellyfin down or no key: said once, in the first section, not three times.
+    return list === "resume" ? <Problem err={err} /> : null;
+  }
+  const cards = data[list];
+  if (!cards.length) return null;
+  return (
+    <ul className="home-row" data-testid={HOME_TEST_ID[list]}>
+      {cards.map((c) => <HomeTile key={c.key} card={c} web={web} />)}
+    </ul>
+  );
+}
+
+/** Home: the first few downloads and a link to the Downloads view; null when nothing downloads. */
+export async function downloadsNow(load: () => Promise<Activity>): Promise<React.ReactNode | null> {
+  const a = await load();
+  if (!a.downloading.length) return null;
+  const shown = a.downloading.slice(0, HOME_DOWNLOADS);
+  return (
+    <>
+      <ul className="downloads" data-testid="home-downloads">
+        {shown.map((d) => (
+          <li key={d.key} className={`download download-${d.state}`} data-state={d.state}>
+            <span className="download-title">
+              {d.tmdbId ? <a href={`/details/${d.type}/${d.tmdbId}`}>{d.title}</a> : d.title}
+              {d.detail && <span className="muted">{` · ${d.detail}`}</span>}
+            </span>
+            <span className="bar" role="progressbar" aria-valuenow={d.percent} aria-valuemin={0} aria-valuemax={100} aria-label={`${d.title}: ${d.percent}%`}>
+              <span style={{ width: `${d.percent}%` }} />
+            </span>
+            <span className="muted download-state">{`${d.label} · ${d.percent}%${d.left ? ` · ${d.left}` : ""}`}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="home-more">
+        <a href="/?m=downloads" data-testid="home-all-downloads">
+          {a.downloading.length > shown.length ? `All downloads (${a.downloading.length})` : "All downloads"}
+        </a>
+      </p>
+    </>
+  );
+}
+
+/** Home: the person's own latest requests; null when they have none. */
+export async function yourRequests(env: MediaEnv, user: User): Promise<React.ReactNode | null> {
+  let list;
+  try {
+    list = await myRequests(env, user);
+  } catch (err) {
+    return <Problem err={err} />;
+  }
+  if (!list.length) return null;
+  return (
+    <ul className="arrivals home-requests" data-testid="home-requests">
+      {list.map((r) => (
+        <li key={r.key} data-status={r.status.kind}>
+          <a href={`/details/${r.type}/${r.tmdbId}`}>{r.title}</a>
+          {r.seasons && <span className="muted">{` · ${r.seasons}`}</span>}
+          {" "}<StatusTag status={r.status} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The views a module's panels get, for this person and this page. */
 export function mediaViews({ user, module, query, web, requests, kinds, outcome = "", env = mediaEnv() }: {
   user: User; module: string; query: string; web: string | null;
@@ -245,10 +352,16 @@ export function mediaViews({ user, module, query, web, requests, kinds, outcome 
   // One look at the queues and history per page, however many panels show them.
   let pending: Promise<Activity> | null = null;
   const load = () => (pending ??= activity(env, kinds, explain));
+  // Home's three Jellyfin lists come from one fetch, however many sections show them.
+  let home: Promise<HomeData> | null = null;
+  const loadHome = () => (home ??= homeData(env, user.id, kinds));
   return {
     library: async (kind) => <LibraryGrid env={env} user={user} kind={kind} web={web} />,
     search: async (kind) => <SearchBox env={env} user={user} kind={kind} module={module} query={query} web={web} requests={requests} outcome={outcome} />,
     downloads: async () => <DownloadsList load={load} />,
     arrivals: async () => <ArrivalsList load={load} />,
+    home: (list) => homeRow(loadHome, list, web),
+    downloadsNow: () => downloadsNow(load),
+    yourRequests: async () => (requests ? yourRequests(env, user) : null),
   };
 }
