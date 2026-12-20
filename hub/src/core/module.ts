@@ -64,6 +64,12 @@ export interface ApiRoute {
 export interface HubModule {
   /** Must equal the module's id in module.toml. */
   id: string;
+  /**
+   * The module's dock icon: a 24×24 line drawing (an <svg> with
+   * stroke="currentColor"), so it takes the theme's colours. Without one
+   * the dock shows the module name's first letter.
+   */
+  icon?: ReactNode;
   panels?: Panel[];
   api?: ApiRoute[];
 }
