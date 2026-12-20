@@ -15,7 +15,7 @@ image=${1:-corner-hub:ci}
 tmp=$(mktemp -d)
 data=$tmp/data
 project=corner-ci-core-$$
-hub_port=18081 jellyfin_port=18096 homepage_port=13000 kuma_port=13001 sonarr_port=18989
+hub_port=18081 jellyfin_port=18096 homepage_port=13000 kuma_port=13001 sonarr_port=18989 radarr_port=17878
 fail=0
 
 cleanup() {
@@ -32,11 +32,11 @@ check() {  # check <message> <command…>
 }
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 
-for p in $hub_port $jellyfin_port $homepage_port $kuma_port $sonarr_port 18090; do
+for p in $hub_port $jellyfin_port $homepage_port $kuma_port $sonarr_port $radarr_port 18090; do
   if curl -s -o /dev/null "http://127.0.0.1:$p/"; then echo "port $p is already in use"; exit 1; fi
 done
 
-mkdir -p "$data" "$tmp/media" "$tmp/modules"   # media/tv: corner up makes it (series)
+mkdir -p "$data" "$tmp/media" "$tmp/modules"   # media/tv, media/movies: corner up makes them
 # Only example-web as a checkout module: example-plugin must stay an *installed* plugin
 # (install refuses an id the checkout already has).
 cp -r sites/examples/modules/example-web "$tmp/modules/"
@@ -63,6 +63,9 @@ web.port = 18090
 
 [modules.series]        # Sonarr (T-024): set up by its [[setup]] steps
 port = $sonarr_port
+
+[modules.movies]        # Radarr (T-024), the same way
+port = $radarr_port
 EOF
 
 echo "== install the example plugin, then corner up"
@@ -172,7 +175,15 @@ check "corner made Sonarr's API key and kept it in .env" grep -q "^CORNER_SERIES
 check "corner up made the tv folder, as this user" test "$(stat -c %u "$tmp/media/tv")" = "$(id -u)"
 check "second corner up: Jellyfin part done" grep -q "setup series/jellyfin: Jellyfin: 'Shows' library" <<<"$up2_out"
 # Sonarr's and Jellyfin's state, through their APIs (keys read from .env by the script).
-python3 -I scripts/ci-check-series.py "$data/.env" "$sonarr_port" "$jellyfin_port" || fail=1
+python3 -I scripts/ci-check-arr.py series "$data/.env" "$sonarr_port" "$jellyfin_port" || fail=1
+
+echo "== movies: Radarr set up by its setup steps (T-024)"
+check "first corner up: Radarr set up" grep -q "setup movies/radarr: Radarr ready" <<<"$up_out"
+check "first corner up: Jellyfin part waited for the key" grep -q "setup movies/jellyfin: skipped: needs a Jellyfin API key" <<<"$up_out"
+check "corner made Radarr's API key and kept it in .env" grep -q "^CORNER_MOVIES__API_KEY='[0-9a-f]\{32\}'$" "$data/.env"
+check "corner up made the movies folder, as this user" test "$(stat -c %u "$tmp/media/movies")" = "$(id -u)"
+check "second corner up: Jellyfin part done" grep -q "setup movies/jellyfin: Jellyfin: 'Movies' library" <<<"$up2_out"
+python3 -I scripts/ci-check-arr.py movies "$data/.env" "$radarr_port" "$jellyfin_port" || fail=1
 
 echo "== corner down"
 cli/bin/corner down --site "$data/site.toml" >/dev/null

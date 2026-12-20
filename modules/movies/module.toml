@@ -1,0 +1,47 @@
+# Movies: Radarr finds, renames and files movies into the media folder
+# (T-024, ported from Clarence). Downloading waits for the downloads module (T-025).
+id = "movies"
+name = "Movies"
+version = "0.1.0"
+core = ">=0.1 <1.0"
+summary = "Radarr: keeps movies organised in the media folder and tells Jellyfin when they arrive."
+provides = ["movies-manager"]
+
+[storage]
+media = ["movies"]   # <media_dir>/movies, the Movies library
+
+[compose]
+file = "compose.yml"
+ports = ["{port}"]
+
+[[settings]]
+key = "port"
+type = "port"
+label = "Port for Radarr"
+default = 7878
+step = "Movies"
+
+[[settings]]
+key = "quality"
+type = "enum"
+label = "Quality for new movies (1080p; 720p for slow TV boxes or small disks)"
+default = "1080p"
+validate = { choices = ["1080p", "720p"] }
+step = "Movies"
+
+[[settings]]
+key = "api_key"
+type = "secret"
+label = "Radarr API key (corner makes it)"
+required = true
+generate = "token"
+
+# Radarr's own settings, through its API, on every `corner up` (idempotent).
+[[setup]]
+id = "radarr"
+run = "setup/10_radarr.py"
+
+# Needs corner's Jellyfin key (`corner logins set jellyfin`); skipped until then.
+[[setup]]
+id = "jellyfin"
+run = "setup/20_jellyfin.py"
