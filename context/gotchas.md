@@ -28,3 +28,8 @@ Format: **symptom** → cause → fix or how to avoid. Add the date and versions
 - Radarr 7's stock `HD-1080p` (and `HD - 720p/1080p`) **allow Remux-1080p**; Sonarr's don't. Turn it off explicitly.
 - Radarr's MediaBrowser connection has no `onImportComplete`; delete events are `onMovieDelete`, `onMovieFileDelete`, `onMovieFileDeleteForUpgrade`. Check with `/api/v3/notification/schema`.
 - Testing in rootless Podman: two containers sharing one media folder need `:z` (shared), not `:Z`, or the second relabel locks the first out (Jellyfin then answers 400 "path does not exist").
+
+## Hub shell rows, CI image pulls (2026-12-20, T-024 D)
+- The hub shell is a grid `auto auto 1fr auto` (top bar, dock, deck, footer). A page without a dock pushed the footer into the `1fr` row, so on brook it showed as a tall "core 0.1.0" block. The footer is now pinned with `grid-row: -2 / -1`; a new page in the shell needs nothing extra. Fixed in #24.
+- The core-services CI job can fail on an image pull with `error from registry: retry-after: …, allowed: 44000/minute`. That's the registry limiting CI, not the change: `gh run rerun <id> --failed`.
+- Seeing a signed-in hub page without a real login: run the released image in Podman (`--network host`) with brook's `hub.json` (no secrets in it) and `scripts/fake-jellyfin.py`, then sign in as `ci` / `ci-pass`.

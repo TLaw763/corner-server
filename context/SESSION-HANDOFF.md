@@ -10,8 +10,8 @@
 
 ## First thing next session
 
-1. **Hub rc.4 on brook: done and verified 2026-12-20.** #23 `dd626c1`, tag `v0.1.0-rc.4` (release run 50626143583 green). The owner ran install 05 step 5. Checked read-only on brook: hub `corner-hub:0.1.0-rc.4` healthy, health lists `movies` and `series`; all three keys set in the hub's env and none in `hub.json`; from inside the hub, Sonarr lookup 200 (Severance, tmdb 95396), Radarr `lookup/tmdb` 200 (Dune), Jellyfin `/Items?userId=` 200 (empty library); `/api/library/series` without a session → 401. **Still open:** the owner's browser checklist in PR #23, then T-024 → done.
-2. **Owner decisions:** "merge it and tag rc.4" (2026-12-20).
+1. **Hub rc.5 on brook (owner):** the owner saw no dock on rc.4 (details/admin pages: footer stretched into the deck's row). Fixed in #24 `bce839f` (footer pinned to the last row; dock on details pages); tag `v0.1.0-rc.5`. Owner: install 05 step 5 with `0.1.0-rc.5` in the `sed` line, `corner up`, then the browser checklists in PR #23 and #24. Afterwards check read-only that the hub runs rc.5, and set T-024 → done. (rc.4 verified 2026-12-20: keys in the hub's env only, Sonarr/Radarr/Jellyfin reachable from the hub.)
+2. **Owner decisions:** "merge it and tag rc.4"; "merged it and tag rc.5" (2026-12-20). Asked whether "add to queue" comes later: yes, Seerr requests in T-025 (D-025).
 3. **Next slice: T-025 `downloads`** (qBittorrent, Prowlarr, FlareSolverr, Seerr). It needs a slice plan in `docs/phases/` and the owner's OK first. Anime (T-026) follows it.
 4. **Kuma password (owner, still open):** change it in Kuma, then `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
 5. Still open: PR #11 sign-in checklist; theme editor + live mood switch in a real browser; T-018 any time; T-012 / T-029 when hardware allows; T-034 `reading` (Phase 2, D-026).
