@@ -12,7 +12,7 @@
 
 1. **Owner: PR #29's 5-step checklist on brook** (rc.8 is on brook since 2026-12-20, hub healthy): Home opens in the middle of the dock; Continue watching with Resume; Next up; Recently added, Downloading now, Your requests; phone width. Record results on T-035; it's then done.
 2. **1337x** still times out through FlareSolverr (2026-12-20, twice); `corner up` retries. If it keeps failing, drop it from `cloudflare_indexers` (EZTV now reaches Sonarr: verified).
-3. **T-037 (P1): first downloads didn't show in Jellyfin** until a manual library scan (done on brook 2026-12-20, 22:20 SAST). Reproduce on a fresh Jellyfin in Podman, then fix in `corner` setup with a CI check. Every new install hits this with its first download.
+3. **T-037 (P1): first downloads in Jellyfin.** Three causes found and fixed by hand on brook 2026-12-20 (see the tracker row and `context/gotchas.md`): library options off, Jellyfin wizard unfinished, stale container DNS. Code fix next: slice plan, reproduce each on a fresh Jellyfin 10.11.11 in Podman, fix the movies/series setup steps and add `corner up`/`corner doctor` checks, plus a CI check.
 4. **T-036, indexer picker in the hub** (owner: "do the hub checkboxes later"): slice plan first. Also show requests still searching on the Downloads view.
 5. **Then T-026** (`anime` + `jellyfin-theme`); "New for you" on Home is a later item (left out of D-031).
 6. **Kuma password (owner, still open):** change it in Kuma, then run `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
