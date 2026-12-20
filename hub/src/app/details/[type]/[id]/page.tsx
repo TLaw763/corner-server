@@ -4,9 +4,11 @@
  * yet: requests come with the downloads module (D-025).
  */
 import { notFound, redirect } from "next/navigation";
+import { buildDock } from "../../../../core/deck";
 import { hubState } from "../../../../core/hub";
 import { details, explain, KIND_OF, kindsOn, mediaEnv, type MediaDetails, type MediaType } from "../../../../core/media";
 import { currentUser } from "../../../../core/session";
+import { Dock } from "../../../dock";
 import { TopBar } from "../../../topbar";
 import { jellyfinWeb, playUrl } from "../../../media";
 
@@ -43,6 +45,7 @@ export default async function Details({ params }: { params: Promise<{ type: stri
   return (
     <div className="shell">
       <TopBar siteName={state.config.site.name} user={user} />
+      <Dock items={buildDock(state.config, state.active, state.services)} current={kind} />
       <main className="deck">
         <p className="back"><a href={`/?m=${kind}`}>&larr; Back to {state.config.modules.find((m) => m.id === kind)?.name || kind}</a></p>
         {problem && <p className="notice" data-testid="media-error">{problem}</p>}

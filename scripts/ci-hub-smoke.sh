@@ -241,6 +241,8 @@ check "… a bad id → 400" test "$(status '/api/img/jellyfin/..%2Fetc')" = 400
 check "… an unknown id → 404" test "$(status /api/img/jellyfin/ffffffffffffffffffffffffffffffff)" = 404
 show=$(body /details/tv/95396)
 check "details: a show with its seasons (no specials) and network" grep -q 'data-testid="details-facts">2022 · 2 seasons · about 49 min an episode · Apple TV<' <<<"$show"
+check "details: the dock is there, with Series marked" grep -q 'href="/?m=series"[^>]*aria-current="page"' <<<"$show"
+check "the footer always takes the shell's last row (pages without a dock)" bash -c 'css=$(grep -oE "/_next/static/[^\"]+\.css" <<<"$1" | head -1); curl -s "$2$css" | grep -qE "\.footer\{[^}]*grid-row:-2/-1"' _ "$show" "http://127.0.0.1:$port"
 check "details: in the library, with Play in Jellyfin" bash -c 'grep -q "data-testid=\"play-in-jellyfin\"" <<<"$1" && grep -q "details?id=0123456789abcdef0123456789abcdef" <<<"$1"' _ "$show"
 check "details: a movie not in the library says adding comes later" grep -q 'data-testid="not-in-library"' <<<"$(body /details/movie/438631)"
 check "details: an unknown movie → 404" test "$(status /details/movie/5)" = 404
