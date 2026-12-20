@@ -1,8 +1,8 @@
 # Install 06: downloads
 
-After [05-series-movies](05-series-movies.md). Turns on the `downloads` module ([modules/downloads](../../modules/downloads/README.md), T-025): qBittorrent, Prowlarr and FlareSolverr, set up for Sonarr and Radarr. Commands are for **brook** from the Fedora laptop. Nothing here needs sudo.
+After [05-series-movies](05-series-movies.md). Turns on the `downloads` module ([modules/downloads](../../modules/downloads/README.md), T-025): qBittorrent, Prowlarr and FlareSolverr, set up for Sonarr and Radarr, and Seerr for requests (step 6). Commands are for **brook** from the Fedora laptop. Nothing here needs sudo.
 
-**What you get now:** Sonarr and Radarr can download. Prowlarr has the indexers you list, and both apps get them; qBittorrent seeds to Clarence's limits, then Sonarr and Radarr tidy up. **Not yet:** requests from the hub (Seerr) and the hub's Downloads view, which come later in T-025.
+**What you get now:** Sonarr and Radarr can download. Prowlarr has the indexers you list, and both apps get them; qBittorrent seeds to Clarence's limits, then Sonarr and Radarr tidy up. **Not yet:** the hub's Request button and Downloads view, which come later in T-025.
 
 ## 1. Copy the new files (laptop)
 ```bash
@@ -41,3 +41,16 @@ setup downloads/prowlarr: Prowlarr ready: Sonarr and Radarr synced, 0 indexers
 In Sonarr, add a show (Series → Add New), with "Start search for missing episodes" ticked. Within a minute or so the episodes appear in Activity → Queue and in qBittorrent under **tv**. When one finishes, Sonarr imports it into `/srv/media/tv`, Jellyfin's **Shows** library picks it up, and it plays. Radarr works the same way for a movie. Requests from the hub come with the next part of T-025.
 
 Settings (ports, seeding limits, queue sizes) go under `[modules.downloads]` in `/srv/corner/site.toml` (see the module README). Run `corner up` after changing one.
+
+## 6. Seerr: requests (T-025 B)
+If you turned the module on before Seerr came (2026-12-20), copy the new files first (step 1), then `ssh brook .local/bin/corner up`: it starts Seerr (about 540 MB to pull) and says `setup downloads/seerr: skipped: Seerr needs its owner account first`. Then, once:
+```bash
+ssh -t brook .local/bin/corner logins set seerr
+```
+Type your Jellyfin **admin** username and password. Success: `Seerr's owner account is <you>. Run corner up: it sets up the rest of Seerr.` corner keeps no password (D-029). Then:
+```bash
+ssh brook .local/bin/corner up
+```
+Success: the setup lines end with `setup downloads/seerr: Seerr ready: requests go to Sonarr and Radarr; N users`, after a line per Jellyfin user (`(admin: approves requests)` for Jellyfin admins, `(requests wait for an admin)` for the others, D-030).
+
+Look: `http://brook.local:5055`, sign in with your Jellyfin login. Search a movie and **Request** it: as an admin it goes straight to Radarr (Radarr → Movies shows it, searching your indexers). Someone who isn't a Jellyfin admin sees theirs as **Pending** until you approve it under **Requests**.

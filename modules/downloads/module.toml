@@ -1,11 +1,12 @@
 # Downloads: qBittorrent fetches what Sonarr and Radarr ask for; Prowlarr
 # searches the indexers this install lists and hands them to both; FlareSolverr
-# gets through sites that hide behind Cloudflare (T-025, ported from Clarence).
+# gets through sites that hide behind Cloudflare; Seerr takes requests and
+# hands them to Sonarr or Radarr (T-025, ported from Clarence).
 id = "downloads"
 name = "Downloads"
 version = "0.1.0"
 core = ">=0.1 <1.0"
-summary = "qBittorrent, Prowlarr and FlareSolverr: downloads what Series and Movies want, then seeds and tidies up."
+summary = "qBittorrent, Prowlarr, FlareSolverr and Seerr: requests, then downloads what Series and Movies want, seeds and tidies up."
 # Series, Movies or both (each provides media-manager); it sets up whichever is on.
 requires = ["media-manager"]
 optional = ["series", "movies"]
@@ -15,7 +16,7 @@ media = ["downloads/tv", "downloads/movies"]   # same disk as tv/ and movies/, s
 
 [compose]
 file = "compose.yml"
-ports = ["{qbit_port}", "{peer_port}", "{prowlarr_port}"]
+ports = ["{qbit_port}", "{peer_port}", "{prowlarr_port}", "{seerr_port}"]
 
 [[settings]]
 key = "qbit_port"
@@ -36,6 +37,13 @@ key = "prowlarr_port"
 type = "port"
 label = "Port for Prowlarr"
 default = 9696
+step = "Downloads"
+
+[[settings]]
+key = "seerr_port"
+type = "port"
+label = "Port for Seerr, where requests are made and approved"
+default = 5055
 step = "Downloads"
 
 # D-027: the install's own list, in Prowlarr's names for public sites
@@ -118,6 +126,13 @@ label = "Prowlarr API key (corner makes it)"
 required = true
 generate = "token"
 
+[[settings]]
+key = "seerr_api_key"
+type = "secret"
+label = "Seerr API key (corner makes it)"
+required = true
+generate = "token"
+
 # Before qBittorrent's first start: corner's password into its config, so
 # corner never has to read the random one qBittorrent would log.
 [[setup]]
@@ -140,4 +155,12 @@ uses = ["series", "movies"]
 [[setup]]
 id = "prowlarr"
 run = "setup/30_prowlarr.py"
+uses = ["series", "movies"]
+
+# Seerr: Jellyfin libraries and users, Sonarr and Radarr as its servers, who
+# may request (D-030). Needs Seerr's owner account first: `corner logins set
+# seerr` (D-029); skipped with that hint until then.
+[[setup]]
+id = "seerr"
+run = "setup/40_seerr.py"
 uses = ["series", "movies"]

@@ -16,7 +16,7 @@ tmp=$(mktemp -d)
 data=$tmp/data
 project=corner-ci-core-$$
 hub_port=18081 jellyfin_port=18096 homepage_port=13000 kuma_port=13001 sonarr_port=18989 radarr_port=17878
-qbit_port=18080 peer_port=16881 prowlarr_port=19696
+qbit_port=18080 peer_port=16881 prowlarr_port=19696 seerr_port=15055
 fail=0
 
 cleanup() {
@@ -33,7 +33,7 @@ check() {  # check <message> <command…>
 }
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 
-for p in $hub_port $jellyfin_port $homepage_port $kuma_port $sonarr_port $radarr_port $qbit_port $prowlarr_port 18090; do
+for p in $hub_port $jellyfin_port $homepage_port $kuma_port $sonarr_port $radarr_port $qbit_port $prowlarr_port $seerr_port 18090; do
   if curl -s -o /dev/null "http://127.0.0.1:$p/"; then echo "port $p is already in use"; exit 1; fi
 done
 
@@ -72,6 +72,7 @@ port = $radarr_port
 qbit_port = $qbit_port
 peer_port = $peer_port
 prowlarr_port = $prowlarr_port
+seerr_port = $seerr_port
 indexers = ["corner CI test indexer"]   # D-027: test-only, scripts/fixtures/prowlarr-corner-ci.yml
 cloudflare_indexers = ["corner-ci"]     # the same one by its other name: counted once, through FlareSolverr
 EOF
@@ -135,6 +136,20 @@ check "no key yet: corner logins jellyfin says how to make one" bash -c 'out=$(c
 check "the key is in .env, the password isn't" bash -c 'grep -q "^CORNER_CORE__JELLYFIN_API_KEY='"'"'[0-9a-f]\{32\}'"'"'$" "$1" && ! grep -q ci-pass "$1"' _ "$data/.env"
 check "corner logins jellyfin --check: key works" bash -c 'cli/bin/corner logins jellyfin --check --site "$1" | grep -q "key works"' _ "$data/site.toml"
 check "both logins check out together" cli/bin/corner logins --check --site "$data/site.toml"
+
+echo "== Seerr's owner account (T-025 B, D-029)"
+check "first corner up: Seerr waited for its owner account" grep -q "setup downloads/seerr: skipped: Seerr needs its owner account first: run once .corner logins set seerr." <<<"$up_out"
+check "before it: corner logins seerr --check says to run logins set seerr" bash -c 'out=$(cli/bin/corner logins seerr --check --site "$1"); [ $? = 1 ] && grep -q "corner logins set seerr" <<<"$out"' _ "$data/site.toml"
+# `corner logins set seerr` asks in a terminal; CI calls what it calls, with the CI admin.
+seerr_owner() { (cd cli && python3 -c 'import sys; from corner import seerr; from corner.site import load_site; s = load_site(sys.argv[1]); print(seerr.set_owner(sys.argv[2], seerr.saved_key(s.data_dir), sys.argv[3], sys.argv[4], sys.argv[5]))' "$data/site.toml" "http://127.0.0.1:$seerr_port" "$jf" "$@"); }
+# A Jellyfin user who isn't an admin: Seerr imports them; their requests wait (D-030).
+jf_key=$(sed -n "s/^CORNER_CORE__JELLYFIN_API_KEY='\(.*\)'$/\1/p" "$data/.env")
+curl -sf -X POST "$jf/Users/New" -H "Authorization: MediaBrowser Token=\"$jf_key\"" -H 'Content-Type: application/json' -d '{"Name":"ci-kid","Password":"ci-kid-pass"}' >/dev/null || { echo "FAIL: couldn't make the Jellyfin user ci-kid"; fail=1; }
+seerr_refused() { ! seerr_owner "$@" >/dev/null 2>&1; }
+check "a Jellyfin user who isn't an admin can't be Seerr's owner" seerr_refused ci-kid ci-kid-pass
+check "the Jellyfin admin makes Seerr's owner account" test "$(seerr_owner ci ci-pass 2>&1)" = True
+check "again: nothing to do" test "$(seerr_owner ci ci-pass 2>&1)" = False
+check "corner logins seerr --check: owner account set, key works" bash -c 'cli/bin/corner logins seerr --check --site "$1" | grep -q "owner account set"' _ "$data/site.toml"
 sign_in() { curl -s -c "$jar" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "{\"username\":\"$1\",\"password\":\"$2\"}" "$hub/api/auth/login"; }
 check "hub without a session → sign-in page" grep -qi '^location: /login' <<<"$(curl -s -o /dev/null -D - "$hub/" | tr -d '\r')"
 check "wrong Jellyfin password → 401" test "$(sign_in ci wrong)" = 401
@@ -206,6 +221,11 @@ check "second corner up: every downloads step done, nothing changed" bash -c 'gr
 check "corner up made downloads/tv and downloads/movies, as this user" test "$(stat -c %u "$tmp/media/downloads/tv")" = "$(id -u)" -a -d "$tmp/media/downloads/movies"
 check "qBittorrent's settings hold no plain password" bash -c 'pw=$(sed -n "s/^CORNER_DOWNLOADS__QBIT_PASSWORD='"'"'\(.*\)'"'"'$/\1/p" "$1"); [ -n "$pw" ] && ! grep -rqF "$pw" "$2"' _ "$data/.env" "$data/apps/downloads/qbittorrent"
 python3 -I scripts/ci-check-downloads.py "$data/.env" "$qbit_port" "$prowlarr_port" "$sonarr_port" "$radarr_port" || fail=1
+check "second corner up: Seerr set up" grep -q "setup downloads/seerr: Seerr ready: requests go to Sonarr and Radarr; 2 users" <<<"$up2_out"
+check "second corner up: ci-kid imported, requests wait for an admin" grep -q "Seerr user ci-kid (requests wait for an admin)" <<<"$up2_out"
+up3_out=$(cli/bin/corner up --site "$data/site.toml" --timeout 120) || { echo "$up3_out"; fail=1; }
+check "third corner up: Seerr unchanged" bash -c 'grep -q "setup downloads/seerr: Seerr ready" <<<"$1" && ! grep -qE "^  (Seerr (links|uses|sends|user|.s )|new Seerr)" <<<"$1"' _ "$up3_out"
+python3 -I scripts/ci-check-seerr.py "$data/.env" "$seerr_port" "$sonarr_port" "$radarr_port" || fail=1
 
 echo "== series and movies in the hub (T-024 D)"
 # The second corner up gave the hub its Jellyfin key (made in between), so
@@ -219,7 +239,7 @@ check "the Series panel: an empty library and a search box" bash -c 'grep -q "da
 search_out=$(curl -s -b "$jar" "$hub/api/search?q=severance")
 check "search reaches Sonarr and Radarr with their keys" bash -c 'grep -q "\"q\":\"severance\"" <<<"$1" && ! grep -q "no working" <<<"$1"' _ "$search_out"
 hub_json=$(docker compose -p "$project" exec -T hub cat /data/hub.json)
-check "no key is in hub.json" bash -c 'for v in CORNER_CORE__JELLYFIN_API_KEY CORNER_SERIES__API_KEY CORNER_MOVIES__API_KEY CORNER_DOWNLOADS__QBIT_PASSWORD CORNER_DOWNLOADS__PROWLARR_API_KEY; do k=$(sed -n "s/^$v='"'"'\(.*\)'"'"'$/\1/p" "$1"); [ -n "$k" ] && ! grep -qF "$k" <<<"$2" || exit 1; done' _ "$data/.env" "$hub_json"
+check "no key is in hub.json" bash -c 'for v in CORNER_CORE__JELLYFIN_API_KEY CORNER_SERIES__API_KEY CORNER_MOVIES__API_KEY CORNER_DOWNLOADS__QBIT_PASSWORD CORNER_DOWNLOADS__PROWLARR_API_KEY CORNER_DOWNLOADS__SEERR_API_KEY; do k=$(sed -n "s/^$v='"'"'\(.*\)'"'"'$/\1/p" "$1"); [ -n "$k" ] && ! grep -qF "$k" <<<"$2" || exit 1; done' _ "$data/.env" "$hub_json"
 
 echo "== corner down"
 cli/bin/corner down --site "$data/site.toml" >/dev/null

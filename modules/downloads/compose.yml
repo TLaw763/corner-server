@@ -67,3 +67,25 @@ services:
       timeout: 5s
       start_period: 60s
       retries: 3
+
+  # Requests (T-025 B). Its owner account is made by `corner logins set seerr`.
+  seerr:
+    image: ghcr.io/seerr-team/seerr:v3.5.2
+    profiles: ["downloads"]
+    restart: unless-stopped
+    init: true
+    user: "${CORNER_UID}:${CORNER_GID}"
+    environment:
+      TZ: ${CORNER_TZ}
+      # Seerr reads this over its settings.json, so corner always knows the key.
+      API_KEY: ${CORNER_DOWNLOADS__SEERR_API_KEY:?run corner up, which makes the Seerr API key}
+    volumes:
+      - ${CORNER_DATA}/apps/downloads/seerr:/app/config
+    ports:
+      - "${CORNER_DOWNLOADS__SEERR_PORT}:5055"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5055/api/v1/status"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3

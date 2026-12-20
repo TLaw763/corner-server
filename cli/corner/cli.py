@@ -11,7 +11,7 @@ from .install import check_installed, install, installed_dir, remove
 from .modules import scan
 from .render import address, host_facts, plan, render
 from .site import load_site
-from . import jellyfin, kuma
+from . import jellyfin, kuma, seerr
 from . import up as up_mod
 
 DEFAULT_SITE = Path("/srv/corner/site.toml")
@@ -104,11 +104,11 @@ def cmd_up(args):
     return 0
 
 
-APPS = ("kuma", "jellyfin")
+APPS = ("kuma", "jellyfin", "seerr")
 
 
 def logins_words(words):
-    """`corner logins [show|set] [kuma|jellyfin]`: (action, app or None for all).
+    """`corner logins [show|set] [kuma|jellyfin|seerr]`: (action, app or None for all).
 
     The action is "list" (no password shown), "show" (asked for by name: prints
     the password or key) or "set" (needs an app)."""
@@ -116,7 +116,7 @@ def logins_words(words):
     apps = [w for w in words if w in APPS]
     if unknown or len(words) > 2 or len(apps) > 1 or ("show" in words and "set" in words):
         raise CornerError(f"corner logins: don't know '{' '.join(words)}'; use `corner logins`, "
-                          "`corner logins show kuma` or `corner logins set kuma|jellyfin`")
+                          "`corner logins show kuma` or `corner logins set kuma|jellyfin|seerr`")
     action = "set" if "set" in words else "show" if "show" in words else "list"
     app = apps[0] if apps else None
     if action in ("set", "show") and app is None:
@@ -185,6 +185,28 @@ def jellyfin_login(site, url, local, action, check, *, asked):
     return 0
 
 
+def seerr_login(site, url, local, check, *, asked):
+    """Seerr's owner account (D-029): there or not. No password is kept, so
+    `show` has nothing more to print than the list."""
+    key = seerr.saved_key(site.data_dir)
+    if key is None:
+        print(f"Seerr        {url}  no key yet: run corner up (it makes one)")
+        return 1 if asked else 0
+    if not check:
+        print(f"Seerr        {url}  corner's API key is set (`--check` asks Seerr whether its owner account exists)")
+        return 0
+    try:
+        owner = seerr.has_owner(local, key)
+    except CornerError as err:
+        print(f"Seerr        {url}  can't check: {err}")
+        return 1
+    if not owner:
+        print(f"Seerr        {url}  no owner account yet: run `corner logins set seerr` once (D-029)")
+        return 1 if asked else 0
+    print(f"Seerr        {url}  owner account set, corner's key works")
+    return 0
+
+
 def cmd_logins(args):
     action, app = logins_words(args.words)
     site = load_site(args.site)
@@ -198,6 +220,23 @@ def cmd_logins(args):
         kuma.set_login(site, stack, user, password)
         print("saved: corner can now use this Uptime Kuma login (in the install's .env, owner-only)")
         return 0
+    downloads = values.get("downloads")
+    seerr_local = f"http://127.0.0.1:{downloads['seerr_port']}" if downloads else None
+    if action == "set" and app == "seerr":
+        if not downloads:
+            raise CornerError("Seerr comes with the downloads module: turn on [modules.downloads], run corner up, then this")
+        key = seerr.saved_key(site.data_dir)
+        if key is None:
+            raise CornerError("no Seerr key yet: run corner up first (it makes one and starts Seerr)")
+        if seerr.has_owner(seerr_local, key):
+            print("Seerr already has its owner account: nothing to do (corner up sets up the rest)")
+            return 0
+        print("Seerr's owner is a Jellyfin admin: corner signs in to Seerr with that login once; "
+              "it keeps no password.")
+        user, password = ask_login("Jellyfin admin")
+        seerr.set_owner(seerr_local, key, jf_local, user, password)
+        print(f"Seerr's owner account is {user}. Run corner up: it sets up the rest of Seerr.")
+        return 0
     if action == "set":
         print("corner signs in to Jellyfin once to make an API key named \"corner\"; "
               "it keeps only the key, never the password.")
@@ -210,6 +249,12 @@ def cmd_logins(args):
         code |= kuma_login(site, stack, address(hostname, values["core"]["kuma_port"]), action, args.check)
     if app in (None, "jellyfin"):
         code |= jellyfin_login(site, address(hostname, jf_port), jf_local, action, args.check, asked=(app == "jellyfin"))
+    if app == "seerr" and not downloads:
+        print("Seerr        comes with the downloads module, which isn't on")
+        return 1
+    if app in (None, "seerr") and downloads:
+        code |= seerr_login(site, address(hostname, downloads["seerr_port"]), seerr_local, args.check,
+                            asked=(app == "seerr"))
     return code
 
 
@@ -252,11 +297,12 @@ def main(argv=None):
     p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
     p.set_defaults(func=cmd_doctor)
 
-    p = sub.add_parser("logins", help="the app logins and keys corner keeps (Uptime Kuma, Jellyfin), or give it one")
-    p.add_argument("words", nargs="*", metavar="show|set kuma|jellyfin",
+    p = sub.add_parser("logins", help="the app logins and keys corner keeps (Uptime Kuma, Jellyfin, Seerr), or give it one")
+    p.add_argument("words", nargs="*", metavar="show|set kuma|jellyfin|seerr",
                    help="nothing: each login without its password or key; show: with it; "
                         "set kuma: give corner a Kuma login you made yourself; "
-                        "set jellyfin: sign in once as a Jellyfin admin so corner makes its API key (D-024)")
+                        "set jellyfin: sign in once as a Jellyfin admin so corner makes its API key (D-024); "
+                        "set seerr: sign in once as a Jellyfin admin to make Seerr's owner account (D-029)")
     p.add_argument("--check", action="store_true", help="also check each saved login or key against its app")
     p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
     p.set_defaults(func=cmd_logins)
