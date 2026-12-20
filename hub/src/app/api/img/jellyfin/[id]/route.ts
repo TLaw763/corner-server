@@ -3,7 +3,8 @@
  * (T-024, Clarence's path): an item's picture from Jellyfin with the hub's
  * key, so browsers never talk to Jellyfin or see the key. Signed in only.
  */
-import { isJellyfinId, mediaEnv, MEDIA_TIMEOUT_MS } from "../../../../../core/media";
+import { hubState } from "../../../../../core/hub";
+import { isJellyfinId, kindsOn, mediaEnv, MEDIA_TIMEOUT_MS } from "../../../../../core/media";
 import { unauthorized, userFromRequest } from "../../../../../core/session";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,9 @@ const plain = (status: number, text: string) =>
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!userFromRequest(request)) return unauthorized();
+  // Only for an install that shows media: not a general Jellyfin fetcher.
+  const state = hubState();
+  if (!state.ok || kindsOn(state.config.modules.map((m) => m.id)).length === 0) return plain(404, "Not found");
   const { id } = await params;
   if (!isJellyfinId(id)) return plain(400, "Bad id");
   const url = new URL(request.url);

@@ -161,8 +161,7 @@ function items(data: unknown): JfItem[] {
   return Array.isArray(list) ? (list as JfItem[]) : [];
 }
 
-/** The person's library of one kind, by name. Jellyfin applies their access rights. */
-export async function library(env: MediaEnv, userId: string, kind: MediaKind): Promise<MediaCard[]> {
+async function libraryItems(env: MediaEnv, userId: string, kind: MediaKind): Promise<JfItem[]> {
   const type = TYPE_OF[kind];
   const data = await jellyfin(env, "/Items", {
     userId,
@@ -175,14 +174,27 @@ export async function library(env: MediaEnv, userId: string, kind: MediaKind): P
     ImageTypeLimit: "1",
     Limit: String(LIBRARY_LIMIT),
   });
-  return items(data).map((i) => cardFromJellyfin(i, type)).filter((c): c is MediaCard => c !== null);
+  return items(data);
 }
 
-/** TMDB id → Jellyfin id, for marking search results that are already there. */
-export async function libraryIndex(env: MediaEnv, userId: string, kind: MediaKind): Promise<Map<number, string>> {
-  const index = new Map<number, string>();
-  for (const card of await library(env, userId, kind)) {
-    if (card.tmdbId && card.jellyfinId) index.set(card.tmdbId, card.jellyfinId);
+/** The person's library of one kind, by name. Jellyfin applies their access rights. */
+export async function library(env: MediaEnv, userId: string, kind: MediaKind): Promise<MediaCard[]> {
+  const type = TYPE_OF[kind];
+  return (await libraryItems(env, userId, kind)).map((i) => cardFromJellyfin(i, type)).filter((c): c is MediaCard => c !== null);
+}
+
+/** Where things are in the person's library: "tmdb:<id>" and "tvdb:<id>" → Jellyfin id. */
+export type LibraryIndex = Map<string, string>;
+
+export async function libraryIndex(env: MediaEnv, userId: string, kind: MediaKind): Promise<LibraryIndex> {
+  const index: LibraryIndex = new Map();
+  for (const item of await libraryItems(env, userId, kind)) {
+    if (typeof item.Id !== "string" || !isJellyfinId(item.Id)) continue;
+    const providers = item.ProviderIds ?? {};
+    const tmdb = toInt(providers.Tmdb ?? providers.tmdb);
+    const tvdb = toInt(providers.Tvdb ?? providers.tvdb);
+    if (tmdb) index.set(`tmdb:${tmdb}`, item.Id);
+    if (tvdb) index.set(`tvdb:${tvdb}`, item.Id);
   }
   return index;
 }
@@ -194,6 +206,7 @@ interface ArrItem {
   title?: unknown;
   year?: unknown;
   tmdbId?: unknown;
+  tvdbId?: unknown;
   remotePoster?: unknown;
   images?: ArrImage[];
   overview?: unknown;
@@ -232,19 +245,26 @@ export function posterUrl(item: ArrItem): string | null {
   return null;
 }
 
-export function cardFromArr(item: ArrItem, kind: MediaKind, index: Map<number, string>): MediaCard | null {
+/**
+ * Sonarr is keyed on TheTVDB and doesn't always know a show's TMDB id, so
+ * shows are matched on either; such a show has no details page (those are by
+ * TMDB id, as on Clarence) but can still be marked and played.
+ */
+export function cardFromArr(item: ArrItem, kind: MediaKind, index: LibraryIndex): MediaCard | null {
   const type = TYPE_OF[kind];
   const title = toText(item.title);
   if (!title) return null;
   const tmdbId = toInt(item.tmdbId);
-  const jellyfinId = tmdbId ? index.get(tmdbId) ?? null : null;
+  const tvdbId = kind === "series" ? toInt(item.tvdbId) : null;
+  const jellyfinId = (tmdbId ? index.get(`tmdb:${tmdbId}`) : undefined) ?? (tvdbId ? index.get(`tvdb:${tvdbId}`) : undefined) ?? null;
+  const year = toInt(item.year);
   return {
-    key: tmdbId ? `${type}:${tmdbId}` : `${type}:t:${title}`,
+    key: tmdbId ? `${type}:${tmdbId}` : tvdbId ? `${type}:tvdb:${tvdbId}` : `${type}:t:${title}:${year ?? ""}`,
     type,
     tmdbId,
     jellyfinId,
     title,
-    year: toInt(item.year),
+    year,
     poster: posterUrl(item),
     inLibrary: jellyfinId !== null,
     detailUrl: tmdbId ? `/details/${type}/${tmdbId}` : null,
@@ -262,7 +282,7 @@ export async function search(env: MediaEnv, userId: string, kind: MediaKind, ter
   const [found, index] = await Promise.all([
     arr(env, kind, lookupPath(kind), { term: q }),
     // Search still works when Jellyfin can't say what's in the library.
-    libraryIndex(env, userId, kind).catch(() => new Map<number, string>()),
+    libraryIndex(env, userId, kind).catch((): LibraryIndex => new Map()),
   ]);
   const list = Array.isArray(found) ? (found as ArrItem[]) : [];
   const seen = new Set<string>();
@@ -285,7 +305,7 @@ export async function details(env: MediaEnv, userId: string, type: MediaType, tm
       ? arr(env, kind, lookupPath(kind), { term: `tmdb:${tmdbId}` })
       // Radarr answers 404 for a TMDB id it doesn't know.
       : arr(env, kind, "/api/v3/movie/lookup/tmdb", { tmdbId: String(tmdbId) }, true),
-    libraryIndex(env, userId, kind).catch(() => new Map<number, string>()),
+    libraryIndex(env, userId, kind).catch((): LibraryIndex => new Map()),
   ]);
   // Sonarr answers a list; Radarr's tmdb lookup one movie.
   const item = (Array.isArray(found) ? found.find((i: ArrItem) => toInt(i?.tmdbId) === tmdbId) : found) as ArrItem | null | undefined;

@@ -210,6 +210,7 @@ echo "== series and movies panels (T-024 D)"
 check "sign in again (the last section signed out)" test "$(sign_in ci ci-pass)" = 200
 check "two-modules: no series library there → 404" test "$(status /api/library/series)" = 404
 check "two-modules: no series details there → 404" test "$(status /details/tv/95396)" = 404
+check "two-modules: no poster proxy without a media module → 404" test "$(status /api/img/jellyfin/0123456789abcdef0123456789abcdef)" = 404
 start "$tmp/media/hub/hub.json"
 sev=0123456789abcdef0123456789abcdef
 series=$(body '/?m=series')

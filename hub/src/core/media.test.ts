@@ -131,6 +131,17 @@ describe("search", () => {
     expect(lookup.headers["x-api-key"]).toBe("sk");
     expect(cards[1].detailUrl).toBeNull();
   });
+  it("shows Sonarr knows only by TheTVDB id: matched on it, kept apart by id, no details link", async () => {
+    const { env } = fakeEnv({
+      "sonarr/api/v3/series/lookup": () => Response.json([
+        { title: "Ghosts", year: 2019, tvdbId: 1, tmdbId: 0 }, { title: "Ghosts", year: 2021, tvdbId: 2 }, { title: "Ghosts", year: 2021, tvdbId: 2 },
+      ]),
+      "jf/Items": jfItems({ Id: JF, Name: "Ghosts", ProviderIds: { Tvdb: "2" } }),
+    });
+    const cards = await search(env, "u", "series", "ghosts");
+    expect(cards.map((c) => [c.key, c.inLibrary, c.detailUrl])).toEqual([["tv:tvdb:1", false, null], ["tv:tvdb:2", true, null]]);
+    expect(cards[1].jellyfinId).toBe(JF);
+  });
   it("an empty query calls nothing", async () => {
     const { env, calls } = fakeEnv(routes);
     expect(await search(env, "u", "series", "   ")).toEqual([]);

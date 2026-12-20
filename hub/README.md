@@ -15,6 +15,8 @@ It reads `hub.json` (written by `corner render`, see `cli/README.md`) from `HUB_
 | `GET /api/img/jellyfin/<id>[?type=Primary\|Backdrop\|Thumb&maxWidth=…]` | An item's picture through the hub's key: only 32-hex ids, image types only, 10 MB at most, `private` cache for an hour. |
 | `/details/<tv\|movie>/<TMDB id>` | Poster, facts, overview, and either **Play in Jellyfin** (on the host the browser used, Jellyfin's port from `hub.json`) or "not in your library". |
 
+**Trust:** the keys sit in the hub's process env, so every built-in module's code can read them. Built-in modules come only from this repo and are reviewed like the hub itself (D-002); code nobody here reviewed runs as a plugin in its own container (D-019), which never gets them.
+
 Built-in panels get these as `media` in their props (`MediaViews` in `src/core/module.ts`): `media.library(kind)` and `media.search(kind)`. The search box is a plain form (`/?m=<module>&q=…`), so it works without JavaScript. Posters of search results come straight from TMDB or TheTVDB (https only); library posters come through the hub.
 
 ## Run it
