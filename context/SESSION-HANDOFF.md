@@ -38,11 +38,13 @@
 - #28 checklist on brook: steps 1, 2, 4 passed (owner: "Downloads view looks fine on desktop and phone"); T-025 done.
 - #29: Vitest 237/237, Python 196 OK, smoke 182/182, plugin proxy OK, CI 5/5 on `d6325fb`; real Jellyfin 10.11.11 in Podman (Resume/NextUp/Latest shapes, built hub's Home filled); screenshots 1280/390 px in the clarence theme; `/code-review`: 5 findings, 4 fixed in `d6325fb` (movies-only Jellyfin errors, Seerr FAILED/COMPLETED, Downloading now problems, null panels only dropped on Home), 1 checked and unchanged (`requestedBy` is in Seerr v3.5.2's spec).
 
+- brook fixes for T-037 (by hand, owner's go): manual library scan; Jellyfin and Homepage recreated (stale DNS); Movies/Shows `EnableInternetProviders` and `EnableRealtimeMonitor` on; owner finished Jellyfin's wizard. Verified: Your Name. TMDB 372058 and Ted Lasso TMDB 97546 with posters, 7 episodes named.
+
 **Not verified**
 - #29 checklist on brook (owner); #28 step 3 (no non-admin Jellyfin user on brook).
 
 **Owner decisions**
-- "yes, copy the files and run corner up"; "Add Clarence's indexers to brook now, and do the hub checkboxes later"; "yes, mark T-025 done and start the home view plan"; "approve the plan with downloads and requests on Home"; "merge it and tag rc.8".
+- "yes, copy the files and run corner up"; "Add Clarence's indexers to brook now, and do the hub checkboxes later"; "yes, mark T-025 done and start the home view plan"; "approve the plan with downloads and requests on Home"; "merge it and tag rc.8"; "yes, put rc.8 on brook and run corner up"; "yes, run the library scan and add the tracker item"; "go ahead and recreate the stuff on brook"; "Yes, please proceed" (library options); Jellyfin wizard: "Done".
 
 ### 2026-12-20 (night): T-024 dock fixes, T-025 downloads A, B, C, hub rc.7 (fedora)
 
