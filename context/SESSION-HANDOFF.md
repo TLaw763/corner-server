@@ -10,9 +10,9 @@
 
 ## First thing next session
 
-1. **Hub rc.6 on brook (owner):** #25 merged as `8bddbff` (the dock like Clarence's: a glass bar fixed to the bottom, icons; phone top bar); tag `v0.1.0-rc.6`. Owner: `ssh brook 'sed -i "s/^hub_tag = .*/hub_tag = \"0.1.0-rc.6\"/" /srv/corner/site.toml'`, then `ssh brook .local/bin/corner up`, then the browser checklists in #23–#25. Afterwards check read-only that the hub runs rc.6, and set T-024 → done. Open question for the owner: Clarence's **Home** item and home view as its own slice, before or after T-025?
-2. **Owner decisions:** "merge it and tag rc.4"; "merged it and tag rc.5" (2026-12-20); then "There is a bar below the navigation, which should be the dock... currently not the dock. Gemini built this without any issues." → #25; "merge it and tag rc.6". Asked whether "add to queue" comes later: yes, Seerr requests in T-025 (D-025).
-3. **Next slice: T-025 `downloads`** (qBittorrent, Prowlarr, FlareSolverr, Seerr). It needs a slice plan in `docs/phases/` and the owner's OK first. Anime (T-026) follows it.
+1. **T-024 done 2026-12-20.** rc.6 on brook (checked read-only: `corner-hub:0.1.0-rc.6` healthy, 6 services healthy, keys set in the hub's env); owner: "Dock is now fixed".
+2. **Owner decisions:** "merge it and tag rc.4"; "merged it and tag rc.5" (2026-12-20); then "There is a bar below the navigation, which should be the dock... currently not the dock. Gemini built this without any issues." → #25; "merge it and tag rc.6"; "Dock is now fixed". Asked whether "add to queue" comes later: yes, Seerr requests in T-025 (D-025).
+3. **Ask the owner first:** Clarence's Home item and home view (tracker inbox): before or after T-025? Then **T-025 `downloads`** (qBittorrent, Prowlarr, FlareSolverr, Seerr). It needs a slice plan in `docs/phases/` and the owner's OK first. Anime (T-026) follows it.
 4. **Kuma password (owner, still open):** change it in Kuma, then `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
 5. Still open: PR #11 sign-in checklist; theme editor + live mood switch in a real browser; T-018 any time; T-012 / T-029 when hardware allows; T-034 `reading` (Phase 2, D-026).
 

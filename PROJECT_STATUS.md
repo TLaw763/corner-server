@@ -14,11 +14,11 @@
 | **Repo** | https://github.com/TLaw763/corner-server (public since 2026-12-19, no licence) |
 
 ## In flight
-- T-024 `series` + `movies`: A merged #19/#20, B series merged #21 `552301b`; C movies merged #22 `487fe5b`; series + movies on brook, verified 2026-12-20; D hub panels merged #23 `dd626c1` + layout fixes #24 `bce839f`, #25 `8bddbff`, tag `v0.1.0-rc.6`; owner to update brook (install 05 step 5).
+- Nothing open. T-024 `series` + `movies` done 2026-12-20 (#19–#25, hub rc.6 on brook).
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. T-024 D: hub panels (library, search, details)
-2. T-025 `downloads` module (needs T-024)
+1. Owner: Clarence's Home dock item and home view, before or after T-025?
+2. T-025 `downloads` module (qBittorrent, Prowlarr, FlareSolverr, Seerr requests): slice plan first
 3. Owner: change the Kuma password, `corner logins set kuma` again
 
 ## Waiting on the owner (at home)
