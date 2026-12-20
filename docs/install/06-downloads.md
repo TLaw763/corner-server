@@ -56,3 +56,14 @@ Success: the setup lines end with `setup downloads/seerr: Seerr ready: requests 
 Look: `http://brook.local:5055`, sign in with your Jellyfin login. Search a movie and **Request** it: as an admin it goes straight to Radarr (Radarr → Movies shows it, searching your indexers). Someone who isn't a Jellyfin admin sees theirs as **Pending** until you approve it under **Requests**.
 
 In the hub (rc.7 or later): **Movies** → search a title → **Request**; for a show, **Request…** opens its page with its seasons ticked. The card then says **Requested** (or **Waiting for approval**), then **Downloading n%**, and the **Downloads** dock item shows the progress. If the hub's pages say `Requests aren't set up yet`, the owner account step above hasn't been done.
+
+## 7. Requests and Downloads in the hub (hub release `v0.1.0-rc.7`)
+The hub's **Request** buttons and **Downloads** dock item (T-025 C) come with hub `v0.1.0-rc.7`. After step 6, from the laptop:
+```bash
+cd ~/Documents/[01]code-projects/corner-server
+git switch main && git pull --ff-only
+tar -cf - VERSION cli core modules hardware | ssh brook 'rm -rf corner-server && mkdir corner-server && tar -xf - -C corner-server'
+ssh brook 'sed -i "s/^hub_tag = .*/hub_tag = \"0.1.0-rc.7\"/" /srv/corner/site.toml'
+ssh brook .local/bin/corner up
+```
+Success: the status table lists `hub` as healthy (the new `core/compose.yml` hands it Seerr's key, so `corner up` restarts it). Then at `http://brook.local`: the dock has **Downloads**, and Movies → search a film shows **Request** on films you don't have. If a details page says `Requests aren't set up yet`, step 6's `corner logins set seerr` hasn't been done: do it, then `corner up` again.
