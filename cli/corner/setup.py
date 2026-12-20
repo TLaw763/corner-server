@@ -9,11 +9,16 @@ exits 0.
 
 What a step gets (environment): everything in corner.env (non-secret
 settings), its own module's secrets from the install's .env
-(CORNER_<MODULE>__*), the Jellyfin API key corner keeps for the media
-modules (D-024) and nothing else from .env (no other module's secrets, no
-Kuma login); CORNER_MODULE and CORNER_STEP; and PYTHONPATH so it can
+(CORNER_<MODULE>__*), the secrets of the modules it lists in `uses` (only
+modules its module names in requires or optional, T-025), the Jellyfin API
+key corner keeps for the media modules (D-024) and nothing else from .env
+(no other module's secrets, no Kuma login); CORNER_MODULE, CORNER_STEP
+and CORNER_PROJECT (the compose project); and PYTHONPATH so it can
 `from corner import setupkit`. An `interactive` step runs attached to the
-terminal so it can ask; others are captured and summarised. Its exit code:
+terminal so it can ask; others are captured and summarised. A
+`before_start` step runs before `docker compose up`, for files an app must
+find on its very first start (T-025: qBittorrent's password); the others
+run once the services are healthy. Its exit code:
 0 done, 2 skipped (it printed what the owner has to do first), anything
 else failed. A failed or skipped step stops the rest of that module's
 steps; other modules carry on.
@@ -47,11 +52,12 @@ SHARED_SECRETS = (env_name("core", "jellyfin_api_key"),)
 def step_env(site, module, step):
     env = dict(os.environ)
     env.update(read_env(site.path.parent / "corner.env"))
-    own = f"CORNER_{env_key(module.id)}__"
+    prefixes = tuple(f"CORNER_{env_key(m)}__" for m in [module.id, *step.get("uses", [])])
     env.update({k: v for k, v in read_env(site.data_dir / ".env").items()
-                if k.startswith(own) or k in SHARED_SECRETS})
+                if k.startswith(prefixes) or k in SHARED_SECRETS})
     env["CORNER_MODULE"] = module.id
     env["CORNER_STEP"] = step["id"]
+    env["CORNER_PROJECT"] = site.compose_project   # containers are <project>-<service>-1
     env["PYTHONPATH"] = str(REPO_ROOT / "cli")
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     return env
@@ -71,11 +77,15 @@ def run_script(cmd, env, cwd, timeout, interactive=False):
     return done.returncode, [line for line in done.stdout.splitlines() if line.strip()]
 
 
-def run_steps(site, ordered, *, say=print, run=run_script, timeout=STEP_TIMEOUT, has_terminal=sys.stdin.isatty):
-    """Run every module's steps. Returns a StepResult per step that was looked at."""
+def run_steps(site, ordered, *, say=print, run=run_script, timeout=STEP_TIMEOUT, has_terminal=sys.stdin.isatty,
+              before_start=False):
+    """Run every module's steps of one phase: those marked `before_start`, or
+    the rest. Returns a StepResult per step that was looked at."""
     results = []
     for module in ordered:
         for step in module.setup:
+            if bool(step.get("before_start")) != before_start:
+                continue
             where = f"{module.id}/{step['id']}"
             if step.get("root"):
                 # D-022: root work happens only at install and host updates, never here.

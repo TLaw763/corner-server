@@ -226,12 +226,14 @@ class UpTests(UpBase):
     def test_setup_steps_run_after_health_and_a_failure_is_an_error(self):
         from corner.setup import StepResult
         seen = []
-        def steps(site, ordered, say):
-            seen.append([m.id for m in ordered])
+        def steps(site, ordered, say, before_start=False):
+            seen.append(([m.id for m in ordered], before_start))
+            if before_start:
+                return [StepResult("x", "early", "done", "ok")]
             return [StepResult("x", "first", "done", "ok"), StepResult("x", "second", "failed", "boom")]
         with self.assertRaises(CornerError) as cm:
             self.up(FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin")]]), run_steps=steps)
-        self.assertEqual(seen, [["core"]])
+        self.assertEqual(seen, [(["core"], True), (["core"], False)])   # before start, then after health
         text = "\n".join(cm.exception.problems)
         self.assertIn("the services are up", text)
         self.assertIn("x/second: boom", text)
@@ -240,8 +242,31 @@ class UpTests(UpBase):
     def test_skipped_setup_steps_are_not_an_error(self):
         from corner.setup import StepResult
         rows = self.up(FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin")]]),
-                       run_steps=lambda site, ordered, say: [StepResult("x", "one", "skipped", "needs a key")])
+                       run_steps=lambda site, ordered, say, before_start=False: [StepResult("x", "one", "skipped", "needs a key")])
         self.assertTrue(rows)
+
+    def test_a_failed_before_start_step_starts_nothing(self):
+        from corner.setup import StepResult
+        docker = FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin")]])
+        def steps(site, ordered, say, before_start=False):
+            return [StepResult("x", "early", "failed", "can't write the config")] if before_start else []
+        with self.assertRaises(CornerError) as cm:
+            self.up(docker, run_steps=steps)
+        self.assertIn("nothing was started", cm.exception.problems[0])
+        self.assertIn("x/early: can't write the config", cm.exception.problems[1])
+        self.assertFalse([c for c in docker.calls if "up" in c[6:7]])   # no `docker compose up`
+
+    def test_a_skipped_before_start_step_holds_its_modules_later_steps(self):
+        from corner.setup import StepResult
+        later = []
+        def steps(site, ordered, say, before_start=False):
+            if before_start:
+                return [StepResult("core", "early", "skipped", "not yet")]
+            later.append([m.id for m in ordered])
+            return []
+        self.up(FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin")]]), run_steps=steps)
+        self.assertEqual(later, [[]])   # core's later steps didn't run
+        self.assertTrue(any("its other steps wait" in line for line in self.said))
 
     def test_pull_flag(self):
         docker = FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin")]])

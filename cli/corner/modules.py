@@ -28,7 +28,7 @@ _TABLE_KEYS = {
 # A media folder a module needs, relative to the install's media_dir (T-021):
 # plain names joined by "/", no "." or "..".
 _MEDIA_FOLDER = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9._ -]*(/[A-Za-z0-9_-][A-Za-z0-9._ -]*)*$")
-_SETUP_KEYS = {"id", "run", "interactive", "root"}
+_SETUP_KEYS = {"id", "run", "interactive", "root", "before_start", "uses"}
 _DETECT_METHODS = {"mdns", "ssdp", "http", "tcp", "mac-vendor"}
 # A service module's address inside the compose network (D-019): plain http to
 # one of its own services, port a number or "{setting.key}".
@@ -199,6 +199,22 @@ def load_module(folder: Path) -> Module:
             p.add(sw, "'interactive' must be the text shown to the user")
         if "root" in step and not isinstance(step["root"], bool):
             p.add(sw, "'root' must be true or false")
+        if "before_start" in step:
+            if not isinstance(step["before_start"], bool):
+                p.add(sw, "'before_start' must be true or false")
+            elif step["before_start"] and step.get("interactive"):
+                p.add(sw, "a before_start step can't be interactive")
+        # T-025: another module's secrets, only for a module this one names.
+        uses = step.get("uses", [])
+        if not isinstance(uses, list) or not all(isinstance(u, str) and u for u in uses):
+            p.add(sw, "'uses' must be a list of module ids")
+        else:
+            named = set(lists["requires"]) | set(lists["optional"])
+            for other in uses:
+                if other == "core":   # its secrets (the Kuma login) are never handed to steps
+                    p.add(sw, "'uses' can't name core: steps get only the Jellyfin key from it")
+                elif other not in named:
+                    p.add(sw, f"'uses' names '{other}', which isn't in requires or optional")
 
     detect = data.get("detect", [])
     if not isinstance(detect, list):

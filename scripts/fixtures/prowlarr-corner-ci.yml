@@ -1,0 +1,45 @@
+---
+# Test-only indexer for corner-server's CI (T-025, D-027): it "finds" one
+# made-up release on Prowlarr's own sign-in page, inside the test install.
+# Never a real site; scripts/ci-core-up.sh copies it into Prowlarr's
+# Definitions/Custom folder before the first corner up.
+id: corner-ci
+name: corner CI test indexer
+description: "Test-only indexer for corner-server's CI; never a real site"
+language: en-US
+type: public
+encoding: UTF-8
+links:
+  - http://prowlarr:9696/
+
+caps:
+  categorymappings:
+    - {id: tv, cat: TV, desc: TV}
+    - {id: movies, cat: Movies, desc: Movies}
+  modes:
+    search: [q]
+    tv-search: [q, season, ep]
+    movie-search: [q]
+
+settings: []
+
+search:
+  paths:
+    - path: login
+  rows:
+    selector: body
+  fields:
+    category:   # whatever was asked for: Sonarr asks for tv, Radarr for movies
+      text: "{{ if .Categories }}{{ join .Categories \",\" }}{{ else }}tv{{ end }}"
+    title:
+      text: corner CI test release
+    download:
+      text: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=corner-ci"
+    size:
+      text: 1 GB
+    seeders:
+      text: 1
+    leechers:
+      text: 0
+    date:
+      text: now

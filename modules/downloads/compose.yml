@@ -1,0 +1,69 @@
+services:
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls495
+    profiles: ["downloads"]
+    restart: unless-stopped
+    environment:
+      PUID: ${CORNER_UID}
+      PGID: ${CORNER_GID}
+      TZ: ${CORNER_TZ}
+      # The same port inside and out: qBittorrent refuses requests whose Host
+      # header names another port (its guard against DNS rebinding).
+      WEBUI_PORT: ${CORNER_DOWNLOADS__QBIT_PORT}
+      TORRENTING_PORT: ${CORNER_DOWNLOADS__PEER_PORT}
+    volumes:
+      # corner writes its password here before the first start (setup qbit-password).
+      - ${CORNER_DATA}/apps/downloads/qbittorrent:/config
+      # The whole media folder at the same path Sonarr, Radarr and Jellyfin
+      # see it: downloads/ and tv/ on one disk, so imports are hard links.
+      - ${CORNER_CORE__MEDIA_DIR}:/data/media
+    ports:
+      - "${CORNER_DOWNLOADS__QBIT_PORT}:${CORNER_DOWNLOADS__QBIT_PORT}"
+      - "${CORNER_DOWNLOADS__PEER_PORT}:${CORNER_DOWNLOADS__PEER_PORT}"
+      - "${CORNER_DOWNLOADS__PEER_PORT}:${CORNER_DOWNLOADS__PEER_PORT}/udp"
+    healthcheck:
+      # The sign-in page: qBittorrent's API needs a login even from inside.
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:$${WEBUI_PORT}/ -o /dev/null"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls173
+    profiles: ["downloads"]
+    restart: unless-stopped
+    environment:
+      PUID: ${CORNER_UID}
+      PGID: ${CORNER_GID}
+      TZ: ${CORNER_TZ}
+      # Prowlarr reads these over its config.xml, so corner always knows the key.
+      PROWLARR__AUTH__APIKEY: ${CORNER_DOWNLOADS__PROWLARR_API_KEY:?run corner up, which makes the Prowlarr API key}
+      # A login for visitors from outside the home network; none needed on it.
+      PROWLARR__AUTH__METHOD: Forms
+      PROWLARR__AUTH__REQUIRED: DisabledForLocalAddresses
+    volumes:
+      - ${CORNER_DATA}/apps/downloads/prowlarr:/config
+    ports:
+      - "${CORNER_DOWNLOADS__PROWLARR_PORT}:9696"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9696/ping"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+  # Only Prowlarr talks to it, inside the install's network: no port published.
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
+    profiles: ["downloads"]
+    restart: unless-stopped
+    environment:
+      TZ: ${CORNER_TZ}
+      LOG_LEVEL: info
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8191/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3

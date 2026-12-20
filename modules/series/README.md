@@ -1,6 +1,6 @@
 # series: Sonarr
 
-TV shows, organised. Sonarr keeps each show's episodes in `<media_dir>/tv`, named the way Jellyfin expects, and tells Jellyfin to refresh when one arrives. Ported from Clarence (T-024). **Downloading waits for the `downloads` module (T-025)**, which brings the download client, indexers and requests (Seerr). Until then Sonarr can list shows, but has nothing to fetch them with.
+TV shows, organised. Sonarr keeps each show's episodes in `<media_dir>/tv`, named the way Jellyfin expects, and tells Jellyfin to refresh when one arrives. Ported from Clarence (T-024). Downloading comes with the [`downloads`](../downloads/README.md) module (T-025): qBittorrent, Prowlarr's indexers, and later requests (Seerr).
 
 Turn it on: [install 05](../../docs/install/05-series-movies.md).
 

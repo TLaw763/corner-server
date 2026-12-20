@@ -61,6 +61,9 @@ suggest_module = true
 id = "pair"
 run = "setup/10_pair.py"
 interactive = "Accept the prompt on the TV within 30 seconds."
+# Added 2026-12-20 (T-025): before_start = true runs a step before the
+# containers start (files an app must find on its first start); uses = ["series"]
+# gives a step those modules' secrets, only for modules in requires or optional.
 
 [hub]
 entry = "hub/index.ts"          # panels, home sections, admin page, API handlers, workers

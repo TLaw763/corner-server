@@ -16,6 +16,7 @@ tmp=$(mktemp -d)
 data=$tmp/data
 project=corner-ci-core-$$
 hub_port=18081 jellyfin_port=18096 homepage_port=13000 kuma_port=13001 sonarr_port=18989 radarr_port=17878
+qbit_port=18080 peer_port=16881 prowlarr_port=19696
 fail=0
 
 cleanup() {
@@ -32,7 +33,7 @@ check() {  # check <message> <command…>
 }
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 
-for p in $hub_port $jellyfin_port $homepage_port $kuma_port $sonarr_port $radarr_port 18090; do
+for p in $hub_port $jellyfin_port $homepage_port $kuma_port $sonarr_port $radarr_port $qbit_port $prowlarr_port 18090; do
   if curl -s -o /dev/null "http://127.0.0.1:$p/"; then echo "port $p is already in use"; exit 1; fi
 done
 
@@ -66,7 +67,17 @@ port = $sonarr_port
 
 [modules.movies]        # Radarr (T-024), the same way
 port = $radarr_port
+
+[modules.downloads]     # qBittorrent, Prowlarr, FlareSolverr (T-025)
+qbit_port = $qbit_port
+peer_port = $peer_port
+prowlarr_port = $prowlarr_port
+indexers = ["corner CI test indexer"]   # D-027: test-only, scripts/fixtures/prowlarr-corner-ci.yml
+cloudflare_indexers = ["corner-ci"]     # the same one by its other name: counted once, through FlareSolverr
 EOF
+# The test indexer's definition, where Prowlarr reads its custom ones at start.
+mkdir -p "$data/apps/downloads/prowlarr/Definitions/Custom"
+cp scripts/fixtures/prowlarr-corner-ci.yml "$data/apps/downloads/prowlarr/Definitions/Custom/corner-ci.yml"
 
 echo "== install the example plugin, then corner up"
 cli/bin/corner module install sites/examples/modules/example-plugin --enable --site "$data/site.toml" >/dev/null
@@ -185,6 +196,17 @@ check "corner up made the movies folder, as this user" test "$(stat -c %u "$tmp/
 check "second corner up: Jellyfin part done" grep -q "setup movies/jellyfin: Jellyfin: 'Movies' library" <<<"$up2_out"
 python3 -I scripts/ci-check-arr.py movies "$data/.env" "$radarr_port" "$jellyfin_port" || fail=1
 
+echo "== downloads: qBittorrent, Prowlarr, FlareSolverr set up by its setup steps (T-025)"
+check "first corner up: qBittorrent's password written before it started" grep -q "setup downloads/qbit-password: qBittorrent's settings made with corner's password" <<<"$up_out"
+check "first corner up: qBittorrent set up" grep -q "setup downloads/qbittorrent: qBittorrent ready" <<<"$up_out"
+check "first corner up: Sonarr and Radarr download through qBittorrent" grep -q "setup downloads/download-client: Sonarr and Radarr download through qBittorrent" <<<"$up_out"
+check "first corner up: the site's indexer added in Prowlarr" grep -q "indexer corner CI test indexer added (through FlareSolverr)" <<<"$up_out"
+check "first corner up: Prowlarr set up" grep -q "setup downloads/prowlarr: Prowlarr ready: Sonarr and Radarr synced, 1 indexers" <<<"$up_out"
+check "second corner up: every downloads step done, nothing changed" bash -c 'grep -q "setup downloads/qbit-password: qBittorrent has corner.s password" <<<"$1" && grep -q "setup downloads/prowlarr: Prowlarr ready" <<<"$1" && ! grep -qE "^  (indexer |category |qBittorrent settings set|FlareSolverr|(Sonarr|Radarr)( downloads through| gets|.s qBittorrent| in Prowlarr| imports| handles))" <<<"$1"' _ "$up2_out"
+check "corner up made downloads/tv and downloads/movies, as this user" test "$(stat -c %u "$tmp/media/downloads/tv")" = "$(id -u)" -a -d "$tmp/media/downloads/movies"
+check "qBittorrent's settings hold no plain password" bash -c 'pw=$(sed -n "s/^CORNER_DOWNLOADS__QBIT_PASSWORD='"'"'\(.*\)'"'"'$/\1/p" "$1"); [ -n "$pw" ] && ! grep -rqF "$pw" "$2"' _ "$data/.env" "$data/apps/downloads/qbittorrent"
+python3 -I scripts/ci-check-downloads.py "$data/.env" "$qbit_port" "$prowlarr_port" "$sonarr_port" "$radarr_port" || fail=1
+
 echo "== series and movies in the hub (T-024 D)"
 # The second corner up gave the hub its Jellyfin key (made in between), so
 # these go hub → jellyfin / sonarr / radarr by service name with real keys.
@@ -197,7 +219,7 @@ check "the Series panel: an empty library and a search box" bash -c 'grep -q "da
 search_out=$(curl -s -b "$jar" "$hub/api/search?q=severance")
 check "search reaches Sonarr and Radarr with their keys" bash -c 'grep -q "\"q\":\"severance\"" <<<"$1" && ! grep -q "no working" <<<"$1"' _ "$search_out"
 hub_json=$(docker compose -p "$project" exec -T hub cat /data/hub.json)
-check "no key is in hub.json" bash -c 'for v in CORNER_CORE__JELLYFIN_API_KEY CORNER_SERIES__API_KEY CORNER_MOVIES__API_KEY; do k=$(sed -n "s/^$v='"'"'\(.*\)'"'"'$/\1/p" "$1"); [ -n "$k" ] && ! grep -qF "$k" <<<"$2" || exit 1; done' _ "$data/.env" "$hub_json"
+check "no key is in hub.json" bash -c 'for v in CORNER_CORE__JELLYFIN_API_KEY CORNER_SERIES__API_KEY CORNER_MOVIES__API_KEY CORNER_DOWNLOADS__QBIT_PASSWORD CORNER_DOWNLOADS__PROWLARR_API_KEY; do k=$(sed -n "s/^$v='"'"'\(.*\)'"'"'$/\1/p" "$1"); [ -n "$k" ] && ! grep -qF "$k" <<<"$2" || exit 1; done' _ "$data/.env" "$hub_json"
 
 echo "== corner down"
 cli/bin/corner down --site "$data/site.toml" >/dev/null

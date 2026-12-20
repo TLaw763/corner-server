@@ -2,7 +2,7 @@
 
 After [03-core](03-core.md) (and [04](04-storage.md)). Turns on the `series` module (Sonarr, [modules/series](../../modules/series/README.md)) and the `movies` module (Radarr, [modules/movies](../../modules/movies/README.md)), T-024. Turn on one or both. Commands are for **brook** from the Fedora laptop. Nothing here needs sudo.
 
-**What you get now:** Sonarr and Radarr set up, Jellyfin **Shows** and **Movies** libraries, and Jellyfin refreshed when episodes or movies arrive. **Not yet:** downloading, which comes with the `downloads` module (T-025).
+**What you get now:** Sonarr and Radarr set up, Jellyfin **Shows** and **Movies** libraries, and Jellyfin refreshed when episodes or movies arrive. **Not yet:** downloading, which comes with the `downloads` module: [install 06](06-downloads.md) (T-025).
 
 ## 1. Copy the new files (laptop)
 ```bash

@@ -1,0 +1,143 @@
+# Downloads: qBittorrent fetches what Sonarr and Radarr ask for; Prowlarr
+# searches the indexers this install lists and hands them to both; FlareSolverr
+# gets through sites that hide behind Cloudflare (T-025, ported from Clarence).
+id = "downloads"
+name = "Downloads"
+version = "0.1.0"
+core = ">=0.1 <1.0"
+summary = "qBittorrent, Prowlarr and FlareSolverr: downloads what Series and Movies want, then seeds and tidies up."
+# Series, Movies or both (each provides media-manager); it sets up whichever is on.
+requires = ["media-manager"]
+optional = ["series", "movies"]
+
+[storage]
+media = ["downloads/tv", "downloads/movies"]   # same disk as tv/ and movies/, so imports are hard links
+
+[compose]
+file = "compose.yml"
+ports = ["{qbit_port}", "{peer_port}", "{prowlarr_port}"]
+
+[[settings]]
+key = "qbit_port"
+type = "port"
+label = "Port for qBittorrent's page"
+default = 8080
+step = "Downloads"
+
+[[settings]]
+key = "peer_port"
+type = "port"
+label = "Port other torrent clients connect to (forward it in the router for faster downloads)"
+default = 6881
+step = "Downloads"
+
+[[settings]]
+key = "prowlarr_port"
+type = "port"
+label = "Port for Prowlarr"
+default = 9696
+step = "Downloads"
+
+# D-027: the install's own list, in Prowlarr's names for public sites
+# (Prowlarr > Indexers > Add shows them). corner adds them; it never removes one.
+[[settings]]
+key = "indexers"
+type = "list"
+label = "Public indexers corner adds to Prowlarr, by Prowlarr's name for them"
+default = []
+step = "Downloads"
+
+[[settings]]
+key = "cloudflare_indexers"
+type = "list"
+label = "Indexers behind Cloudflare: added too, and reached through FlareSolverr"
+default = []
+step = "Downloads"
+
+# Seeding: when to stop sharing a finished download (Clarence's limits).
+# Sonarr and Radarr then remove it; the copy in the library stays.
+[[settings]]
+key = "seed_ratio"
+type = "string"
+label = "Stop seeding at this ratio (uploaded ÷ size)"
+default = "2.0"
+validate = { pattern = '^[0-9]{1,3}(\.[0-9]{1,2})?$' }
+step = "Downloads"
+
+[[settings]]
+key = "seed_days"
+type = "int"
+label = "…or after this many days"
+default = 7
+validate = { min = 1, max = 365 }
+step = "Downloads"
+
+[[settings]]
+key = "seed_idle_hours"
+type = "int"
+label = "…or after this many hours with nobody downloading from it"
+default = 24
+validate = { min = 1, max = 720 }
+step = "Downloads"
+
+[[settings]]
+key = "max_downloads"
+type = "int"
+label = "Downloads at once"
+default = 3
+validate = { min = 1, max = 50 }
+step = "Downloads"
+
+[[settings]]
+key = "max_uploads"
+type = "int"
+label = "Torrents seeding at once"
+default = 7
+validate = { min = 1, max = 50 }
+step = "Downloads"
+
+[[settings]]
+key = "max_active"
+type = "int"
+label = "Torrents active at once, both together"
+default = 10
+validate = { min = 1, max = 100 }
+step = "Downloads"
+
+[[settings]]
+key = "qbit_password"
+type = "secret"
+label = "qBittorrent password for user admin (corner makes it)"
+required = true
+generate = "token"
+
+[[settings]]
+key = "prowlarr_api_key"
+type = "secret"
+label = "Prowlarr API key (corner makes it)"
+required = true
+generate = "token"
+
+# Before qBittorrent's first start: corner's password into its config, so
+# corner never has to read the random one qBittorrent would log.
+[[setup]]
+id = "qbit-password"
+run = "setup/05_qbit_password.py"
+before_start = true
+
+# qBittorrent's settings: categories, folders, seeding limits, queue.
+[[setup]]
+id = "qbittorrent"
+run = "setup/10_qbittorrent.py"
+
+# Sonarr and Radarr download through qBittorrent (needs their keys).
+[[setup]]
+id = "download-client"
+run = "setup/20_download_client.py"
+uses = ["series", "movies"]
+
+# Prowlarr: FlareSolverr, Sonarr and Radarr as apps, then the site's indexers.
+[[setup]]
+id = "prowlarr"
+run = "setup/30_prowlarr.py"
+uses = ["series", "movies"]
