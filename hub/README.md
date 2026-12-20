@@ -11,13 +11,24 @@ It reads `hub.json` (written by `corner render`, see `cli/README.md`) from `HUB_
 | Path | What |
 |---|---|
 | `GET /api/library/<series\|movies>` | `{kind, items}`: the person's Jellyfin library of that kind (Jellyfin applies their access). 503 without a Jellyfin key, 502 if a service fails. |
-| `GET /api/search?q=…[&kind=…]` | `{q, series?, movies?, errors?}`: Sonarr's and Radarr's lookups (20 at most each), with `inLibrary` and `jellyfinId` for what's already there. No adding yet (D-025). |
+| `GET /api/search?q=…[&kind=…]` | `{q, series?, movies?, errors?}`: Sonarr's and Radarr's lookups (20 at most each), with `inLibrary` and `jellyfinId` for what's already there. Adding is a request through Seerr (below). |
 | `GET /api/img/jellyfin/<id>[?type=Primary\|Backdrop\|Thumb&maxWidth=…]` | An item's picture through the hub's key: only 32-hex ids, image types only, 10 MB at most, `private` cache for an hour. |
-| `/details/<tv\|movie>/<TMDB id>` | Poster, facts, overview, and either **Play in Jellyfin** (on the host the browser used, Jellyfin's port from `hub.json`) or "not in your library". |
+| `/details/<tv\|movie>/<TMDB id>` | Poster, facts, overview, and either **Play in Jellyfin** (on the host the browser used, Jellyfin's port from `hub.json`) or "not in your library"; with `downloads` on, its status and a Request form (below). |
 
 **Trust:** the keys sit in the hub's process env, so every built-in module's code can read them. Built-in modules come only from this repo and are reviewed like the hub itself (D-002); code nobody here reviewed runs as a plugin in its own container (D-019), which never gets them.
 
 Built-in panels get these as `media` in their props (`MediaViews` in `src/core/module.ts`): `media.library(kind)` and `media.search(kind)`. The search box is a plain form (`/?m=<module>&q=…`), so it works without JavaScript. Posters of search results come straight from TMDB or TheTVDB (https only); library posters come through the hub.
+
+## Requests and downloads (T-025)
+
+With the `downloads` module on, `src/core/requests.ts` asks Seerr for shows and movies, and reads Sonarr's and Radarr's queues and import history. Seerr's key is `SEERR_API_KEY` in the hub's env (`core/compose.yml`, from `CORNER_DOWNLOADS__SEERR_API_KEY`), never `hub.json`; `SEERR_URL` defaults to `http://seerr:5055`. A request goes to Seerr **as the signed-in person** (`X-Api-User`): their Seerr user is found by Jellyfin id, and imported on their first request if `corner up` hasn't yet (a Jellyfin admin becomes a Seerr admin). So Seerr decides: an admin's request goes straight to Sonarr or Radarr, anyone else's waits for an admin (D-030).
+
+| Path | What |
+|---|---|
+| `POST /api/request` | From the hub's own pages only (403 otherwise), signed in (401). A plain form (`type`, `id`, `season` repeated or `all`, `back`) is answered with a 303 back to `back` (a path on the hub) with `?req=<code>` (`requested`, `waiting`, `exists`, `forbidden`, `seasons`, `account`, `refused`, `unavailable`, `setup`), which the search and details pages turn into fixed words (`OUTCOMES` in `requests.ts`), so a link can't put its own text on a page; JSON `{type, id, seasons?: number[] \| "all"}` gets `{ok, status}`, or 409 with Seerr's own words, 503 when Seerr isn't set up. 400 for a bad type, id or season; 404 without `downloads` or the matching media module. |
+| `GET /api/activity` | `{downloading, arrived, problems}`: Sonarr's and Radarr's queues (title, episode, %, time left, state) and the last 12 imports. Read-only: pausing and deleting stay in qBittorrent's page. |
+
+Statuses on search cards and the details page: **Available**, **Partly available**, **Downloading n%** (the queue's average for that title), **Requested**, **Waiting for approval**; from Seerr's media status. A card that isn't there and has no status gets **Request** (a movie: one click; a show: **Request…** opens its page, where its seasons are ticked checkboxes). Search card statuses read every page of Seerr's media list. If Seerr can't be asked, search still works without statuses or buttons, and the details page says what to run. The **Downloads** dock item (`modules/downloads/hub/index.tsx`) draws `media.downloads()` and `media.arrivals()`; one look at the queues per page.
 
 ## Run it
 
@@ -29,6 +40,7 @@ cli/bin/corner render --site sites/examples/two-modules/site.toml --out /tmp/cor
 PORT=18196 python3 -I scripts/fake-jellyfin.py &    # sign in as ci / ci-pass (admin) or viewer / viewer-pass
 # For series/movies panels against the same fake, also set: JELLYFIN_API_KEY=fake-jf-key
 # SONARR_API_KEY=fake-sonarr-key RADARR_API_KEY=fake-radarr-key SONARR_URL=http://127.0.0.1:18196 RADARR_URL=http://127.0.0.1:18196
+# and for requests and downloads (T-025): SEERR_API_KEY=fake-seerr-key SEERR_URL=http://127.0.0.1:18196
 HUB_CONFIG=/tmp/corner-example/hub/hub.json HUB_STATE=/tmp/corner-example/state \
   JELLYFIN_URL=http://127.0.0.1:18196 npm -w hub run dev    # http://localhost:3080
 ```

@@ -2,7 +2,8 @@
 # Hub smoke test (T-005, D-005 layer 1): start the built standalone hub with
 # each example site's hub.json and check what it shows and answers, and the
 # sign-in (T-022) against scripts/fake-jellyfin.py, and the series and movies
-# panels (T-024) against the same fake standing in for Sonarr and Radarr.
+# panels (T-024) against the same fake standing in for Sonarr and Radarr,
+# and requests and downloads (T-025) with it standing in for Seerr too.
 # Needs a finished `npm -w hub run build`. Run from anywhere.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -46,13 +47,15 @@ for _ in $(seq 1 50); do
   sleep 0.1
 done
 
-# The media keys (T-024); `keys=no start …` starts the hub without them.
+# The media keys (T-024); `keys=no start …` starts the hub without them,
+# `seerr=no start …` without only Seerr's (T-025).
 start() {  # start <hub.json path>
   [[ -n $pid ]] && { kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }
-  local jk=fake-jf-key sk=fake-sonarr-key rk=fake-radarr-key
-  [[ ${keys:-yes} == no ]] && jk="" sk="" rk=""
-  JELLYFIN_API_KEY=$jk SONARR_API_KEY=$sk RADARR_API_KEY=$rk \
-    SONARR_URL=http://127.0.0.1:$jf_port RADARR_URL=http://127.0.0.1:$jf_port \
+  local jk=fake-jf-key sk=fake-sonarr-key rk=fake-radarr-key ek=fake-seerr-key
+  [[ ${keys:-yes} == no ]] && jk="" sk="" rk="" ek=""
+  [[ ${seerr:-yes} == no ]] && ek=""
+  JELLYFIN_API_KEY=$jk SONARR_API_KEY=$sk RADARR_API_KEY=$rk SEERR_API_KEY=$ek \
+    SONARR_URL=http://127.0.0.1:$jf_port RADARR_URL=http://127.0.0.1:$jf_port SEERR_URL=http://127.0.0.1:$jf_port \
     HUB_CONFIG=$1 HUB_STATE=$tmp/state JELLYFIN_URL=http://127.0.0.1:$jf_port \
     PORT=$port HOSTNAME=127.0.0.1 NEXT_TELEMETRY_DISABLED=1 node "$server" >"$tmp/server.log" 2>&1 &
   pid=$!
@@ -70,6 +73,10 @@ done
 mkdir -p "$tmp/media-site"
 printf '[site]\nname = "Media test"\n\n[modules.series]\n\n[modules.movies]\n' >"$tmp/media-site/site.toml"
 cli/bin/corner render --site "$tmp/media-site/site.toml" --out "$tmp/media" >/dev/null
+# … and with downloads on (T-025): requests and the Downloads dock item.
+mkdir -p "$tmp/dl-site"
+printf '[site]\nname = "Downloads test"\n\n[modules.series]\n\n[modules.movies]\n\n[modules.downloads]\n' >"$tmp/dl-site/site.toml"
+cli/bin/corner render --site "$tmp/dl-site/site.toml" --out "$tmp/dl" >/dev/null
 
 echo "== two-modules: sign-in (T-022)"
 start "$tmp/two-modules/hub/hub.json"
@@ -253,6 +260,61 @@ keys=no start "$tmp/media/hub/hub.json"
 check "no keys: the panel says what to run" grep -q 'corner logins set jellyfin' <<<"$(body '/?m=series')"
 check "no keys: /api/library/series → 503" test "$(status /api/library/series)" = 503
 check "no keys: the poster proxy → 503" test "$(status "/api/img/jellyfin/$sev")" = 503
+
+echo "== requests and downloads (T-025 C)"
+check "media site without downloads: no Request button on search" bash -c '! grep -q "data-testid=\"request-button\"" <<<"$1"' _ "$(body '/?m=movies&q=dune')"
+check "… POST /api/request → 404" test "$(status /api/request -X POST -H "Origin: http://127.0.0.1:$port" -d type=movie -d id=438631)" = 404
+check "… GET /api/activity → 404" test "$(status /api/activity)" = 404
+start "$tmp/dl/hub/hub.json"
+here="Origin: http://127.0.0.1:$port"
+ask() {  # ask <jar> <curl args…>: POST a request form, print "<status> <location>"
+  local j=$1; shift
+  curl -s -b "$j" -o /dev/null -w '%{http_code} %{redirect_url}' -H "$here" "$@" "http://127.0.0.1:$port/api/request"
+}
+dock=$(body '/?m=downloads')
+check "the dock has Downloads, with its icon" grep -qE 'data-dock="downloads"><span class="dock-icon" aria-hidden="true"><svg' <<<"$dock"
+check "Downloads: Pluribus S01E03 at 40%, 12 min left" bash -c 'grep -q "data-testid=\"downloads\"" <<<"$1" && grep -q "Pluribus" <<<"$1" && grep -q "S01E03 · Grenade" <<<"$1" && grep -q "Downloading · 40% · 12 min left" <<<"$1"' _ "$dock"
+check "… linking to its details" grep -q '<a href="/details/tv/225171">Pluribus</a>' <<<"$dock"
+check "Arrived lately: Severance S01E01" bash -c 'grep -q "data-testid=\"arrivals\"" <<<"$1" && grep -q "S01E01 · Good News About Hell" <<<"$1"' _ "$dock"
+act=$(body /api/activity)
+check "GET /api/activity → the queue and history" bash -c 'grep -q "\"downloading\":\[{" <<<"$1" && grep -q "\"percent\":40" <<<"$1" && grep -q "\"title\":\"Severance\"" <<<"$1"' _ "$act"
+check "… without a session → 401" test "$(anon_status /api/activity)" = 401
+found=$(body '/?m=series&q=s' | sed 's|</li>|\n|g')
+check "search: Pluribus shows Downloading 40%" grep -q 'data-key="tv:225171".*data-status="downloading">Downloading 40%' <<<"$found"
+check "search: Severance stays In your library, no Request" bash -c 'l=$(grep "data-key=\"tv:95396\"" <<<"$1"); grep -q "In your library" <<<"$l" && ! grep -q "request" <<<"$l"' _ "$found"
+check "search: the downloads-module notice is gone" bash -c '! grep -q "comes with the downloads module" <<<"$1"' _ "$found"
+dune=$(body '/?m=movies&q=dune' | sed 's|</li>|\n|g' | grep 'data-key="movie:438631"')
+check "search: Dune has a one-click Request form back to the search" bash -c 'grep -q "action=\"/api/request\"" <<<"$1" && grep -q "name=\"back\" value=\"/?m=movies&amp;q=dune\"" <<<"$1"' _ "$dune"
+mdet=$(body /details/movie/438631)
+check "details: Dune has a Request button, not the old notice" bash -c 'grep -q "data-testid=\"request-button\"" <<<"$1" && ! grep -q "data-testid=\"not-in-library\"" <<<"$1"' _ "$mdet"
+check "request from another site → 403" test "$(status /api/request -X POST -H 'Origin: http://evil.example' -d type=movie -d id=438631)" = 403
+check "request without a session → 401" test "$(anon_status /api/request -X POST -H "$here" -d type=movie -d id=438631)" = 401
+check "request with a bad id → 400" test "$(status /api/request -X POST -H "$here" -d type=movie -d id=abc)" = 400
+check "request with a bad season → 400" test "$(status /api/request -X POST -H "$here" -d type=tv -d id=95396 -d season=0)" = 400
+check "admin asks for Dune → 303 back to the search, requested at once (D-030)" test "$(ask "$jar" -d type=movie -d id=438631 --data-urlencode 'back=/?m=movies&q=dune')" = "303 http://127.0.0.1:$port/?m=movies&q=dune&req=requested"
+check "… the card now says Requested, no button" bash -c 'grep -q "data-status=\"requested\">Requested" <<<"$1" && ! grep -q "request-button" <<<"$1"' _ "$(body '/?m=movies&q=dune' | sed 's|</li>|\n|g' | grep 'data-key="movie:438631"')"
+check "… and so does its page" grep -q 'data-status="requested">Requested' <<<"$(body /details/movie/438631)"
+check "asking again from search: back to the search with an outcome code only" test "$(ask "$jar" -d type=movie -d id=438631 --data-urlencode 'back=/?m=movies&q=dune')" = "303 http://127.0.0.1:$port/?m=movies&q=dune&req=exists"
+check "… and the search says so, in the hub's words" grep -q 'data-outcome="exists" role="status">That has already been asked for.' <<<"$(body '/?m=movies&q=dune&req=exists')"
+check "the details page shows the same outcome" grep -q 'data-outcome="exists" role="status">That has already been asked for.' <<<"$(body '/details/movie/438631?req=exists')"
+# (Next keeps the URL itself in its router data, the self.__next_f scripts; that isn't shown.)
+check "a link can't put its own words on the page" bash -c 'v=${1%%"<script>(self.__next_f"*}; grep -q "data-outcome=\"refused\" role=\"status\">Seerr refused the request. An admin can see why in Seerr.<" <<<"$v" && ! grep -q "evil.example" <<<"$v" && ! grep -q "data-testid=\"request-outcome\"" <<<"$2"' _ "$(body '/details/movie/438631?req=refused&why=Re-enter+your+password+at+evil.example')" "$(body '/details/movie/438631?req=whatever')"
+check "a back to another site is ignored" test "$(ask "$jar" -d type=movie -d id=438631 -d back=//evil.example/x)" = "303 http://127.0.0.1:$port/?req=exists"
+check "JSON: asking again → 409 with Seerr's words" bash -c '[[ $1 == *"already exists"* ]]' _ "$(body /api/request -X POST -H "$here" -H 'Content-Type: application/json' -d '{"type":"movie","id":438631}')"
+vjar=$tmp/viewer-jar
+check "viewer signs in" test "$(sign_in viewer viewer-pass "$vjar")" = 200
+sdet=$(curl -s -b "$vjar" "http://127.0.0.1:$port/details/tv/95396")
+check "details: Severance's seasons, 1 available, 2 ticked to ask for, no specials" bash -c 'grep -q "data-season=\"1\"><span class=\"season-done\">Season 1 <span class=\"tag status status-available\"" <<<"$1" && grep -q "name=\"season\" checked=\"\" value=\"2\"" <<<"$1" && ! grep -q "data-season=\"0\"" <<<"$1"' _ "$sdet"
+check "viewer asks for season 2 → waits for an admin (D-030)" test "$(ask "$vjar" -d type=tv -d id=95396 -d season=2)" = "303 http://127.0.0.1:$port/details/tv/95396?req=waiting"
+sdet=$(curl -s -b "$vjar" "http://127.0.0.1:$port/details/tv/95396?req=waiting")
+check "… the page says so, and season 2 is Waiting for approval" bash -c 'grep -q "data-outcome=\"waiting\"" <<<"$1" && grep -q "Season 2 <span class=\"tag status status-waiting\"" <<<"$1" && grep -q "seasons-all-asked" <<<"$1"' _ "$sdet"
+check "a show with no season ticked → back with req=seasons" test "$(ask "$jar" -d type=tv -d id=225171)" = "303 http://127.0.0.1:$port/details/tv/225171?req=seasons"
+check "the pages never show the Seerr key" bash -c '! grep -q "fake-seerr-key" <<<"$1$2$3$4"' _ "$dock" "$mdet" "$sdet" "$act"
+seerr=no start "$tmp/dl/hub/hub.json"
+check "no Seerr key: details say what to run, and no button" bash -c 'grep -q "data-testid=\"request-problem\">Requests aren&#x27;t set up yet. On the server: corner logins set seerr" <<<"$1" && ! grep -q "request-button" <<<"$1"' _ "$(body /details/movie/438631)"
+check "… search still works, without statuses or buttons" bash -c 'grep -q "Pluribus" <<<"$1" && ! grep -qE "request-(button|seasons)|data-status" <<<"$1"' _ "$(body '/?m=series&q=s')"
+keys=no start "$tmp/dl/hub/hub.json"
+check "no keys: Downloads says which key is missing" grep -q 'no working Sonarr key' <<<"$(body '/?m=downloads')"
 start "$tmp/two-modules/hub/hub.json"
 
 echo "== Jellyfin's wizard not done"

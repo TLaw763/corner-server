@@ -54,6 +54,8 @@ Every container that touches files mounts the media folder at `/data/media`, as 
 | docs | hub README, module README | The request flow and paths. |
 | release | tag `v0.1.0-rc.7` (owner OK) | |
 
+**As built (2026-12-20):** the logic is in `src/core/requests.ts` (not `media.ts`). No separate "Request all" button: every open season is ticked, so **Request ticked seasons** asks for all of them unless some are unticked. Downloads reads Sonarr's and Radarr's queues, which carry qBittorrent's progress; the hub never talks to qBittorrent. If Seerr can't be asked, search cards show no statuses or buttons and the details page says what to run. Checked against a real Seerr v3.5.2 and Jellyfin 10.11.11 in Podman: an admin's request approved, a new user imported on their first request and left waiting, statuses and Seerr's refusal shown.
+
 ## Checks
 - **Data:** new app folders under `/srv/corner/apps/downloads/`. Downloads land in `/srv/media/downloads/…` on the same disk as the libraries (hardlinks). Nothing existing is migrated.
 - **Security:** qBittorrent's UI password, Prowlarr's and Seerr's API keys are generated or made once, kept only in `.env`. The hub gets only Seerr's key and the *arr keys it already has. Requests are POST-only from the hub's own origin, signed in, as that person in Seerr. qBittorrent's UI is password-protected even at home (it can delete files); Prowlarr and Seerr follow the Sonarr pattern (sign-in from outside the home network).

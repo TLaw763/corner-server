@@ -164,3 +164,8 @@ uses = ["series", "movies"]
 id = "seerr"
 run = "setup/40_seerr.py"
 uses = ["series", "movies"]
+
+# The hub part: the Downloads dock item (T-025 C). Requests are on the
+# series and movies search cards and details pages.
+[hub]
+entry = "hub/index.tsx"

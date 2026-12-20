@@ -1,9 +1,13 @@
-/** Media views for the series and movies panels and the details page (T-024). Server components only. */
+/**
+ * Media views for the series and movies panels, the details page (T-024),
+ * and requests and downloads (T-025). Server components only.
+ */
 import { headers } from "next/headers";
 import type { User } from "../core/auth";
 import type { MediaViews } from "../core/module";
 import type { HubJson } from "../core/config";
 import { explain, library, mediaEnv, search, type MediaCard, type MediaEnv, type MediaKind } from "../core/media";
+import { activity, OUTCOMES, statusIndex, type Activity, type MediaStatus } from "../core/requests";
 
 const NOUN: Record<MediaKind, { one: string; many: string }> = {
   series: { one: "show", many: "shows" },
@@ -37,7 +41,47 @@ function Poster({ card }: { card: MediaCard }) {
   );
 }
 
-function Card({ card, web }: { card: MediaCard; web: string | null }) {
+/** What became of a request, from the route's outcome code (?req=); fixed words only. */
+export function RequestOutcome({ code }: { code: string }) {
+  const outcome = Object.hasOwn(OUTCOMES, code) ? OUTCOMES[code] : null;
+  if (!outcome) return null;
+  return (
+    <p className={outcome.ok ? "request-outcome" : "notice request-outcome"} data-testid="request-outcome" data-outcome={code} role="status">
+      {outcome.text}
+    </p>
+  );
+}
+
+export function StatusTag({ status }: { status: MediaStatus }) {
+  return (
+    <span className={`tag status status-${status.kind}`} data-testid="status" data-status={status.kind}>
+      {status.label}
+      {status.percent !== undefined && <span className="bar" aria-hidden="true"><span style={{ width: `${status.percent}%` }} /></span>}
+    </span>
+  );
+}
+
+/**
+ * A plain form (works without JavaScript): the hub's /api/request answers
+ * with a redirect back to `back` and the outcome.
+ */
+export function RequestForm({ type, tmdbId, back, label = "Request", children }: {
+  type: "tv" | "movie"; tmdbId: number; back: string; label?: string; children?: React.ReactNode;
+}) {
+  return (
+    <form method="post" action="/api/request" className="request-form" data-testid="request-form">
+      <input type="hidden" name="type" value={type} />
+      <input type="hidden" name="id" value={tmdbId} />
+      <input type="hidden" name="back" value={back} />
+      {children}
+      <button type="submit" data-testid="request-button">{label}</button>
+    </form>
+  );
+}
+
+function Card({ card, web, status, requests, back }: {
+  card: MediaCard; web: string | null; status?: MediaStatus | null; requests?: boolean; back?: string;
+}) {
   const href = card.detailUrl ?? playUrl(web, card.jellyfinId);
   const body = (
     <>
@@ -46,12 +90,19 @@ function Card({ card, web }: { card: MediaCard; web: string | null }) {
       <span className="muted">
         {card.year ?? ""}
         {card.inLibrary && <span className="tag" data-testid="in-library">In your library</span>}
+        {!card.inLibrary && status && <StatusTag status={status} />}
       </span>
     </>
   );
+  // Something new: a movie is one click; a show opens its page to pick seasons.
+  const canAsk = requests && !card.inLibrary && !status && card.tmdbId !== null;
   return (
     <li className="poster" data-key={card.key}>
       {href ? <a href={href}>{body}</a> : body}
+      {canAsk && card.type === "movie" && <RequestForm type="movie" tmdbId={card.tmdbId!} back={back ?? "/"} />}
+      {canAsk && card.type === "tv" && card.detailUrl && (
+        <a className="button request-link" href={card.detailUrl} data-testid="request-seasons">Request…</a>
+      )}
     </li>
   );
 }
@@ -84,8 +135,10 @@ export async function LibraryGrid({ env, user, kind, web }: { env: MediaEnv; use
   );
 }
 
-export async function SearchBox({ env, user, kind, module, query, web }: {
-  env: MediaEnv; user: User; kind: MediaKind; module: string; query: string; web: string | null;
+export async function SearchBox({ env, user, kind, module, query, web, requests, outcome }: {
+  env: MediaEnv; user: User; kind: MediaKind; module: string; query: string; web: string | null; requests: boolean;
+  /** ?req= after a Request from a search card. */
+  outcome: string;
 }) {
   const form = (
     <form method="get" action="/" className="search-form" role="search" data-testid={`search-${kind}`}>
@@ -96,32 +149,106 @@ export async function SearchBox({ env, user, kind, module, query, web }: {
   );
   if (!query.trim()) return form;
   let cards: MediaCard[];
+  // Null: Seerr couldn't be asked (not set up, or down). Search still works,
+  // without statuses or Request buttons; the details page says why.
+  let statuses: Map<string, MediaStatus> | null = null;
   try {
-    cards = await search(env, user.id, kind, query);
+    [cards, statuses] = await Promise.all([
+      search(env, user.id, kind, query),
+      requests ? statusIndex(env).catch(() => null) : Promise.resolve(null),
+    ]);
   } catch (err) {
     return <>{form}<Problem err={err} /></>;
   }
+  const back = `/?${new URLSearchParams({ m: module, q: query })}`;
   return (
     <>
       {form}
+      {requests && <RequestOutcome code={outcome} />}
       {cards.length ? (
         <ul className="posters posters-small" data-testid="search-results">
-          {cards.map((c) => <Card key={c.key} card={c} web={web} />)}
+          {cards.map((c) => (
+            <Card key={c.key} card={c} web={web} requests={statuses !== null} back={back}
+              status={c.tmdbId !== null ? statuses?.get(`${c.type}:${c.tmdbId}`) : null} />
+          ))}
         </ul>
       ) : (
         <p className="muted" data-testid="search-empty">Nothing found for &ldquo;{query}&rdquo;.</p>
       )}
-      <p className="muted">Adding new {NOUN[kind].many} comes with the downloads module.</p>
+      {!requests && <p className="muted">Adding new {NOUN[kind].many} comes with the downloads module.</p>}
     </>
   );
 }
 
+const when = (iso: string | null) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+};
+
+/** What Sonarr and Radarr are downloading now (T-025). */
+export async function DownloadsList({ load }: { load: () => Promise<Activity> }) {
+  const a = await load();
+  return (
+    <>
+      {a.problems.map((p) => <p key={p} className="notice" data-testid="media-error">{p}</p>)}
+      {a.downloading.length ? (
+        <ul className="downloads" data-testid="downloads">
+          {a.downloading.map((d) => (
+            <li key={d.key} className={`download download-${d.state}`} data-state={d.state}>
+              <span className="download-title">
+                {d.tmdbId ? <a href={`/details/${d.type}/${d.tmdbId}`}>{d.title}</a> : d.title}
+                {d.detail && <span className="muted">{` · ${d.detail}`}</span>}
+              </span>
+              <span className="bar" role="progressbar" aria-valuenow={d.percent} aria-valuemin={0} aria-valuemax={100} aria-label={`${d.title}: ${d.percent}%`}>
+                <span style={{ width: `${d.percent}%` }} />
+              </span>
+              <span className="muted download-state">{`${d.label} · ${d.percent}%${d.left ? ` · ${d.left}` : ""}`}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        !a.problems.length && <p className="muted" data-testid="downloads-empty">Nothing downloading right now.</p>
+      )}
+    </>
+  );
+}
+
+/** What came into the library lately (T-025). */
+export async function ArrivalsList({ load }: { load: () => Promise<Activity> }) {
+  const a = await load();
+  if (!a.arrived.length) return a.problems.length ? null : <p className="muted" data-testid="arrivals-empty">Nothing has arrived yet.</p>;
+  return (
+    <ul className="arrivals" data-testid="arrivals">
+      {a.arrived.map((x) => (
+        <li key={x.key}>
+          {x.tmdbId ? <a href={`/details/${x.type}/${x.tmdbId}`}>{x.title}</a> : x.title}
+          {x.detail && <span className="muted">{` · ${x.detail}`}</span>}
+          {x.date && <span className="muted">{` · ${when(x.date)}`}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The views a module's panels get, for this person and this page. */
-export function mediaViews({ user, module, query, web, env = mediaEnv() }: {
-  user: User; module: string; query: string; web: string | null; env?: MediaEnv;
+export function mediaViews({ user, module, query, web, requests, kinds, outcome = "", env = mediaEnv() }: {
+  user: User; module: string; query: string; web: string | null;
+  /** ?req= after a Request from a search card (T-025). */
+  outcome?: string;
+  /** The downloads module is on: requests through Seerr (T-025). */
+  requests: boolean;
+  /** The media kinds that are on (series, movies). */
+  kinds: MediaKind[];
+  env?: MediaEnv;
 }): MediaViews {
+  // One look at the queues and history per page, however many panels show them.
+  let pending: Promise<Activity> | null = null;
+  const load = () => (pending ??= activity(env, kinds, explain));
   return {
     library: async (kind) => <LibraryGrid env={env} user={user} kind={kind} web={web} />,
-    search: async (kind) => <SearchBox env={env} user={user} kind={kind} module={module} query={query} web={web} />,
+    search: async (kind) => <SearchBox env={env} user={user} kind={kind} module={module} query={query} web={web} requests={requests} outcome={outcome} />,
+    downloads: async () => <DownloadsList load={load} />,
+    arrivals: async () => <ArrivalsList load={load} />,
   };
 }

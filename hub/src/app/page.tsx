@@ -6,6 +6,7 @@ import type { MediaViews, Settings } from "../core/module";
 import { Dock } from "./dock";
 import { PluginFrame } from "./frame";
 import { jellyfinWeb, mediaViews } from "./media";
+import { kindsOn } from "../core/media";
 import { TopBar } from "./topbar";
 
 /** One panel failing must not take the page down; it shows a small notice instead. */
@@ -21,7 +22,7 @@ async function renderPanel(item: DeckPanel & { kind: "builtin" }, settings: Sett
 // hub.json can change at any time (`corner render`), so never prerender.
 export const dynamic = "force-dynamic";
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ m?: string | string[]; q?: string | string[] }> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<{ m?: string | string[]; q?: string | string[]; req?: string | string[] }> }) {
   const user = await currentUser();
   if (!user) redirect("/login");
   const state = hubState();
@@ -44,7 +45,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
   const current = pickItem(dock, params.m);
   const query = (Array.isArray(params.q) ? params.q[0] : params.q) ?? "";
   // Lazy: nothing calls Jellyfin or the *arrs unless a panel asks.
-  const media = mediaViews({ user, module: current?.id ?? "", query, web: await jellyfinWeb(config) });
+  const on = config.modules.map((m) => m.id);
+  const media = mediaViews({
+    user, module: current?.id ?? "", query, web: await jellyfinWeb(config),
+    requests: on.includes("downloads"), kinds: kindsOn(on),
+    outcome: (Array.isArray(params.req) ? params.req[0] : params.req) ?? "",
+  });
   return (
     <div className="shell">
       <TopBar siteName={config.site.name} user={user} current="home" />

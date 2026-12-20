@@ -2,7 +2,7 @@
 
 After [05-series-movies](05-series-movies.md). Turns on the `downloads` module ([modules/downloads](../../modules/downloads/README.md), T-025): qBittorrent, Prowlarr and FlareSolverr, set up for Sonarr and Radarr, and Seerr for requests (step 6). Commands are for **brook** from the Fedora laptop. Nothing here needs sudo.
 
-**What you get now:** Sonarr and Radarr can download. Prowlarr has the indexers you list, and both apps get them; qBittorrent seeds to Clarence's limits, then Sonarr and Radarr tidy up. **Not yet:** the hub's Request button and Downloads view, which come later in T-025.
+**What you get now:** Sonarr and Radarr can download. Prowlarr has the indexers you list, and both apps get them; qBittorrent seeds to Clarence's limits, then Sonarr and Radarr tidy up. With step 6 and hub rc.7 or later: **Request** in the hub's series and movies pages, and a **Downloads** dock item.
 
 ## 1. Copy the new files (laptop)
 ```bash
@@ -38,7 +38,7 @@ setup downloads/prowlarr: Prowlarr ready: Sonarr and Radarr synced, 0 indexers
 - Sonarr (`:8989`) and Radarr (`:7878`) → Settings → Download Clients: **qBittorrent**; Settings → Indexers: your indexers, marked `(Prowlarr)`.
 
 ## 5. Try it
-In Sonarr, add a show (Series → Add New), with "Start search for missing episodes" ticked. Within a minute or so the episodes appear in Activity → Queue and in qBittorrent under **tv**. When one finishes, Sonarr imports it into `/srv/media/tv`, Jellyfin's **Shows** library picks it up, and it plays. Radarr works the same way for a movie. Requests from the hub come with the next part of T-025.
+In Sonarr, add a show (Series → Add New), with "Start search for missing episodes" ticked. Within a minute or so the episodes appear in Activity → Queue and in qBittorrent under **tv**. When one finishes, Sonarr imports it into `/srv/media/tv`, Jellyfin's **Shows** library picks it up, and it plays. Radarr works the same way for a movie. Or request it from the hub (step 6).
 
 Settings (ports, seeding limits, queue sizes) go under `[modules.downloads]` in `/srv/corner/site.toml` (see the module README). Run `corner up` after changing one.
 
@@ -54,3 +54,5 @@ ssh brook .local/bin/corner up
 Success: the setup lines end with `setup downloads/seerr: Seerr ready: requests go to Sonarr and Radarr; N users`, after a line per Jellyfin user (`(admin: approves requests)` for Jellyfin admins, `(requests wait for an admin)` for the others, D-030).
 
 Look: `http://brook.local:5055`, sign in with your Jellyfin login. Search a movie and **Request** it: as an admin it goes straight to Radarr (Radarr → Movies shows it, searching your indexers). Someone who isn't a Jellyfin admin sees theirs as **Pending** until you approve it under **Requests**.
+
+In the hub (rc.7 or later): **Movies** → search a title → **Request**; for a show, **Request…** opens its page with its seasons ticked. The card then says **Requested** (or **Waiting for approval**), then **Downloading n%**, and the **Downloads** dock item shows the progress. If the hub's pages say `Requests aren't set up yet`, the owner account step above hasn't been done.

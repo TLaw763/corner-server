@@ -218,3 +218,29 @@ button:disabled, input:disabled { opacity: .5; cursor: not-allowed; }
 .details-poster { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--corner-radius-md); background: var(--corner-surface-2); }
 .details-body h2 { font-size: 1.5rem; }
 @media (max-width: 40rem) { .details { grid-template-columns: 1fr; } .details-poster { max-width: 12rem; } }
+
+/* Requests and downloads (T-025) */
+.status { display: inline-flex; align-items: center; gap: .35rem; }
+.status-available, .status-partly { border-color: var(--corner-accent); }
+.status-waiting { border-color: var(--corner-warn); }
+.status-requested, .status-downloading { border-color: var(--corner-border); background: var(--corner-surface-2); }
+.bar { display: block; height: .4rem; border-radius: 999px; background: var(--corner-surface-2); overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--corner-accent); }
+.status .bar { width: 3rem; }
+.request-form { display: grid; gap: .5rem; justify-items: start; }
+.request-form button[type="submit"] { background: var(--corner-accent); color: var(--corner-accent-fg); border-color: var(--corner-accent); }
+.poster .request-form button, .request-link { padding: .3rem .6rem; font-size: .85rem; }
+.seasons h3 { margin: 1rem 0 .4rem; font-size: 1.05rem; }
+.season-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.season-list label, .season-done { display: inline-flex; gap: .45rem; align-items: center; min-height: 2rem; }
+.season-list input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: var(--corner-accent); }
+.downloads, .arrivals { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .8rem; }
+.download { display: grid; gap: .3rem; }
+.download-title { font-weight: 600; overflow-wrap: anywhere; }
+.download-title .muted { font-weight: 400; }
+.download .bar { height: .5rem; }
+.download-attention .bar > span { background: var(--corner-warn); }
+.download-state { font-size: .85rem; }
+.arrivals { gap: .45rem; }
+.request-outcome { margin: .5rem 0; }
+p.request-outcome:not(.notice) { color: var(--corner-accent); font-weight: 600; }

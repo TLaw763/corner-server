@@ -13,6 +13,13 @@ fake-jf-key) and for Sonarr's and Radarr's lookups (/api/v3/..., keys
 fake-sonarr-key and fake-radarr-key), so one fake serves all three
 (JELLYFIN_URL, SONARR_URL and RADARR_URL all point at it).
 
+For requests and downloads (T-025) it stands in for Seerr too (/api/v1/...,
+key fake-seerr-key, SEERR_URL): ci is Seerr user 1 (admin), viewer is
+imported on their first request. An admin's request is approved at once,
+anyone else's waits (D-030). Sonarr's and Radarr's /api/v3/queue and
+/api/v3/history answer by key: Pluribus is downloading, Severance S01E01 came
+in on 2026-12-19.
+
     PORT=18196 python3 -I scripts/fake-jellyfin.py
 """
 import json
@@ -40,6 +47,26 @@ PLURIBUS = {"title": "Pluribus", "year": 2025, "tmdbId": 225171, "network": "App
 DUNE = {"title": "Dune", "year": 2021, "tmdbId": 438631, "studio": "Legendary Pictures", "runtime": 155,
         "status": "released", "overview": "Paul Atreides goes to Arrakis.",
         "images": [{"coverType": "poster", "remoteUrl": "https://image.tmdb.org/t/p/original/d5.jpg"}]}
+# Seerr and the queues (T-025). Media status: 2 pending, 3 processing, 4 partly, 5 available.
+SEERR_KEY = "fake-seerr-key"
+SEERR_USERS = [{"id": 1, "jellyfinUserId": "id-ci", "permissions": 2}]
+SEERR_MEDIA = {
+    ("tv", 95396): {"status": 4, "seasons": [{"seasonNumber": 1, "status": 5}], "requests": []},
+    ("tv", 225171): {"status": 3, "seasons": [{"seasonNumber": 1, "status": 3}], "requests": []},
+}
+SEERR_TV_SEASONS = {95396: [{"seasonNumber": 0, "name": "Specials", "episodeCount": 2},
+                            {"seasonNumber": 1, "name": "Season 1", "episodeCount": 9},
+                            {"seasonNumber": 2, "name": "Season 2", "episodeCount": 10}],
+                    225171: [{"seasonNumber": 1, "name": "Season 1", "episodeCount": 9}]}
+SEERR_MOVIES = {438631}
+SONARR_QUEUE = [{"id": 11, "series": {"title": "Pluribus", "tmdbId": 225171},
+                 "episode": {"seasonNumber": 1, "episodeNumber": 3, "title": "Grenade"},
+                 "size": 1000, "sizeleft": 600, "timeleft": "00:12:00", "status": "downloading",
+                 "trackedDownloadState": "downloading", "trackedDownloadStatus": "ok"}]
+SONARR_HISTORY = [{"id": 21, "series": {"title": "Severance", "tmdbId": 95396},
+                   "episode": {"seasonNumber": 1, "episodeNumber": 1, "title": "Good News About Hell"},
+                   "date": "2026-12-19T18:00:00Z", "eventType": "downloadFolderImported"}]
+
 # A 1x1 PNG.
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cf00000301010018dd8db00000000049454e44ae426082")
 
@@ -104,9 +131,83 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, {})
         return None
 
+    def seerr(self, method, path, body):
+        """Seerr's API as the hub calls it (T-025)."""
+        if self.headers.get("X-Api-Key") != SEERR_KEY:
+            return self.send(401, {"message": "Unauthorized"})
+        as_user = next((u for u in SEERR_USERS if str(u["id"]) == self.headers.get("X-Api-User", "1")), None)
+        if method == "GET" and path == "/api/v1/user":
+            return self.send(200, {"results": SEERR_USERS})
+        if method == "POST" and path == "/api/v1/user/import-from-jellyfin":
+            made = []
+            for jid in body.get("jellyfinUserIds", []):
+                if any(u["jellyfinUserId"] == jid for u in SEERR_USERS):
+                    continue
+                user = {"id": len(SEERR_USERS) + 1, "jellyfinUserId": jid, "permissions": 32}
+                SEERR_USERS.append(user)
+                made.append(user)
+            return self.send(201, made)
+        if method == "POST" and path.startswith("/api/v1/user/") and path.endswith("/settings/permissions"):
+            user = next((u for u in SEERR_USERS if f"/user/{u['id']}/" in path), None)
+            if not user:
+                return self.send(404, {})
+            user["permissions"] = body.get("permissions", 0)
+            return self.send(200, {"permissions": user["permissions"]})
+        if method == "POST" and path == "/api/v1/request":
+            if not as_user:
+                return self.send(403, {"message": "No such user"})
+            key = (body.get("mediaType"), body.get("mediaId"))
+            known = key[0] == "movie" and key[1] in SEERR_MOVIES or key[0] == "tv" and key[1] in SEERR_TV_SEASONS
+            if not known:
+                return self.send(404, {"message": "Unknown media"})
+            media = SEERR_MEDIA.setdefault(key, {"status": 1, "seasons": [], "requests": []})
+            if key[0] == "movie" and media["status"] > 1:
+                return self.send(409, {"message": "Request for this media already exists."})
+            approved = as_user["permissions"] & 2 == 2
+            status = 2 if approved else 1
+            seasons = body.get("seasons") or []
+            if key[0] == "tv":
+                if seasons == "all":
+                    seasons = [s["seasonNumber"] for s in SEERR_TV_SEASONS[key[1]] if s["seasonNumber"] > 0]
+                media["requests"].append({"status": status, "seasons": [{"seasonNumber": n} for n in seasons]})
+            if media["status"] < 3:
+                media["status"] = 3 if approved else 2
+            return self.send(201, {"id": len(media["requests"]) + 1, "status": status})
+        if method == "GET" and path == "/api/v1/media":
+            results = [{"tmdbId": k[1], "mediaType": k[0], "status": m["status"]} for k, m in SEERR_MEDIA.items()]
+            return self.send(200, {"pageInfo": {"results": len(results)}, "results": results})
+        parts = path.split("/")
+        if method == "GET" and len(parts) == 5 and parts[3] in ("tv", "movie") and parts[4].isdigit():
+            kind, tmdb = parts[3], int(parts[4])
+            if (kind == "tv" and tmdb not in SEERR_TV_SEASONS) or (kind == "movie" and tmdb not in SEERR_MOVIES):
+                return self.send(404, {"message": "Unable to retrieve media."})
+            out = {"id": tmdb}
+            if kind == "tv":
+                out["seasons"] = SEERR_TV_SEASONS[tmdb]
+            if (kind, tmdb) in SEERR_MEDIA:
+                out["mediaInfo"] = SEERR_MEDIA[(kind, tmdb)]
+            return self.send(200, out)
+        return self.send(404, {})
+
+    def arr_activity(self, path):
+        """Sonarr's and Radarr's queue and import history (T-025), told apart by key."""
+        key = self.headers.get("X-Api-Key")
+        if key not in (SONARR_KEY, RADARR_KEY):
+            return self.send(401, None)
+        sonarr = key == SONARR_KEY
+        if path == "/api/v3/queue":
+            records = SONARR_QUEUE if sonarr else []
+        else:
+            records = SONARR_HISTORY if sonarr else []
+        return self.send(200, {"page": 1, "pageSize": 100, "totalRecords": len(records), "records": records})
+
     def do_GET(self):
         token = token_of(self)
         url = urlparse(self.path)
+        if url.path.startswith("/api/v1/"):
+            return self.seerr("GET", url.path, {})
+        if url.path in ("/api/v3/queue", "/api/v3/history"):
+            return self.arr_activity(url.path)
         if url.path.startswith(("/Items", "/api/v3/")):
             return self.media(url.path, parse_qs(url.query))
         if self.path == "/System/Info/Public":
@@ -122,6 +223,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length) if length else b""
+        if self.path.startswith("/api/v1/"):
+            try:
+                body = json.loads(raw or b"{}")
+            except ValueError:
+                return self.send(400, {})
+            return self.seerr("POST", urlparse(self.path).path, body if isinstance(body, dict) else {})
         if self.path == "/Users/AuthenticateByName":
             try:
                 body = json.loads(raw or b"{}")

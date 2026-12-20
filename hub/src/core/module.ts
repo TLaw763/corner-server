@@ -26,6 +26,10 @@ export interface MediaViews {
   library(kind: MediaKind): Promise<ReactNode>;
   /** A search box; with a query (`?q=`), Sonarr's or Radarr's lookup results. */
   search(kind: MediaKind): Promise<ReactNode>;
+  /** What Sonarr and Radarr are downloading now (T-025). */
+  downloads(): Promise<ReactNode>;
+  /** What came into the library lately (T-025). */
+  arrivals(): Promise<ReactNode>;
 }
 
 export interface PanelProps {
