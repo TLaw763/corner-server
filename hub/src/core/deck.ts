@@ -3,6 +3,7 @@
  * that has a panel, in the order the install lists them (`site.dock` in
  * hub.json, from site.toml); the deck shows the chosen module's panels.
  */
+import type { ReactNode } from "react";
 import type { Panel } from "./module";
 import type { HubJson, HubJsonModule, ServiceModule, ServicePanel, ActiveModule } from "./config";
 
@@ -13,6 +14,8 @@ export type DeckPanel =
 export interface DockItem {
   id: string;
   name: string;
+  /** From a built-in module's hub part; plugins have none (the dock shows a letter). */
+  icon?: ReactNode;
   panels: DeckPanel[];
 }
 
@@ -24,7 +27,7 @@ export function buildDock(config: HubJson, active: ActiveModule[], services: Ser
     for (const panel of builtin?.hub.panels ?? []) panels.push({ kind: "builtin", meta, panel });
     const plugin = services.find((s) => s.meta.id === meta.id);
     for (const panel of plugin?.panels ?? []) panels.push({ kind: "service", meta, panel });
-    if (panels.length) items.push({ id: meta.id, name: meta.name || meta.id, panels });
+    if (panels.length) items.push({ id: meta.id, name: meta.name || meta.id, icon: builtin?.hub.icon, panels });
   }
   // The install's order first; anything it doesn't list (the core, modules
   // pulled in as dependencies) keeps hub.json's order after those.

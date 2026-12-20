@@ -40,14 +40,16 @@ button[type="submit"].primary, .login-form button[type="submit"] { background: v
 }
 
 /* Shell: top bar, dock, deck */
-.shell { display: grid; grid-template-rows: auto auto 1fr auto; min-height: 100vh; max-width: 80rem; margin: 0 auto; padding: 1rem; gap: 1rem; }
+/* Rows: top bar, deck (1fr), footer. The dock is fixed to the bottom, outside
+   the grid; the bottom padding keeps the last panel and the footer clear of it. */
+.shell { display: grid; grid-template-rows: auto 1fr auto; min-height: 100vh; max-width: 80rem; margin: 0 auto; padding: 1rem 1rem 7rem; gap: 1rem; }
 .topbar {
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem;
   padding: .6rem 1rem; background: var(--corner-surface); border: 1px solid var(--corner-border); border-radius: var(--corner-radius-lg);
 }
 .topbar-site { display: flex; align-items: center; gap: .6rem; min-width: 0; }
 .topbar-site h1 { margin: 0; font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.site-mark, .dock-mark {
+.site-mark {
   display: inline-grid; place-items: center; flex: none; font-weight: 700;
   background: var(--corner-accent); color: var(--corner-accent-fg);
 }
@@ -62,18 +64,44 @@ button[type="submit"].primary, .login-form button[type="submit"] { background: v
 .topbar-link:hover { background: var(--corner-surface-2); }
 .topbar-link[aria-current="page"] { background: var(--corner-accent); color: var(--corner-accent-fg); }
 
+/* The dock (D-023, Clarence's layout): fixed to the bottom, centred, glass.
+   Out of the shell's grid, so the shell keeps room for it at the bottom. */
+.dock-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; pointer-events: none;
+  display: flex; justify-content: center;
+  padding: 1rem .5rem max(.75rem, env(safe-area-inset-bottom));
+  background: linear-gradient(0deg, color-mix(in srgb, var(--corner-bg) 55%, transparent), transparent);
+}
 .dock {
-  display: flex; gap: .5rem; overflow-x: auto; padding: .5rem;
+  pointer-events: auto; display: flex; align-items: center; gap: .25rem;
+  width: min(42rem, 100%); padding: .4rem; overflow-x: auto;
   background: var(--corner-surface); border: 1px solid var(--corner-border); border-radius: var(--corner-radius-lg);
+  box-shadow: 0 14px 36px rgba(6, 8, 18, .35);
+  backdrop-filter: blur(var(--corner-blur, 0px)); -webkit-backdrop-filter: blur(var(--corner-blur, 0px));
 }
 .dock-item {
-  display: flex; align-items: center; gap: .5rem; padding: .45rem .8rem; white-space: nowrap;
-  color: var(--corner-fg); text-decoration: none; border-radius: var(--corner-radius-md);
+  position: relative; flex: 1 1 0; min-width: 4.5rem; min-height: 3.4rem; padding: .4rem .3rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem;
+  color: var(--corner-muted); text-decoration: none; font-size: .75rem; font-weight: 600;
+  border-radius: var(--corner-radius-md); transition: background .16s ease, color .16s ease;
 }
-.dock-item:hover { background: var(--corner-surface-2); }
-.dock-item[aria-current="page"] { background: var(--corner-accent); color: var(--corner-accent-fg); }
-.dock-mark { width: 1.6rem; height: 1.6rem; border-radius: var(--corner-radius-sm); font-size: .85rem; }
-.dock-item[aria-current="page"] .dock-mark { background: var(--corner-accent-fg); color: var(--corner-accent); }
+.dock-item:hover { color: var(--corner-fg); background: var(--corner-surface-2); }
+.dock-item[aria-current="page"] { color: var(--corner-fg); background: var(--corner-surface-2); }
+.dock-item[aria-current="page"]::after {
+  content: ""; position: absolute; bottom: .25rem; left: 50%; transform: translateX(-50%);
+  width: 1.1rem; height: 3px; border-radius: 999px; background: var(--corner-accent);
+}
+.dock-icon { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; }
+.dock-icon svg { width: 1.5rem; height: 1.5rem; }
+.dock-letter {
+  display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: var(--corner-radius-sm);
+  border: 1.5px solid currentColor; font-size: .8rem; font-weight: 700;
+}
+.dock-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 56rem) {
+  .dock { width: auto; min-width: 20rem; padding: .45rem .6rem; gap: .4rem; }
+  .dock-item { min-width: 5rem; font-size: .8rem; }
+}
 
 .deck { min-width: 0; }
 .panels { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
@@ -82,12 +110,14 @@ button[type="submit"].primary, .login-form button[type="submit"] { background: v
 .notice { border-color: var(--corner-warn); }
 .empty p, .notice p { margin: .3rem 0; }
 .plugin-frame { display: block; width: 100%; border: 0; background: transparent; }
-/* The footer always takes the last row, so a page without a dock (details
-   without media modules, admin, setup) doesn't stretch it into the deck's row. */
+/* The footer always takes the last row, whatever else the page has. */
 .footer { text-align: center; grid-row: -2 / -1; }
 
+/* Phones: site on its own line, the controls wrap below it (no clock). */
 @media (max-width: 40rem) {
-  .topbar { grid-template-columns: 1fr auto; }
+  .topbar { grid-template-columns: 1fr; gap: .5rem; }
+  .topbar-user { justify-content: flex-start; flex-wrap: wrap; gap: .4rem; }
+  .topbar-user button, .topbar-link { padding: .4rem .7rem; }
   .clock { display: none; }
 }
 

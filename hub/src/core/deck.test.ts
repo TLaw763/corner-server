@@ -31,6 +31,14 @@ describe("dock (D-023)", () => {
     expect(setup(["series"]).map((d) => d.id)).toEqual(["series", "movies", "plug"]);
   });
 
+  it("carries a built-in module's icon; plugins have none", () => {
+    const config: HubJson = { schema: 1, core: "0.1.0", site: { name: "Home" }, modules: [meta("tv"), meta("plug")] };
+    const icon = "tv-icon";
+    const dock = buildDock(config, [{ meta: config.modules[0], hub: { id: "tv", icon, panels: [panel("x")] } }],
+      [{ meta: config.modules[1], url: "http://plug:8080", panels: [{ id: "main", title: "Plug", path: "/panel" }] }]);
+    expect(dock.map((d) => d.icon)).toEqual(["tv-icon", undefined]);
+  });
+
   it("shows the module asked for, else the first; unknown ids fall back", () => {
     const dock = setup();
     expect(pickItem(dock, "series")?.id).toBe("series");

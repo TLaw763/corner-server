@@ -214,6 +214,7 @@ check "two-modules: no poster proxy without a media module → 404" test "$(stat
 start "$tmp/media/hub/hub.json"
 sev=0123456789abcdef0123456789abcdef
 series=$(body '/?m=series')
+check "the dock is the fixed bottom bar, with each module's icon (Clarence's layout)" bash -c 'grep -q "class=\"dock-bar\"" <<<"$1" && grep -qE "data-dock=\"series\"><span class=\"dock-icon\" aria-hidden=\"true\"><svg" <<<"$1"' _ "$series"
 check "the dock has Series and Movies" bash -c 'grep -q "href=\"/?m=series\"" <<<"$1" && grep -q "href=\"/?m=movies\"" <<<"$1"' _ "$series"
 check "Series shows the Shows library from Jellyfin" grep -q 'data-testid="library-series"' <<<"$series"
 check "… with Severance linking to its details" grep -q '<a href="/details/tv/95396">' <<<"$series"
