@@ -154,6 +154,42 @@ class SetupStepTests(TempTree):
         self.assertEqual(results["a"], "CORNER_A__TOKEN CORNER_CORE__JELLYFIN_API_KEY")
         self.assertEqual(results["b"], "CORNER_B__SECRET CORNER_CORE__JELLYFIN_API_KEY")
 
+    def test_uses_brings_the_named_modules_secrets_only(self):
+        body = ('import os; e = os.environ; kit.done(" ".join(k for k in sorted(e) '
+                'if k.startswith("CORNER_") and k.endswith(("SECRET", "API_KEY", "TOKEN"))))')
+        self.module("a", '[[settings]]\nkey = "token"\ntype = "secret"\nlabel = "T"\n', compose=False)
+        self.module("c", '[[settings]]\nkey = "token"\ntype = "secret"\nlabel = "T"\n', compose=False)
+        self.module("b", 'optional = ["a", "c"]\n' + self.step("b", "one", body, extra='uses = ["a"]'), compose=False)
+        site = load_site(self.site("[modules.a]\n[modules.b]\n[modules.c]\n"))
+        self.write("data/.env", "CORNER_A__TOKEN='a'\nCORNER_C__TOKEN='c'\nCORNER_CORE__JELLYFIN_API_KEY='j'\n")
+        ordered, _ = plan(site, [self.mods])
+        results = {r.module: r.message for r in run_steps(site, ordered, say=lambda line: None)}
+        self.assertEqual(results["b"], "CORNER_A__TOKEN CORNER_CORE__JELLYFIN_API_KEY")   # a, not c
+
+    def test_uses_must_name_a_required_or_optional_module(self):
+        self.module("b", self.step("b", "one", "kit.done()", extra='uses = ["a"]'), compose=False)
+        site = load_site(self.site("[modules.b]\n"))
+        with self.assertRaises(CornerError) as cm:
+            plan(site, [self.mods])
+        self.assertIn("'uses' names 'a', which isn't in requires or optional", "\n".join(cm.exception.problems))
+
+    def test_before_start_steps_run_in_their_own_phase(self):
+        self.module("a", self.step("a", "early", 'kit.done("early")', extra="before_start = true")
+                    + self.step("a", "late", 'kit.done("late")'), compose=False)
+        site = load_site(self.site("[modules.a]\n"))
+        ordered, _ = plan(site, [self.mods])
+        early = run_steps(site, ordered, say=lambda line: None, before_start=True)
+        late = run_steps(site, ordered, say=lambda line: None)
+        self.assertEqual([r.step for r in early], ["early"])
+        self.assertEqual([r.step for r in late], ["late"])
+
+    def test_a_before_start_step_cant_ask(self):
+        self.module("a", self.step("a", "early", "kit.done()", extra='before_start = true\ninteractive = "Press it."'), compose=False)
+        site = load_site(self.site("[modules.a]\n"))
+        with self.assertRaises(CornerError) as cm:
+            plan(site, [self.mods])
+        self.assertIn("can't be interactive", "\n".join(cm.exception.problems))
+
     def test_the_message_is_the_steps_last_line_even_after_warnings(self):
         self.module("a", self.step("a", "one", 'import sys; print("a warning", file=sys.stderr, flush=True); kit.skip("do this first")'), compose=False)
         results, said, _ = self.run_all("a")

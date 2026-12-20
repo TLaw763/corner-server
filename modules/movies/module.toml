@@ -5,7 +5,7 @@ name = "Movies"
 version = "0.1.0"
 core = ">=0.1 <1.0"
 summary = "Radarr: keeps movies organised in the media folder and tells Jellyfin when they arrive."
-provides = ["movies-manager"]
+provides = ["movies-manager", "media-manager"]
 
 [storage]
 media = ["movies"]   # <media_dir>/movies, the Movies library

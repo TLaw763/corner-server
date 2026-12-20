@@ -1,6 +1,6 @@
 # movies: Radarr
 
-Movies, organised. Radarr keeps each movie in `<media_dir>/movies`, named the way Jellyfin expects, and tells Jellyfin to refresh when one arrives. Ported from Clarence (T-024); works like [`series`](../series/README.md). **Downloading waits for the `downloads` module (T-025)**, which brings the download client, indexers and requests (Seerr). Until then Radarr can list movies, but has nothing to fetch them with.
+Movies, organised. Radarr keeps each movie in `<media_dir>/movies`, named the way Jellyfin expects, and tells Jellyfin to refresh when one arrives. Ported from Clarence (T-024); works like [`series`](../series/README.md). Downloading comes with the [`downloads`](../downloads/README.md) module (T-025): qBittorrent, Prowlarr's indexers, and later requests (Seerr).
 
 Turn it on: [install 05](../../docs/install/05-series-movies.md).
 

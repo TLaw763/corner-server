@@ -227,6 +227,11 @@ def up(site, search_paths, *, pull=False, timeout=HEALTH_WAIT, runner=run, probe
     problems = port_problems(published_ports(config), our_ports(running), probe)
     if problems:
         raise CornerError(problems)
+    # Files some apps must find on their first start (T-025), before anything starts.
+    failed = [r for r in run_steps(site, ordered, say=say, before_start=True) if r.state == "failed"]
+    if failed:
+        raise CornerError(["setup before starting didn't finish, so nothing was started:"]
+                          + [f"{r.module}/{r.step}: {r.message}" for r in failed])
 
     args = ["up", "-d", "--remove-orphans"] + (["--pull", "always"] if pull else [])
     say("$ " + " ".join(stack.cmd(*args)))

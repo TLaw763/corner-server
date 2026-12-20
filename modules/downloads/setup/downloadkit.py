@@ -1,0 +1,246 @@
+"""What the downloads steps share (T-025). Pure where it can be, so
+cli/tests/test_downloads.py checks it without the apps; the steps run against
+the real apps in CI (scripts/ci-core-up.sh)."""
+import base64
+import hashlib
+import hmac
+import http.cookiejar
+import json
+import os
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from corner import setupkit as kit
+
+# qBittorrent keeps its web password as PBKDF2-HMAC-SHA512, 100,000 rounds,
+# a 16-byte salt and a 64-byte key, written "@ByteArray(<salt>:<key>)" in base64.
+PBKDF2_ROUNDS = 100_000
+USERNAME = "admin"
+CONF = "qBittorrent/qBittorrent.conf"   # under qBittorrent's /config
+
+# Inside the install's network the apps reach each other by service name and
+# their own ports, whatever the owner publishes them on; qBittorrent listens on
+# its published port (see compose.yml), so Sonarr and Radarr use that one.
+QBIT_HOST = "qbittorrent"
+PROWLARR_URL = "http://prowlarr:9696"
+FLARESOLVERR_URL = "http://flaresolverr:8191/"
+APPS = {   # module -> (app, its address for Prowlarr, qBittorrent category)
+    "series": ("Sonarr", "http://sonarr:8989", "tv"),
+    "movies": ("Radarr", "http://radarr:7878", "movies"),
+}
+DOWNLOADS = "/data/media/downloads"
+FLARE_TAG = "flaresolverr"
+
+
+def modules_on():
+    """The modules this install runs (corner.env's COMPOSE_PROFILES)."""
+    return {m for m in os.environ.get("COMPOSE_PROFILES", "").split(",") if m}
+
+
+def media_on():
+    """Which of series/movies are on, in a fixed order."""
+    on = modules_on()
+    return [m for m in APPS if m in on]
+
+
+def pbkdf2_value(password, salt=None):
+    salt = os.urandom(16) if salt is None else salt
+    key = hashlib.pbkdf2_hmac("sha512", password.encode(), salt, PBKDF2_ROUNDS, 64)
+    return f"@ByteArray({base64.b64encode(salt).decode()}:{base64.b64encode(key).decode()})"
+
+
+def pbkdf2_matches(value, password):
+    m = re.fullmatch(r'"?@ByteArray\(([A-Za-z0-9+/=]+):([A-Za-z0-9+/=]+)\)"?', (value or "").strip())
+    if not m:
+        return False
+    salt, key = base64.b64decode(m.group(1)), base64.b64decode(m.group(2))
+    got = hashlib.pbkdf2_hmac("sha512", password.encode(), salt, PBKDF2_ROUNDS, len(key))
+    return hmac.compare_digest(got, key)
+
+
+# Where the login lives in qBittorrent.conf: [WebUI] since qBittorrent 5.x
+# moved it there on its first start (MigrationVersion 12), [Preferences] with a
+# "WebUI\" prefix before. corner reads both, and writes the one the file uses.
+_LOGIN_KEYS = {"Preferences": ("WebUI\\Username", "WebUI\\Password_PBKDF2"),
+               "WebUI": ("Username", "Password_PBKDF2")}
+
+
+def _sections(text):
+    """(section, line) for every line; section None before the first header."""
+    section = None
+    for line in text.splitlines():
+        head = re.fullmatch(r"\[(.+)\]", line.strip())
+        if head:
+            section = head.group(1)
+        yield section, line, bool(head)
+
+
+def conf_password(text):
+    """The saved password hash in a qBittorrent.conf, or None."""
+    for section, line, _ in _sections(text):
+        keys = _LOGIN_KEYS.get(section)
+        if keys and line.split("=", 1)[0] == keys[1]:
+            return line.split("=", 1)[1]
+    return None
+
+
+def with_password(text, password, salt=None):
+    """qBittorrent.conf text with corner's user and password, everything else
+    as it was. Old login lines in either place are dropped, so there's one."""
+    home = "WebUI" if any(head and section == "WebUI" for section, _, head in _sections(text)) else "Preferences"
+    user_key, pw_key = _LOGIN_KEYS[home]
+    ours = [f"{user_key}={USERNAME}", f'{pw_key}="{pbkdf2_value(password, salt)}"']
+    out, placed = [], False
+    for section, line, head in _sections(text):
+        keys = _LOGIN_KEYS.get(section)
+        if not head and keys and line.split("=", 1)[0] in keys:
+            continue
+        out.append(line)
+        if head and section == home and not placed:
+            out.extend(ours)
+            placed = True
+    if not placed:
+        if out and out[-1].strip():
+            out.append("")
+        out.append(f"[{home}]")
+        out.extend(ours)
+    return "\n".join(out) + "\n"
+
+
+def seeding_prefs(ratio, days, idle_hours, downloads, uploads, active, peer_port):
+    """qBittorrent preferences corner keeps (Clarence's): where downloads go,
+    when seeding stops (then Sonarr/Radarr remove the torrent), the queue."""
+    return {
+        "save_path": DOWNLOADS,
+        "temp_path_enabled": False,
+        "auto_tmm_enabled": True,               # a torrent's category decides its folder
+        "torrent_changed_tmm_enabled": True,
+        "save_path_changed_tmm_enabled": True,
+        "category_changed_tmm_enabled": True,
+        "max_ratio_enabled": True,
+        "max_ratio": ratio,
+        "max_seeding_time_enabled": True,
+        "max_seeding_time": days * 24 * 60,      # minutes
+        "max_inactive_seeding_time_enabled": True,
+        "max_inactive_seeding_time": idle_hours * 60,
+        "max_ratio_act": 0,                      # stop (not remove): the *arr removes it after import
+        "queueing_enabled": True,
+        "max_active_downloads": downloads,
+        "max_active_uploads": uploads,
+        "max_active_torrents": active,
+        "upnp": False,                           # no router changes behind the owner's back
+        "listen_port": peer_port,
+        "random_port": False,
+        # Like Sonarr's DisabledForLocalAddresses: no sign-in on the home network.
+        "bypass_auth_subnet_whitelist_enabled": True,
+        "bypass_auth_subnet_whitelist": "10.0.0.0/8\n172.16.0.0/12\n192.168.0.0/16",
+    }
+
+
+def changed(current, wanted):
+    """The wanted preferences qBittorrent doesn't have yet."""
+    def same(a, b):
+        if isinstance(b, float) or isinstance(a, float):
+            try:
+                return abs(float(a) - float(b)) < 1e-6
+            except (TypeError, ValueError):
+                return False
+        if isinstance(b, str) and isinstance(a, str):
+            return a.replace(",", "\n").split() == b.split()
+        return a == b
+    return {k: v for k, v in wanted.items() if not same(current.get(k), v)}
+
+
+def pick_indexers(schema, existing, wanted, cloudflare, flare_tag=None):
+    """Which of the site's indexers to add.
+
+    schema: Prowlarr's definitions; existing: indexers it has; wanted and
+    cloudflare: the site's lists (a name in cloudflare is wanted too);
+    flare_tag: the id of Prowlarr's flaresolverr tag. A name
+    matches a definition's name or definitionName, case ignored. Returns
+    (to_add, retag, problems): definitions to add as (definition, through
+    FlareSolverr), existing indexers that should be tagged for FlareSolverr,
+    and lines for names corner can't add."""
+    by_name = {}
+    for d in schema:
+        for n in (d.get("name"), d.get("definitionName")):
+            if n:
+                by_name.setdefault(n.lower(), d)
+    have = {(i.get("definitionName") or "").lower(): i for i in existing}
+    picked, problems = {}, []   # definitionName -> [definition, through FlareSolverr]
+    for name, through in [(n, False) for n in wanted] + [(n, True) for n in cloudflare]:
+        name = name.strip() if isinstance(name, str) else ""
+        if not name:
+            continue
+        d = by_name.get(name.lower())
+        if d is None:
+            problems.append(f"Prowlarr has no indexer called '{name}': check the name in Prowlarr (Indexers > Add)")
+        elif d.get("privacy") != "public":
+            problems.append(f"'{name}' needs an account: add it in Prowlarr's own page (Indexers > Add), "
+                            "and take it out of the indexers setting")
+        else:   # one site under two names counts once
+            entry = picked.setdefault(d["definitionName"].lower(), [d, False])
+            entry[1] = entry[1] or through
+    to_add, retag = [], []
+    for key, (d, through) in picked.items():
+        found = have.get(key)
+        if found is None:
+            to_add.append((d, through))
+        elif through and flare_tag not in (found.get("tags") or []):
+            retag.append(found)
+    problems = list(dict.fromkeys(problems))
+    return to_add, retag, problems
+
+
+def field_values(item):
+    return {f["name"]: f.get("value") for f in item.get("fields", [])}
+
+
+def set_fields(item, values):
+    for f in item["fields"]:
+        if f["name"] in values:
+            f["value"] = values[f["name"]]
+    return item
+
+
+class Qbit:
+    """qBittorrent's web API: form posts, a session cookie."""
+
+    def __init__(self, base, password, timeout=30):
+        self.base = base.rstrip("/") + "/api/v2"
+        self.timeout = timeout
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        self.password = password
+
+    def call(self, path, form=None):
+        data = None if form is None else urllib.parse.urlencode(form).encode()
+        req = urllib.request.Request(self.base + path, data=data, method="POST" if data is not None else "GET")
+        try:
+            with self.opener.open(req, timeout=self.timeout) as res:
+                return res.status, res.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as err:
+            with err:
+                return err.code, err.read(4000).decode("utf-8", "replace")
+
+    def login(self):
+        status, text = self.call("/auth/login", {"username": USERNAME, "password": self.password})
+        # qBittorrent 5: 204 when signed in, 401 for a wrong password
+        # (older ones: 200 "Ok." or 200 "Fails.").
+        if status in (200, 204) and text.strip() in ("Ok.", ""):
+            return True
+        if status == 403:
+            kit.fail("qBittorrent has locked corner out after failed sign-ins: wait an hour, then run corner up")
+        return False
+
+    def json(self, path, form=None):
+        status, text = self.call(path, form)
+        if status != 200:
+            raise kit.HttpError(status, text)
+        return json.loads(text) if text.strip() else None
+
+    def post(self, path, form):
+        status, text = self.call(path, form)
+        if status != 200:
+            raise kit.HttpError(status, text.strip() or path)

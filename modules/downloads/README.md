@@ -1,0 +1,56 @@
+# downloads: qBittorrent, Prowlarr, FlareSolverr
+
+Fetches what Sonarr (`series`) and Radarr (`movies`) want. Prowlarr searches the indexers this install lists, and hands them to both; qBittorrent downloads into `<media_dir>/downloads`; Sonarr and Radarr import into `tv/` and `movies/` as hard links, then remove the torrent once it has seeded enough. FlareSolverr gets Prowlarr through sites behind Cloudflare. Ported from Clarence (T-025). Requests (Seerr) and the hub's Downloads view come next in T-025.
+
+Needs `series`, `movies` or both (they provide `media-manager`), and sets up whichever is on. Turn it on: [install 06](../../docs/install/06-downloads.md).
+
+## What `corner up` sets up (setup steps, every run, safe to repeat)
+| Step | When | What it does |
+|---|---|---|
+| `qbit-password` | **before** the containers start | Writes corner's qBittorrent password (from `.env`) into qBittorrent's settings, as the PBKDF2 hash qBittorrent keeps. qBittorrent would otherwise make a random one on its first start and only print it in its log. Changes the file only when the password in it isn't corner's. |
+| `qbittorrent` | after | Downloads go to `/data/media/downloads`; categories **tv** → `downloads/tv` and **movies** → `downloads/movies`, the category picks the folder. Seeding stops at the limits below, then the torrent is stopped, not deleted. Queue sizes below. UPnP off. No sign-in from the home network. |
+| `download-client` | after | In Sonarr and Radarr: qBittorrent as download client (category `tv` / `movies`), **remove completed** on, completed download handling on, imports as **hard links**. |
+| `prowlarr` | after | FlareSolverr as a proxy for indexers tagged `flaresolverr`; Sonarr and Radarr as apps with **Full Sync**, so every indexer in Prowlarr reaches them; then the indexers listed in `indexers` and `cloudflare_indexers` (D-027). |
+
+Steps leave alone what you add by hand: other download clients, indexers, apps, categories and qBittorrent settings corner doesn't set. If you change one corner does set (a seeding limit, a category's folder, the download client), the next `corner up` sets it back: change the setting in `site.toml` instead.
+
+## Indexers (D-027)
+The repo ships **no** list of sites. Each install lists the public sites it wants, by **Prowlarr's own name** for them (Prowlarr → Indexers → Add indexer shows every name it knows):
+```toml
+[modules.downloads]
+indexers = ["Site One", "Site Two"]
+cloudflare_indexers = ["Site Three"]   # behind Cloudflare: added too, reached through FlareSolverr
+```
+- corner **adds** them on `corner up` and never removes one: taking a name out of the list leaves the indexer in Prowlarr (delete it there).
+- A name Prowlarr doesn't know, or a site that needs an account, stops the `prowlarr` step with a message saying which. Sites that need an account: add them in Prowlarr's own page; corner leaves them alone.
+- If a site doesn't answer during `corner up`, the step says so and carries on; the next `corner up` tries again.
+- The same site under two names (Prowlarr's display name and its short id) counts once.
+
+## Settings (`[modules.downloads]` in site.toml)
+| Key | Default | |
+|---|---|---|
+| `qbit_port` | 8080 | qBittorrent's page: `http://<name>.local:8080`. qBittorrent listens on the same port inside its container (it refuses requests that name another). |
+| `peer_port` | 6881 | Other torrent clients connect here (TCP and UDP). Forward it in the router for faster downloads; corner doesn't (UPnP is off). |
+| `prowlarr_port` | 9696 | Prowlarr's page |
+| `indexers` | `[]` | See above |
+| `cloudflare_indexers` | `[]` | See above |
+| `seed_ratio` | `"2.0"` | Stop seeding at this ratio (uploaded ÷ size) … |
+| `seed_days` | 7 | … or after this many days … |
+| `seed_idle_hours` | 24 | … or after this many hours with nobody downloading from it |
+| `max_downloads` | 3 | Downloads at once |
+| `max_uploads` | 7 | Torrents seeding at once |
+| `max_active` | 10 | Both together |
+| `qbit_password` (secret) | made by corner | `.env` (`CORNER_DOWNLOADS__QBIT_PASSWORD`). User `admin`. |
+| `prowlarr_api_key` (secret) | made by corner | `.env`, given to Prowlarr at every start |
+
+## Notes
+- **Sign-in:** none from inside the home network, for qBittorrent and Prowlarr alike, as for Sonarr; visitors from outside get a login page. qBittorrent's login is `admin` with the password in `.env`.
+- **Paths:** qBittorrent, Sonarr, Radarr and Jellyfin all see the media folder at `/data/media`, so there is no path mapping, and `downloads/` sits on the same disk as `tv/` and `movies/`: an import is a hard link, and a file being seeded takes no extra space.
+- **Don't delete from `downloads/` by hand** while torrents are active: qBittorrent and Sonarr/Radarr tidy it up after the seeding limits.
+- **A network outage locks the indexers out for hours** (seen on Clarence, 2026-12-09): searches fail, and Prowlarr, Sonarr and Radarr back off every indexer (6 h, then 12 h), so requests made meanwhile find nothing. Once the network is back: Prowlarr → Indexers → **Test All**, then Sonarr and Radarr → Settings → Indexers → **Test All**, then search again.
+- **Public sites move domains.** If an indexer stops working, Prowlarr → Indexers → edit → Base URL (Prowlarr updates its definitions, but sometimes a mirror needs choosing).
+- **No VPN** (D-028): torrent traffic uses the home IP, as on Clarence. What's downloaded is the install owner's responsibility.
+- **qBittorrent locks out** an address after repeated failed sign-ins, for an hour; the `qbittorrent` step says so if it happens.
+- **If qBittorrent's password was changed in its page,** the `qbittorrent` step stops: `docker stop corner-qbittorrent-1`, then `corner up` (corner puts its own back while qBittorrent is stopped; qBittorrent writes its settings back on exit, so it must be stopped first).
+- **Its own state:** `/srv/corner/apps/downloads/{qbittorrent,prowlarr}`, backed up with the rest of `apps/`. FlareSolverr keeps none.
+- **Images, pinned:** `lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls495`, `lscr.io/linuxserver/prowlarr:3.1.0.5799-ls173`, `ghcr.io/flaresolverr/flaresolverr:v3.5.2`. The apps' own updaters are not used.
