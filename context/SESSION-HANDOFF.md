@@ -10,16 +10,13 @@
 
 ## First thing next session
 
-1. **Owner, on brook: install 06 steps 6 and 7** (`docs/install/06-downloads.md`). From the laptop, in bash:
-   `git switch main && git pull --ff-only`, copy the files (the `tar … | ssh brook` line in step 1), `ssh brook .local/bin/corner up`, `ssh -t brook .local/bin/corner logins set seerr` (Jellyfin **admin** login), then `ssh brook 'sed -i "s/^hub_tag = .*/hub_tag = \"0.1.0-rc.7\"/" /srv/corner/site.toml'` and `ssh brook .local/bin/corner up`.
-   It worked when `setup downloads/seerr: Seerr ready: …` appears and `hub` is healthy.
-2. **Assistant, once the owner says it's done: check brook read-only.** Check:
-   - `ssh brook docker ps --format '{{.Names}} {{.Image}} {{.Status}}'` shows `corner-hub:0.1.0-rc.7` healthy and seerr healthy;
-   - `ssh brook .local/bin/corner logins seerr --check`;
-   - the hub's env has a non-empty `SEERR_API_KEY`. Test for presence only; never print the value.
+1. **Owner: finish PR #28's checklist on brook** (http://brook.local/). Done 2026-12-20: steps 6–7 of install 06, Clarence's public indexers (D-027 amended), and checklist steps 1–2 (film and seasons requests; Your Name. and Ted Lasso are downloading). Still to do:
+   - step 3, a non-admin's request waits: needs a non-admin Jellyfin user, then `ssh brook .local/bin/corner up` so Seerr imports them;
+   - step 4, the Downloads view at desktop and phone width.
 
-   Then the owner runs PR #28's 4-step checklist (request a film, request seasons, a non-admin's request waits, the Downloads view at desktop and phone width). Record the results in the tracker. **T-025 is then done.**
-3. **Owner: indexers.** Prowlarr's names for the public sites go into `indexers = [...]` in `/srv/corner/site.toml` (`ssh -t brook nano /srv/corner/site.toml`), then `corner up` (D-027). Without them nothing downloads, and Prowlarr's health says "no indexers".
+   Record the results on T-025 in `docs/tracker.md`. **T-025 is then done.**
+2. **Assistant: check that 1337x got in.** It timed out on its first test through FlareSolverr; `corner up` retries it. Also confirm EZTV reached Sonarr: Sonarr's indexer list didn't show it right after the sync.
+3. **T-036, indexer picker in the hub** (owner: "do the hub checkboxes later"). It needs a slice plan first. Also show requests still searching on the Downloads view.
 4. **Next slice: T-035, Clarence's Home dock item and home view** (continue watching, next up, recently added). The owner said: "Do the home view after downloads". It needs a slice plan first (`docs/templates/slice-plan.md`, AGENTS.md §5); look at Clarence's home in media-imac as a feature reference only. Then T-026 anime.
 5. **Kuma password (owner, still open):** change it in Kuma, then run `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
 6. **Still open:**
