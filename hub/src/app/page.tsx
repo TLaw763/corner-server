@@ -6,6 +6,7 @@ import type { MediaViews, Settings } from "../core/module";
 import { Dock } from "./dock";
 import { PluginFrame } from "./frame";
 import { jellyfinWeb, mediaViews } from "./media";
+import { kindsOn } from "../core/media";
 import { TopBar } from "./topbar";
 
 /** One panel failing must not take the page down; it shows a small notice instead. */
@@ -44,7 +45,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
   const current = pickItem(dock, params.m);
   const query = (Array.isArray(params.q) ? params.q[0] : params.q) ?? "";
   // Lazy: nothing calls Jellyfin or the *arrs unless a panel asks.
-  const media = mediaViews({ user, module: current?.id ?? "", query, web: await jellyfinWeb(config) });
+  const on = config.modules.map((m) => m.id);
+  const media = mediaViews({
+    user, module: current?.id ?? "", query, web: await jellyfinWeb(config),
+    requests: on.includes("downloads"), kinds: kindsOn(on),
+  });
   return (
     <div className="shell">
       <TopBar siteName={config.site.name} user={user} current="home" />

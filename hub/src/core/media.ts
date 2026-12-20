@@ -4,7 +4,8 @@
  *
  * Keys come from the hub's env (core/compose.yml), never from hub.json:
  * JELLYFIN_API_KEY (D-024, made by `corner logins set jellyfin`),
- * SONARR_API_KEY and RADARR_API_KEY (made by `corner up`). Browsers never
+ * SONARR_API_KEY and RADARR_API_KEY (made by `corner up`), and SEERR_API_KEY
+ * for requests (T-025, ./requests.ts). Browsers never
  * call Jellyfin or the *arrs: library posters go through /api/img/jellyfin.
  */
 import type { MediaKind } from "./module";
@@ -52,7 +53,7 @@ export interface MediaDetails extends MediaCard {
 export class MediaError extends Error {
   constructor(
     readonly code: "no_key" | "unreachable" | "bad_response",
-    readonly service: "Jellyfin" | "Sonarr" | "Radarr",
+    readonly service: "Jellyfin" | "Sonarr" | "Radarr" | "Seerr",
   ) {
     super(code === "no_key" ? `${service} has no API key for the hub` : `${service} ${code === "unreachable" ? "can't be reached" : "gave an unexpected answer"}`);
   }
@@ -65,6 +66,7 @@ export interface MediaEnv {
   jellyfin: Service;
   sonarr: Service;
   radarr: Service;
+  seerr: Service;
   timeoutMs?: number;
 }
 
@@ -76,6 +78,7 @@ export function mediaEnv(env: Record<string, string | undefined> = process.env, 
     jellyfin: { base: jellyfinUrl(), key: env.JELLYFIN_API_KEY || "" },
     sonarr: { base: trim(env.SONARR_URL || "http://sonarr:8989"), key: env.SONARR_API_KEY || "" },
     radarr: { base: trim(env.RADARR_URL || "http://radarr:7878"), key: env.RADARR_API_KEY || "" },
+    seerr: { base: trim(env.SEERR_URL || "http://seerr:5055"), key: env.SEERR_API_KEY || "" },
   };
 }
 
@@ -330,6 +333,9 @@ export function explain(err: unknown): string {
   if (err instanceof MediaError) {
     if (err.code === "no_key" && err.service === "Jellyfin") {
       return "The hub has no Jellyfin key yet. On the server: corner logins set jellyfin, then corner up.";
+    }
+    if (err.code === "no_key" && err.service === "Seerr") {
+      return "Requests aren't set up yet. On the server: corner logins set seerr, then corner up.";
     }
     if (err.code === "no_key") return `The hub has no working ${err.service} key. On the server: corner up.`;
     return `${err.service} ${err.code === "unreachable" ? "isn't answering right now" : "gave an answer the hub didn't understand"}.`;

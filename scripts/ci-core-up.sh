@@ -238,6 +238,19 @@ check "the Series panel: an empty library and a search box" bash -c 'grep -q "da
 # say "no working … key" whatever the internet does.
 search_out=$(curl -s -b "$jar" "$hub/api/search?q=severance")
 check "search reaches Sonarr and Radarr with their keys" bash -c 'grep -q "\"q\":\"severance\"" <<<"$1" && ! grep -q "no working" <<<"$1"' _ "$search_out"
+
+echo "== requests and downloads in the hub (T-025 C)"
+# hub → seerr / sonarr / radarr by service name, with the keys corner made.
+# ci-check-seerr.py already asked for Dune (as ci) and Severance season 1.
+check "/api/activity reaches Sonarr and Radarr" bash -c 'grep -q "\"downloading\":\[" <<<"$1" && grep -q "\"problems\":\[\]" <<<"$1"' _ "$(curl -s -b "$jar" "$hub/api/activity")"
+check "the Downloads dock item answers" grep -q 'data-module="downloads" data-panel="queue"' <<<"$(curl -s -b "$jar" "$hub/?m=downloads")"
+req_out=$(curl -s -b "$jar" -H "Origin: $hub" -H 'Content-Type: application/json' -d '{"type":"tv","id":95396,"seasons":[2]}' "$hub/api/request")
+check "the hub asks Seerr for Severance season 2 as ci (an admin: approved)" grep -q '"ok":true,"status":{"kind":"requested"' <<<"$req_out"
+grep -q '"ok":true' <<<"$req_out" || echo "  the hub answered: $req_out"
+check "… Seerr has it, from ci" python3 -I -c 'import json,sys,urllib.request as u
+r=json.load(u.urlopen(u.Request(f"http://127.0.0.1:{sys.argv[1]}/api/v1/request?take=50", headers={"X-Api-Key": sys.argv[2]})))
+sys.exit(0 if any(x["media"]["tmdbId"]==95396 and [s["seasonNumber"] for s in x["seasons"]]==[2] and x["requestedBy"]["jellyfinUsername"]=="ci" for x in r["results"]) else 1)' "$seerr_port" "$(sed -n "s/^CORNER_DOWNLOADS__SEERR_API_KEY='\(.*\)'$/\1/p" "$data/.env")"
+
 hub_json=$(docker compose -p "$project" exec -T hub cat /data/hub.json)
 check "no key is in hub.json" bash -c 'for v in CORNER_CORE__JELLYFIN_API_KEY CORNER_SERIES__API_KEY CORNER_MOVIES__API_KEY CORNER_DOWNLOADS__QBIT_PASSWORD CORNER_DOWNLOADS__PROWLARR_API_KEY CORNER_DOWNLOADS__SEERR_API_KEY; do k=$(sed -n "s/^$v='"'"'\(.*\)'"'"'$/\1/p" "$1"); [ -n "$k" ] && ! grep -qF "$k" <<<"$2" || exit 1; done' _ "$data/.env" "$hub_json"
 

@@ -1,0 +1,430 @@
+/**
+ * Requests and downloads (T-025 C): asking Seerr for a show or movie as the
+ * signed-in person, what's become of it, and what Sonarr and Radarr are
+ * downloading or have brought in lately.
+ *
+ * Seerr's key comes from the hub's env (SEERR_API_KEY, made by `corner up`,
+ * core/compose.yml), never hub.json. Requests go to Seerr *as the person*
+ * (X-Api-User, their Seerr user found by Jellyfin id), so Seerr's own
+ * permissions decide: a Jellyfin admin's request goes straight through,
+ * anyone else's waits for an admin (D-030).
+ */
+import type { User } from "./auth";
+import { KIND_OF, MediaError, MEDIA_TIMEOUT_MS, type MediaEnv, type MediaKind, type MediaType } from "./media";
+
+// ---------- statuses ----------
+
+export type StatusKind = "available" | "partly" | "downloading" | "requested" | "waiting";
+export interface MediaStatus {
+  kind: StatusKind;
+  label: string;
+  /** Downloading: 0–100. */
+  percent?: number;
+}
+
+/** Seerr's media status numbers (server/constants/media). */
+export const SEERR = { PENDING: 2, PROCESSING: 3, PARTLY: 4, AVAILABLE: 5 } as const;
+/** Seerr's request status numbers. */
+export const REQUEST = { PENDING: 1, APPROVED: 2, DECLINED: 3 } as const;
+const SEERR_ADMIN = 2;
+
+/**
+ * One status from Seerr's media status and, while it downloads, the queue's
+ * percentage. Null: nothing asked for yet (or Seerr doesn't know it).
+ */
+export function statusFrom(seerrStatus: number | null | undefined, percent: number | null | undefined): MediaStatus | null {
+  const pct = typeof percent === "number" ? Math.max(0, Math.min(100, Math.round(percent))) : null;
+  if ((seerrStatus === SEERR.PROCESSING || seerrStatus === SEERR.PARTLY) && pct !== null) {
+    return { kind: "downloading", label: `Downloading ${pct}%`, percent: pct };
+  }
+  switch (seerrStatus) {
+    case SEERR.AVAILABLE: return { kind: "available", label: "Available" };
+    case SEERR.PARTLY: return { kind: "partly", label: "Partly available" };
+    case SEERR.PROCESSING: return { kind: "requested", label: "Requested" };
+    case SEERR.PENDING: return { kind: "waiting", label: "Waiting for approval" };
+    default: return null;
+  }
+}
+
+// ---------- Seerr ----------
+
+export class RequestRefused extends Error {
+  constructor(message: string, readonly httpStatus: number) {
+    super(message);
+  }
+}
+
+interface SeerrAnswer { status: number; data: unknown }
+
+/** Seerr's API, optionally as one of its users. Throws MediaError for no key / unreachable. */
+async function seerr(env: MediaEnv, method: "GET" | "POST", path: string, body?: unknown, asUser?: number): Promise<SeerrAnswer> {
+  if (!env.seerr.key) throw new MediaError("no_key", "Seerr");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), env.timeoutMs ?? MEDIA_TIMEOUT_MS);
+  try {
+    const headers: Record<string, string> = { accept: "application/json", "x-api-key": env.seerr.key };
+    if (body !== undefined) headers["content-type"] = "application/json";
+    if (asUser !== undefined) headers["x-api-user"] = String(asUser);
+    let res: Response;
+    try {
+      res = await env.fetchImpl(`${env.seerr.base}/api/v1${path}`, {
+        method, headers, cache: "no-store", redirect: "manual", signal: controller.signal,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch {
+      throw new MediaError("unreachable", "Seerr");
+    }
+    if (res.status === 401) throw new MediaError("no_key", "Seerr");
+    let data: unknown = null;
+    try {
+      const text = await res.text();
+      data = text.trim() ? JSON.parse(text) : null;
+    } catch {
+      if (controller.signal.aborted) throw new MediaError("unreachable", "Seerr");
+      if (res.ok) throw new MediaError("bad_response", "Seerr");
+    }
+    return { status: res.status, data };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const normId = (id: unknown) => (typeof id === "string" ? id.replace(/-/g, "").toLowerCase() : "");
+const seerrMessage = (data: unknown) => {
+  const m = (data as { message?: unknown } | null)?.message;
+  return typeof m === "string" && m.trim() ? m.trim().slice(0, 300) : null;
+};
+
+/**
+ * The person's Seerr user id, by their Jellyfin id. Someone Seerr doesn't
+ * know yet (a Jellyfin account made since the last `corner up`) is imported
+ * now; a Jellyfin admin gets Seerr admin, as the setup step does (D-030).
+ */
+export async function seerrUserId(env: MediaEnv, user: User): Promise<number> {
+  const want = normId(user.id);
+  const list = await seerr(env, "GET", "/user?take=1000");
+  if (list.status === 403) throw new MediaError("no_key", "Seerr");
+  if (list.status !== 200) throw new MediaError("bad_response", "Seerr");
+  const results = (list.data as { results?: unknown })?.results;
+  const found = Array.isArray(results) ? results.find((u) => normId((u as { jellyfinUserId?: unknown })?.jellyfinUserId) === want) : null;
+  if (found && Number.isInteger((found as { id?: unknown }).id)) return (found as { id: number }).id;
+
+  const made = await seerr(env, "POST", "/user/import-from-jellyfin", { jellyfinUserIds: [user.id] });
+  const created = Array.isArray(made.data) ? (made.data as { id?: unknown; jellyfinUserId?: unknown }[]) : [];
+  const mine = created.find((u) => normId(u.jellyfinUserId) === want) ?? created[0];
+  if (!mine || !Number.isInteger(mine.id)) {
+    throw new RequestRefused("Seerr doesn't know your account yet. Ask the admin to run corner up.", made.status);
+  }
+  if (user.isAdmin) await seerr(env, "POST", `/user/${mine.id}/settings/permissions`, { permissions: SEERR_ADMIN });
+  return mine.id as number;
+}
+
+export interface RequestResult {
+  /** Seerr's answer: approved now, or waiting for an admin. */
+  status: MediaStatus;
+}
+
+/**
+ * Ask Seerr for a movie, or for some seasons of a show ("all" or a list),
+ * as this person. Seerr decides the rest (server, profile, folder).
+ */
+export async function requestMedia(env: MediaEnv, user: User, type: MediaType, tmdbId: number, seasons?: number[] | "all"): Promise<RequestResult> {
+  const as = await seerrUserId(env, user);
+  const body: Record<string, unknown> = { mediaType: type, mediaId: tmdbId };
+  if (type === "tv") {
+    if (seasons !== "all" && (!seasons || !seasons.length)) throw new RequestRefused("Pick at least one season.", 400);
+    body.seasons = seasons;
+  }
+  const answer = await seerr(env, "POST", "/request", body, as);
+  if (answer.status !== 200 && answer.status !== 201) {
+    throw new RequestRefused(seerrMessage(answer.data) ?? `Seerr said no (${answer.status}).`, answer.status);
+  }
+  const status = (answer.data as { status?: unknown })?.status;
+  return {
+    status: status === REQUEST.PENDING
+      ? { kind: "waiting", label: "Waiting for approval" }
+      : { kind: "requested", label: "Requested" },
+  };
+}
+
+export interface SeasonChoice {
+  number: number;
+  name: string;
+  episodes: number | null;
+  /** Null: can be requested. */
+  status: MediaStatus | null;
+}
+
+export interface RequestInfo {
+  status: MediaStatus | null;
+  /** Shows: each season (no specials), with what's become of it. */
+  seasons: SeasonChoice[];
+}
+
+interface SeerrSeason { seasonNumber?: unknown; name?: unknown; episodeCount?: unknown; status?: unknown }
+interface SeerrRequest { status?: unknown; seasons?: SeerrSeason[] }
+interface SeerrMediaInfo { status?: unknown; seasons?: SeerrSeason[]; requests?: SeerrRequest[] }
+
+const int = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) ? v : null);
+
+/** Seasons of a show from Seerr's TV details, each with its state. Pure. */
+export function seasonChoices(seasons: SeerrSeason[] | undefined, info: SeerrMediaInfo | undefined): SeasonChoice[] {
+  const byNumber = new Map<number, number>();
+  for (const s of info?.seasons ?? []) {
+    const n = int(s.seasonNumber), st = int(s.status);
+    if (n !== null && st !== null) byNumber.set(n, st);
+  }
+  // A request still waiting (or approved, before Seerr marks the season).
+  for (const r of info?.requests ?? []) {
+    if (r.status === REQUEST.DECLINED) continue;
+    for (const s of r.seasons ?? []) {
+      const n = int(s.seasonNumber);
+      if (n === null || (byNumber.get(n) ?? 1) > SEERR.PENDING) continue;
+      byNumber.set(n, r.status === REQUEST.PENDING ? SEERR.PENDING : SEERR.PROCESSING);
+    }
+  }
+  return (seasons ?? [])
+    .map((s) => ({ n: int(s.seasonNumber), s }))
+    .filter((x): x is { n: number; s: SeerrSeason } => x.n !== null && x.n > 0)
+    .sort((a, b) => a.n - b.n)
+    .map(({ n, s }) => ({
+      number: n,
+      name: typeof s.name === "string" && s.name.trim() ? s.name.trim() : `Season ${n}`,
+      episodes: int(s.episodeCount),
+      status: statusFrom(byNumber.get(n), null),
+    }));
+}
+
+/**
+ * What's become of a title, for its details page: Seerr's status (with the
+ * queue's percentage while it downloads) and, for a show, its seasons.
+ */
+export async function requestInfo(env: MediaEnv, type: MediaType, tmdbId: number): Promise<RequestInfo> {
+  const [answer, percents] = await Promise.all([
+    seerr(env, "GET", `/${type}/${tmdbId}`),
+    queuePercents(env, KIND_OF[type]).catch(() => new Map<number, number>()),
+  ]);
+  if (answer.status === 404) return { status: null, seasons: [] };
+  if (answer.status === 403) throw new MediaError("no_key", "Seerr");
+  if (answer.status !== 200) throw new MediaError("bad_response", "Seerr");
+  const data = answer.data as { mediaInfo?: SeerrMediaInfo; seasons?: SeerrSeason[] } | null;
+  const info = data?.mediaInfo;
+  return {
+    status: statusFrom(int(info?.status), percents.get(tmdbId)),
+    seasons: type === "tv" ? seasonChoices(data?.seasons, info) : [],
+  };
+}
+
+/** Everything Seerr knows about, by "tv:<tmdbId>" / "movie:<tmdbId>", for search cards. */
+export async function statusIndex(env: MediaEnv): Promise<Map<string, MediaStatus>> {
+  const [answer, tv, movies] = await Promise.all([
+    seerr(env, "GET", "/media?take=1000&filter=all&sort=mediaAdded"),
+    queuePercents(env, "series").catch(() => new Map<number, number>()),
+    queuePercents(env, "movies").catch(() => new Map<number, number>()),
+  ]);
+  const out = new Map<string, MediaStatus>();
+  if (answer.status === 403) throw new MediaError("no_key", "Seerr");
+  if (answer.status !== 200) throw new MediaError("bad_response", "Seerr");
+  const results = (answer.data as { results?: unknown })?.results;
+  for (const m of Array.isArray(results) ? results : []) {
+    const item = m as { tmdbId?: unknown; mediaType?: unknown; status?: unknown };
+    const id = int(item.tmdbId);
+    if (id === null || (item.mediaType !== "tv" && item.mediaType !== "movie")) continue;
+    const status = statusFrom(int(item.status), (item.mediaType === "tv" ? tv : movies).get(id));
+    if (status) out.set(`${item.mediaType}:${id}`, status);
+  }
+  return out;
+}
+
+// ---------- Sonarr / Radarr queue and history ----------
+
+export interface Download {
+  key: string;
+  type: MediaType;
+  tmdbId: number | null;
+  title: string;
+  /** "S01E02 · Episode title" for a show. */
+  detail: string | null;
+  percent: number;
+  /** "12 min left", or null. */
+  left: string | null;
+  state: "downloading" | "queued" | "paused" | "importing" | "attention";
+  label: string;
+}
+
+export interface Arrival {
+  key: string;
+  type: MediaType;
+  tmdbId: number | null;
+  title: string;
+  detail: string | null;
+  /** ISO date. */
+  date: string | null;
+}
+
+interface ArrRecord {
+  id?: unknown;
+  title?: unknown;
+  sourceTitle?: unknown;
+  size?: unknown;
+  sizeleft?: unknown;
+  timeleft?: unknown;
+  status?: unknown;
+  trackedDownloadState?: unknown;
+  trackedDownloadStatus?: unknown;
+  date?: unknown;
+  series?: { title?: unknown; tmdbId?: unknown };
+  episode?: { seasonNumber?: unknown; episodeNumber?: unknown; title?: unknown };
+  movie?: { title?: unknown; tmdbId?: unknown };
+}
+
+async function arrGet(env: MediaEnv, kind: MediaKind, path: string): Promise<unknown> {
+  const [service, conf] = kind === "series" ? (["Sonarr", env.sonarr] as const) : (["Radarr", env.radarr] as const);
+  if (!conf.key) throw new MediaError("no_key", service);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), env.timeoutMs ?? MEDIA_TIMEOUT_MS);
+  try {
+    let res: Response;
+    try {
+      res = await env.fetchImpl(`${conf.base}${path}`, { headers: { accept: "application/json", "x-api-key": conf.key }, cache: "no-store", redirect: "manual", signal: controller.signal });
+    } catch {
+      throw new MediaError("unreachable", service);
+    }
+    if (res.status === 401 || res.status === 403) throw new MediaError("no_key", service);
+    if (!res.ok) throw new MediaError("bad_response", service);
+    try {
+      return await res.json();
+    } catch {
+      throw new MediaError(controller.signal.aborted ? "unreachable" : "bad_response", service);
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const records = (data: unknown): ArrRecord[] => {
+  const list = (data as { records?: unknown })?.records;
+  return Array.isArray(list) ? (list as ArrRecord[]) : [];
+};
+const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+const pad = (n: unknown) => (typeof n === "number" ? String(n).padStart(2, "0") : "??");
+
+function episodeLine(r: ArrRecord): string | null {
+  if (!r.episode) return null;
+  const code = `S${pad(r.episode.seasonNumber)}E${pad(r.episode.episodeNumber)}`;
+  const name = text(r.episode.title);
+  return name ? `${code} · ${name}` : code;
+}
+
+/** "01:02:03" or "1.02:03:04" (days) → "1 h 2 min left". */
+export function timeLeft(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const m = /^(?:(\d+)\.)?(\d{1,2}):(\d{2}):(\d{2})$/.exec(v.trim());
+  if (!m) return null;
+  const total = Number(m[1] ?? 0) * 1440 + Number(m[2]) * 60 + Number(m[3]) + (Number(m[4]) > 0 ? 1 : 0);
+  if (total <= 1) return "under a minute left";
+  const days = Math.floor(total / 1440), hours = Math.floor((total % 1440) / 60), mins = total % 60;
+  if (days) return `${days} d ${hours} h left`;
+  return hours ? `${hours} h ${mins} min left` : `${mins} min left`;
+}
+
+/** One queue entry as the Downloads view shows it. Pure. */
+export function downloadFrom(r: ArrRecord, kind: MediaKind): Download | null {
+  const type: MediaType = kind === "series" ? "tv" : "movie";
+  const owner = kind === "series" ? r.series : r.movie;
+  const title = text(owner?.title) ?? text(r.title);
+  if (!title) return null;
+  const size = typeof r.size === "number" ? r.size : 0;
+  const left = typeof r.sizeleft === "number" ? r.sizeleft : size;
+  const percent = size > 0 ? Math.max(0, Math.min(100, Math.round(((size - left) / size) * 100))) : 0;
+  const tracked = text(r.trackedDownloadState), health = text(r.trackedDownloadStatus), status = text(r.status);
+  let state: Download["state"] = "downloading";
+  if (health === "warning" || health === "error" || status === "failed" || status === "warning") state = "attention";
+  else if (tracked === "importPending" || tracked === "importing" || status === "completed") state = "importing";
+  else if (status === "queued" || status === "delay") state = "queued";
+  else if (status === "paused") state = "paused";
+  const labels = { downloading: "Downloading", queued: "Queued", paused: "Paused", importing: "Moving into the library", attention: "Needs a look" };
+  return {
+    key: `${type}:q:${typeof r.id === "number" ? r.id : title}`,
+    type,
+    tmdbId: int(owner?.tmdbId),
+    title,
+    detail: kind === "series" ? episodeLine(r) : null,
+    percent,
+    left: state === "downloading" ? timeLeft(r.timeleft) : null,
+    state,
+    label: labels[state],
+  };
+}
+
+const QUEUE_PATH: Record<MediaKind, string> = {
+  series: "/api/v3/queue?page=1&pageSize=100&includeSeries=true&includeEpisode=true",
+  movies: "/api/v3/queue?page=1&pageSize=100&includeMovie=true",
+};
+// eventType 3: imported into the library (DownloadFolderImported, in both apps).
+const HISTORY_PATH: Record<MediaKind, string> = {
+  series: "/api/v3/history?page=1&pageSize=12&sortKey=date&sortDirection=descending&eventType=3&includeSeries=true&includeEpisode=true",
+  movies: "/api/v3/history?page=1&pageSize=12&sortKey=date&sortDirection=descending&eventType=3&includeMovie=true",
+};
+
+export async function queue(env: MediaEnv, kind: MediaKind): Promise<Download[]> {
+  return records(await arrGet(env, kind, QUEUE_PATH[kind])).map((r) => downloadFrom(r, kind)).filter((d): d is Download => d !== null);
+}
+
+/** Per TMDB id, how far along its downloads are (a show: the average of its episodes). */
+export async function queuePercents(env: MediaEnv, kind: MediaKind): Promise<Map<number, number>> {
+  const sums = new Map<number, { total: number; n: number }>();
+  for (const d of await queue(env, kind)) {
+    if (d.tmdbId === null) continue;
+    const s = sums.get(d.tmdbId) ?? { total: 0, n: 0 };
+    s.total += d.percent;
+    s.n += 1;
+    sums.set(d.tmdbId, s);
+  }
+  return new Map([...sums].map(([id, s]) => [id, s.total / s.n]));
+}
+
+export function arrivalFrom(r: ArrRecord, kind: MediaKind): Arrival | null {
+  const type: MediaType = kind === "series" ? "tv" : "movie";
+  const owner = kind === "series" ? r.series : r.movie;
+  const title = text(owner?.title) ?? text(r.sourceTitle);
+  if (!title) return null;
+  const date = text(r.date);
+  return {
+    key: `${type}:h:${typeof r.id === "number" ? r.id : `${title}:${date}`}`,
+    type,
+    tmdbId: int(owner?.tmdbId),
+    title,
+    detail: kind === "series" ? episodeLine(r) : null,
+    date: date && !Number.isNaN(Date.parse(date)) ? date : null,
+  };
+}
+
+export async function arrivals(env: MediaEnv, kind: MediaKind): Promise<Arrival[]> {
+  return records(await arrGet(env, kind, HISTORY_PATH[kind])).map((r) => arrivalFrom(r, kind)).filter((a): a is Arrival => a !== null);
+}
+
+export interface Activity {
+  downloading: Download[];
+  arrived: Arrival[];
+  /** Plain words per app that couldn't be asked. */
+  problems: string[];
+}
+
+/** What's downloading now and what came in lately, across the media kinds that are on. */
+export async function activity(env: MediaEnv, kinds: MediaKind[], explain: (err: unknown) => string): Promise<Activity> {
+  const out: Activity = { downloading: [], arrived: [], problems: [] };
+  await Promise.all(kinds.map(async (kind) => {
+    try {
+      const [q, h] = await Promise.all([queue(env, kind), arrivals(env, kind)]);
+      out.downloading.push(...q);
+      out.arrived.push(...h);
+    } catch (err) {
+      out.problems.push(explain(err));
+    }
+  }));
+  out.downloading.sort((a, b) => b.percent - a.percent || a.title.localeCompare(b.title));
+  out.arrived.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  out.arrived = out.arrived.slice(0, 12);
+  return out;
+}

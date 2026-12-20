@@ -1,0 +1,198 @@
+import { describe, expect, it } from "vitest";
+import type { User } from "./auth";
+import { explain, MediaError, type MediaEnv } from "./media";
+import {
+  activity, arrivalFrom, downloadFrom, requestInfo, requestMedia, RequestRefused, seasonChoices, seerrUserId,
+  statusFrom, statusIndex, timeLeft,
+} from "./requests";
+
+type Call = { method: string; path: string; headers: Record<string, string>; body: unknown };
+type Route = (call: Call) => Response;
+
+function fakeEnv(routes: Record<string, Route>, seerrKey = "ek") {
+  const calls: Call[] = [];
+  const fetchImpl = (async (input: string | URL, init: RequestInit = {}) => {
+    const url = new URL(String(input));
+    const call: Call = {
+      method: init.method ?? "GET",
+      path: `${url.host}${url.pathname}`,
+      headers: init.headers as Record<string, string>,
+      body: init.body ? JSON.parse(String(init.body)) : undefined,
+    };
+    calls.push(call);
+    const route = routes[`${call.method} ${call.path}`];
+    if (!route) throw new TypeError("fetch failed");
+    return route(call);
+  }) as typeof fetch;
+  const env: MediaEnv = {
+    fetchImpl,
+    jellyfin: { base: "http://jf", key: "jk" },
+    sonarr: { base: "http://sonarr", key: "sk" },
+    radarr: { base: "http://radarr", key: "rk" },
+    seerr: { base: "http://seerr", key: seerrKey },
+  };
+  return { env, calls };
+}
+
+const admin: User = { id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", name: "ci", isAdmin: true };
+const kid: User = { id: "11111111111111111111111111111111", name: "kid", isAdmin: false };
+const users = () => Response.json({ results: [{ id: 1, jellyfinUserId: "aaaaaaaabbbbccccddddeeeeeeeeeeee" }] });
+const emptyQueue = () => Response.json({ records: [] });
+
+describe("statusFrom", () => {
+  it("names each of Seerr's states, and the queue's percentage while it downloads", () => {
+    expect(statusFrom(5, null)?.label).toBe("Available");
+    expect(statusFrom(4, null)?.label).toBe("Partly available");
+    expect(statusFrom(3, null)?.label).toBe("Requested");
+    expect(statusFrom(2, null)?.label).toBe("Waiting for approval");
+    expect(statusFrom(3, 41.6)).toEqual({ kind: "downloading", label: "Downloading 42%", percent: 42 });
+    expect(statusFrom(4, 120)?.percent).toBe(100);
+    expect(statusFrom(2, 50)?.kind).toBe("waiting");   // a queue entry doesn't skip approval
+    expect(statusFrom(1, null)).toBeNull();
+    expect(statusFrom(undefined, null)).toBeNull();
+  });
+});
+
+describe("seerrUserId", () => {
+  it("finds the person by Jellyfin id, dashes and case ignored", async () => {
+    const { env } = fakeEnv({ "GET seerr/api/v1/user": users });
+    expect(await seerrUserId(env, admin)).toBe(1);
+  });
+
+  it("imports someone Seerr doesn't know yet; a Jellyfin admin becomes a Seerr admin", async () => {
+    const { env, calls } = fakeEnv({
+      "GET seerr/api/v1/user": users,
+      "POST seerr/api/v1/user/import-from-jellyfin": () => Response.json([{ id: 7, jellyfinUserId: kid.id }], { status: 201 }),
+      "POST seerr/api/v1/user/9/settings/permissions": () => Response.json({ permissions: 2 }),
+    });
+    expect(await seerrUserId(env, kid)).toBe(7);
+    expect(calls.find((c) => c.path.endsWith("import-from-jellyfin"))?.body).toEqual({ jellyfinUserIds: [kid.id] });
+    expect(calls.some((c) => c.path.includes("permissions"))).toBe(false);   // not an admin
+
+    const { env: env2, calls: calls2 } = fakeEnv({
+      "GET seerr/api/v1/user": () => Response.json({ results: [] }),
+      "POST seerr/api/v1/user/import-from-jellyfin": () => Response.json([{ id: 9, jellyfinUserId: admin.id }], { status: 201 }),
+      "POST seerr/api/v1/user/9/settings/permissions": () => Response.json({ permissions: 2 }),
+    });
+    expect(await seerrUserId(env2, admin)).toBe(9);
+    expect(calls2.at(-1)?.body).toEqual({ permissions: 2 });
+  });
+
+  it("without a key, or before Seerr's owner account, says to set it up", async () => {
+    await expect(seerrUserId(fakeEnv({}, "").env, admin)).rejects.toMatchObject({ code: "no_key", service: "Seerr" });
+    const err = await seerrUserId(fakeEnv({ "GET seerr/api/v1/user": () => new Response("", { status: 403 }) }).env, admin).catch((e) => e);
+    expect(err).toBeInstanceOf(MediaError);
+    expect(explain(err)).toContain("corner logins set seerr");
+  });
+});
+
+describe("requestMedia", () => {
+  it("asks Seerr as the person, and says whether it waits for approval", async () => {
+    const { env, calls } = fakeEnv({
+      "GET seerr/api/v1/user": users,
+      "POST seerr/api/v1/request": (c) => Response.json({ id: 3, status: (c.body as { mediaType: string }).mediaType === "movie" ? 2 : 1 }, { status: 201 }),
+    });
+    expect((await requestMedia(env, admin, "movie", 438631)).status.kind).toBe("requested");
+    const sent = calls.at(-1)!;
+    expect(sent.headers["x-api-user"]).toBe("1");
+    expect(sent.headers["x-api-key"]).toBe("ek");
+    expect(sent.body).toEqual({ mediaType: "movie", mediaId: 438631 });
+    expect((await requestMedia(env, admin, "tv", 95396, [1, 2])).status.label).toBe("Waiting for approval");
+    expect(calls.at(-1)!.body).toEqual({ mediaType: "tv", mediaId: 95396, seasons: [1, 2] });
+  });
+
+  it("a show needs seasons; Seerr's refusal comes back in its own words", async () => {
+    const { env } = fakeEnv({
+      "GET seerr/api/v1/user": users,
+      "POST seerr/api/v1/request": () => Response.json({ message: "Request for this media already exists." }, { status: 409 }),
+    });
+    await expect(requestMedia(env, admin, "tv", 95396, [])).rejects.toThrow("Pick at least one season.");
+    const err = await requestMedia(env, admin, "movie", 438631).catch((e) => e);
+    expect(err).toBeInstanceOf(RequestRefused);
+    expect(err.message).toBe("Request for this media already exists.");
+  });
+});
+
+describe("seasonChoices", () => {
+  it("lists seasons without specials, each with what's become of it", () => {
+    const seasons = [{ seasonNumber: 0, name: "Specials" }, { seasonNumber: 2, name: "Season 2", episodeCount: 10 },
+      { seasonNumber: 1, name: "Season 1", episodeCount: 9 }, { seasonNumber: 3, episodeCount: 8 }];
+    const info = { seasons: [{ seasonNumber: 1, status: 5 }], requests: [{ status: 1, seasons: [{ seasonNumber: 2 }] }, { status: 3, seasons: [{ seasonNumber: 3 }] }] };
+    const out = seasonChoices(seasons, info);
+    expect(out.map((s) => [s.number, s.name, s.episodes, s.status?.kind ?? null])).toEqual([
+      [1, "Season 1", 9, "available"], [2, "Season 2", 10, "waiting"], [3, "Season 3", 8, null],   // a declined request frees season 3
+    ]);
+  });
+});
+
+describe("requestInfo and statusIndex", () => {
+  it("details: Seerr's status with the queue's percentage, and the show's seasons", async () => {
+    const { env } = fakeEnv({
+      "GET seerr/api/v1/tv/95396": () => Response.json({ seasons: [{ seasonNumber: 1, episodeCount: 9 }], mediaInfo: { status: 3, seasons: [{ seasonNumber: 1, status: 3 }] } }),
+      "GET sonarr/api/v3/queue": () => Response.json({ records: [
+        { id: 1, series: { title: "Severance", tmdbId: 95396 }, size: 100, sizeleft: 20 },
+        { id: 2, series: { title: "Severance", tmdbId: 95396 }, size: 100, sizeleft: 60 },
+      ] }),
+    });
+    const info = await requestInfo(env, "tv", 95396);
+    expect(info.status).toEqual({ kind: "downloading", label: "Downloading 60%", percent: 60 });
+    expect(info.seasons.map((s) => s.status?.kind)).toEqual(["requested"]);
+  });
+
+  it("details: a title Seerr has never seen has no status; the queue failing doesn't matter", async () => {
+    const { env } = fakeEnv({ "GET seerr/api/v1/movie/5": () => Response.json({ message: "nope" }, { status: 404 }) });
+    expect(await requestInfo(env, "movie", 5)).toEqual({ status: null, seasons: [] });
+  });
+
+  it("search cards: one status per title Seerr knows", async () => {
+    const { env } = fakeEnv({
+      "GET seerr/api/v1/media": () => Response.json({ results: [
+        { tmdbId: 438631, mediaType: "movie", status: 2 }, { tmdbId: 95396, mediaType: "tv", status: 5 }, { tmdbId: 1, mediaType: "tv", status: 1 },
+      ] }),
+      "GET sonarr/api/v3/queue": emptyQueue,
+      "GET radarr/api/v3/queue": emptyQueue,
+    });
+    const index = await statusIndex(env);
+    expect(index.get("movie:438631")?.label).toBe("Waiting for approval");
+    expect(index.get("tv:95396")?.label).toBe("Available");
+    expect(index.has("tv:1")).toBe(false);
+  });
+});
+
+describe("downloads and arrivals", () => {
+  it("timeLeft reads the apps' d.hh:mm:ss", () => {
+    expect(timeLeft("00:12:30")).toBe("13 min left");
+    expect(timeLeft("01:02:00")).toBe("1 h 2 min left");
+    expect(timeLeft("2.03:00:00")).toBe("2 d 3 h left");
+    expect(timeLeft("00:00:20")).toBe("under a minute left");
+    expect(timeLeft("soon")).toBeNull();
+  });
+
+  it("a queue entry: title, episode, percentage and a state in plain words", () => {
+    const d = downloadFrom({ id: 4, series: { title: "Severance", tmdbId: 95396 }, episode: { seasonNumber: 1, episodeNumber: 2, title: "Half Loop" },
+      size: 1000, sizeleft: 250, timeleft: "00:05:00", status: "downloading", trackedDownloadState: "downloading", trackedDownloadStatus: "ok" }, "series");
+    expect(d).toMatchObject({ title: "Severance", detail: "S01E02 · Half Loop", percent: 75, left: "5 min left", label: "Downloading", tmdbId: 95396 });
+    expect(downloadFrom({ movie: { title: "Dune" }, size: 10, sizeleft: 0, trackedDownloadState: "importPending" }, "movies")?.label).toBe("Moving into the library");
+    expect(downloadFrom({ movie: { title: "Dune" }, status: "queued" }, "movies")).toMatchObject({ state: "queued", percent: 0, left: null });
+    expect(downloadFrom({ movie: { title: "Dune" }, trackedDownloadStatus: "warning" }, "movies")?.label).toBe("Needs a look");
+    expect(downloadFrom({}, "movies")).toBeNull();
+  });
+
+  it("an arrival keeps its date only when it is one", () => {
+    expect(arrivalFrom({ id: 1, movie: { title: "Dune", tmdbId: 438631 }, date: "2026-12-20T10:00:00Z" }, "movies"))
+      .toMatchObject({ title: "Dune", date: "2026-12-20T10:00:00Z", tmdbId: 438631 });
+    expect(arrivalFrom({ movie: { title: "Dune" }, date: "yesterday" }, "movies")?.date).toBeNull();
+  });
+
+  it("activity: both apps, newest first; one app failing is said, not fatal", async () => {
+    const { env } = fakeEnv({
+      "GET sonarr/api/v3/queue": () => Response.json({ records: [{ id: 1, series: { title: "A" }, size: 10, sizeleft: 9 }] }),
+      "GET sonarr/api/v3/history": () => Response.json({ records: [{ id: 1, series: { title: "Old" }, date: "2026-12-01T00:00:00Z" }, { id: 2, series: { title: "New" }, date: "2026-12-20T00:00:00Z" }] }),
+      "GET radarr/api/v3/queue": () => new Response("", { status: 401 }),
+    });
+    const a = await activity(env, ["series", "movies"], explain);
+    expect(a.downloading.map((d) => d.title)).toEqual(["A"]);
+    expect(a.arrived.map((d) => d.title)).toEqual(["New", "Old"]);
+    expect(a.problems).toEqual(["The hub has no working Radarr key. On the server: corner up."]);
+  });
+});

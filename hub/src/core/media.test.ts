@@ -21,6 +21,7 @@ function fakeEnv(routes: Record<string, (url: URL) => Response>, keys = { jellyf
     jellyfin: { base: "http://jf", key: keys.jellyfin },
     sonarr: { base: "http://sonarr", key: keys.sonarr },
     radarr: { base: "http://radarr", key: keys.radarr },
+    seerr: { base: "http://seerr", key: "" },
   };
   return { env, calls };
 }

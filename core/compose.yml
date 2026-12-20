@@ -27,6 +27,7 @@ services:
       JELLYFIN_API_KEY: ${CORNER_CORE__JELLYFIN_API_KEY:-}
       SONARR_API_KEY: ${CORNER_SERIES__API_KEY:-}
       RADARR_API_KEY: ${CORNER_MOVIES__API_KEY:-}
+      SEERR_API_KEY: ${CORNER_DOWNLOADS__SEERR_API_KEY:-}   # requests (T-025)
     volumes:
       - ${CORNER_RENDERED}/hub:/data:ro
       # The hub's database and session key; its only writable folder (T-017, T-022).
