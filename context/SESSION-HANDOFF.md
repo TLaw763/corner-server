@@ -1,6 +1,6 @@
 # Session handoff
 
-**Last updated:** 2026-12-20 · **Latest session:** 2026-12-20 T-024 C movies/Radarr (PR #22 open) (fedora)
+**Last updated:** 2026-12-20 · **Latest session:** 2026-12-20 (night) T-024 dock fixes, T-025 downloads A–C, rc.7 (fedora)
 
 > Rules for this file (assistant):
 > - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
@@ -10,13 +10,72 @@
 
 ## First thing next session
 
-1. **T-024 done 2026-12-20.** rc.6 on brook (checked read-only: `corner-hub:0.1.0-rc.6` healthy, 6 services healthy, keys set in the hub's env); owner: "Dock is now fixed".
-2. **Owner decisions:** "merge it and tag rc.4"; "merged it and tag rc.5" (2026-12-20); then "There is a bar below the navigation, which should be the dock... currently not the dock. Gemini built this without any issues." → #25; "merge it and tag rc.6"; "Dock is now fixed". Asked whether "add to queue" comes later: yes, Seerr requests in T-025 (D-025).
-3. **T-025:** A merged and on brook (#26 `de00ff3`; checked 13/13, `indexers = []` so far). B merged 2026-12-20 (#27 `e387a03`; owner: "merged it, proceed"); owner to run install 06 step 6 on brook (`corner logins set seerr`, then `corner up`). **C merged** #28 `a0ab8ab` (owner: "merged it, tag rc.7"); tag `v0.1.0-rc.7` on `a0ab8ab`, release run 50665797187 green, `corner-hub:0.1.0-rc.7` public (anonymous manifest 200). Next: owner runs install 06 step 6 (Seerr owner login) and step 7 (hub rc.7) on brook; then I check brook read-only and the owner runs the #28 checklist. T-025 is done after that; then T-035 home view. Owner also: indexer names into `indexers`. Decisions: "B, A, A, b" → D-027 B, D-028 A, D-029 A, D-030 B. Home view T-035 after T-025.
-4. **Kuma password (owner, still open):** change it in Kuma, then `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
-5. Still open: PR #11 sign-in checklist; theme editor + live mood switch in a real browser; T-018 any time; T-012 / T-029 when hardware allows; T-034 `reading` (Phase 2, D-026).
+1. **Owner, on brook: install 06 steps 6 and 7** (`docs/install/06-downloads.md`). From the laptop, in bash:
+   `git switch main && git pull --ff-only`, copy the files (the `tar … | ssh brook` line in step 1), `ssh brook .local/bin/corner up`, `ssh -t brook .local/bin/corner logins set seerr` (Jellyfin **admin** login), then `ssh brook 'sed -i "s/^hub_tag = .*/hub_tag = \"0.1.0-rc.7\"/" /srv/corner/site.toml'` and `ssh brook .local/bin/corner up`.
+   It worked when `setup downloads/seerr: Seerr ready: …` appears and `hub` is healthy.
+2. **Assistant, once the owner says it's done: check brook read-only.** Check:
+   - `ssh brook docker ps --format '{{.Names}} {{.Image}} {{.Status}}'` shows `corner-hub:0.1.0-rc.7` healthy and seerr healthy;
+   - `ssh brook .local/bin/corner logins seerr --check`;
+   - the hub's env has a non-empty `SEERR_API_KEY`. Test for presence only; never print the value.
+
+   Then the owner runs PR #28's 4-step checklist (request a film, request seasons, a non-admin's request waits, the Downloads view at desktop and phone width). Record the results in the tracker. **T-025 is then done.**
+3. **Owner: indexers.** Prowlarr's names for the public sites go into `indexers = [...]` in `/srv/corner/site.toml` (`ssh -t brook nano /srv/corner/site.toml`), then `corner up` (D-027). Without them nothing downloads, and Prowlarr's health says "no indexers".
+4. **Next slice: T-035, Clarence's Home dock item and home view** (continue watching, next up, recently added). The owner said: "Do the home view after downloads". It needs a slice plan first (`docs/templates/slice-plan.md`, AGENTS.md §5); look at Clarence's home in media-imac as a feature reference only. Then T-026 anime.
+5. **Kuma password (owner, still open):** change it in Kuma, then run `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
+6. **Still open:**
+   - PR #11 sign-in checklist;
+   - theme editor and live mood switch in a real browser;
+   - T-018, any time;
+   - T-012 / T-029, when hardware allows;
+   - T-034 `reading` (Phase 2, D-026).
 
 ## Sessions
+
+### 2026-12-20 (night): T-024 dock fixes, T-025 downloads A, B, C, hub rc.7 (fedora)
+
+**Shipped**
+- **T-024 follow-ups:**
+  - #24 `bce839f`: footer in the shell's last row, dock on details pages; tag `v0.1.0-rc.5`.
+  - #25 `8bddbff`: dock like Clarence's, a fixed glass bar at the bottom with icons; tag `v0.1.0-rc.6`. On brook, verified.
+- **T-025 plan:** `2724492` (`docs/phases/T-025-downloads-plan.md`); decisions D-027 to D-030 in `0913c5c`.
+- **T-025 A, #26 `de00ff3`:** the `downloads` module (qBittorrent 5.3.1, Prowlarr 3.1.0, FlareSolverr v3.5.2). Setup steps:
+  - qBittorrent password (PBKDF2), written before the start;
+  - qBittorrent settings;
+  - download client in Sonarr and Radarr;
+  - Prowlarr: indexers from `site.toml` and app sync.
+
+  Module contract: `before_start` and `uses`.
+- **T-025 B, #27 `e387a03`:** Seerr v3.5.2. Includes `corner logins set seerr` (D-029) and the step `40_seerr.py`: servers, libraries, Jellyfin users imported, admins approve (D-030).
+- **T-025 C, #28 `a0ab8ab`:**
+  - `hub/src/core/requests.ts`;
+  - `POST /api/request`, `GET /api/activity`;
+  - statuses and Request on search cards and details pages (a show's seasons as checkboxes);
+  - Downloads dock item (`modules/downloads/hub/index.tsx`);
+  - `SEERR_API_KEY` into the hub's env.
+
+  Tag `v0.1.0-rc.7`, release run 50665797187 green. Install 06 step 7 added in `fabc243`.
+
+**Verified**
+- **brook, read-only after install 06:** qbittorrent, prowlarr and flaresolverr healthy; 13/13 app checks pass.
+- **#26 and #27:** CI 5/5 on both. Fresh Podman containers: each step ran twice and the second run changed nothing; `ci-check-seerr` 14/14.
+- **#28:**
+  - Vitest 217/217; Python 195 OK; smoke 170/170.
+  - CI 5/5 on `64e3b3b`. The core job's hub → real Seerr request passed, and the request was seen in Seerr.
+  - Locally, against a real Seerr v3.5.2 and Jellyfin 10.11.11 in Podman: an admin's request was approved; kid was imported (permissions 32) and their request waited; a repeat was refused.
+  - Screenshots in the Clarence theme at 1280 and 390 px, looked at.
+  - `/code-review`: 5 findings, all fixed in `64e3b3b`: the outcome on the search page, fixed words instead of `why` from the URL, no fallback to another Seerr user, failed requests free their seasons, Seerr's media list read page by page.
+- **rc.7 image:** pulls anonymously (manifest 200).
+
+**Not verified**
+- rc.7 and Seerr on brook: they wait for the owner's install 06 steps 6 and 7.
+- A real download end to end: needs indexers on brook.
+- The Downloads view with a real Sonarr/Radarr queue entry: CI only checked that `/api/activity` reaches both apps with no problems.
+
+**Owner decisions**
+- "merge it and tag rc.4", "merged it and tag rc.5", "merge it and tag rc.6"; on the dock: "There is a bar below the navigation, which should be the dock... currently not the dock" (→ #25); then "Dock is now fixed".
+- "Do the home view after downloads" (T-035).
+- On T-025's four open decisions, "B, A, A, b": D-027 B, D-028 A, D-029 A, D-030 B.
+- "go ahead with the Seerr part"; "merged it, proceed"; "merged it, tag rc.7".
 
 ### 2026-12-20 (evening): install 05 verified, D-026 reading, T-024 D panels PR #23 (fedora)
 
@@ -37,24 +96,8 @@
 - Manga/manhwa: "The new module sounds interesting. Add it to the plan and proceed with your planned tasks". Taken as option A (Phase 2), as recommended → D-026.
 - Anime: confirmed it was already planned (T-026, after downloads).
 
-### 2026-12-20 (later): T-024 B merged, C movies/Radarr PR #22 (fedora)
-
-**Shipped**
-- #21 merged `552301b` (series/Sonarr).
-- PR #22 `feat/T-024-movies` (**open**): `modules/movies` (Radarr `7.0.3.10918-ls331`, the `latest` image's label on 2026-12-20; port 7878; generated key), steps `radarr` (root `/data/media/movies`, x264 +100, and Remux turned off in the same first pass, since Radarr's stock HD-1080p allows Remux-1080p) and `jellyfin` (Movies library, connection with `onMovie*` delete events; Radarr has no `onImportComplete`). `scripts/ci-check-series.py` → `scripts/ci-check-arr.py series|movies`; CI core job turns movies on; install 05 covers both.
-
-**Verified**
-- CLI unit tests 162/162; CI 5/5 green on #22 (core job: all Radarr/Movies checks ok, no FAIL); `/code-review medium`: no findings.
-- Podman, real Radarr 7.0.3 + Jellyfin 10.11.11: first run sets all, second changes nothing; Remux turned back on and score +20 by hand are kept; a new Jellyfin key rewrites the connection once; wrong Radarr key fails in 0.075 s. Containers, network and folders removed.
-
-**Not verified**
-- Real `corner up` with series + movies on brook (owner, First thing step 2).
-
-**Owner decisions**
-- "merged #21, start on the movies module".
-- Assistant choice (owner can amend): x264 +100 in Radarr too (the approved plan; Clarence only had it as an optional idea, media-imac docs/11 §11.6).
-
 ## Archive
+- [2026-12-20 T-024 C movies/Radarr](../docs/session-notes/2026-12-20-t024-movies.md)
 - [2026-12-20 T-024 A setup steps, B series](../docs/session-notes/2026-12-20-t024-setup-series.md)
 - [2026-12-19/20 T-023 hub look, themes, rc.3](../docs/session-notes/2026-12-20-hub-themes-rc3.md)
 - [2026-12-19 T-033 Kuma ready](../docs/session-notes/2026-12-19-kuma-ready.md)
