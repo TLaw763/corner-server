@@ -33,6 +33,7 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 | T-026 | `anime` + `jellyfin-theme` modules | feat | P1 | planned | AI | [Phase 1 plan](phases/01-core-media-plan.md) | slice 7 |
 | T-027 | `corner update/rollback/backup`, host bridge, Update button | feat | P1 | planned | AI | D-013, D-018 | slice 8 |
 | T-028 | Install from blank Debian runbook + Phase 1 gate (week of use, update, rollback) | chore | P1 | planned | Both | [roadmap](roadmap.md) | slice 9 |
+| T-034 | `reading` module: Kavita for manga, manhwa, comics and ebooks; set up by `corner up`; Reading panel; files via the `media` share | feat | P2 | planned | AI | D-026, [roadmap](roadmap.md) Phase 2 | owner asked 2026-12-20; plan it (Kavita vs Komga, version, image size on brook) before building |
 | T-018 | GitHub Actions off Node 20 (checkout, setup-python, setup-node) | build | P3 | planned | AI | | small follow-up, any time |
 
 ## Inbox / ideas

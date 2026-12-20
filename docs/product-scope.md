@@ -15,7 +15,7 @@ The owner wants to run a similar server themselves and to let improvements flow 
 
 ## What it does (in scope)
 1. **Core** installs on a fresh Debian 13 machine: host setup (Docker, avahi, Samba, Tailscale logged out, firewall for private ranges), optional two-tier storage pool, Jellyfin, the hub shell (login, theme, admin), Homepage and Uptime Kuma.
-2. **Modules** add features per install: `series`, `movies`, `anime` (needs `series`), `downloads` (qBittorrent, Prowlarr, FlareSolverr, Seerr), `games-wii`, `games-ps3` (ps3netsrv, SingStar), `games-switch`, `games-search` (Gamarr), `tv-samsung`, `launcher-android-tv`, and hardware profiles (e.g. `imac`: power-on after outage, fan control where needed). The exact list is settled in the architecture.
+2. **Modules** add features per install: `series`, `movies`, `anime` (needs `series`), `downloads` (qBittorrent, Prowlarr, FlareSolverr, Seerr), `games-wii`, `games-ps3` (ps3netsrv, SingStar), `games-switch`, `games-search` (Gamarr), `tv-samsung`, `launcher-android-tv`, `reading` (Kavita: manga, manhwa, comics; D-026), and hardware profiles (e.g. `imac`: power-on after outage, fan control where needed). The exact list is settled in the architecture.
 3. Each install has **one site file** (which modules are on, names, hostnames, paths, HDMI inputs) and a `.env` for secrets. Nothing install-specific lives in the repo code.
 4. Turning a module on or off adds or removes its containers, hub panel, API routes and settings, with no code edits.
 5. **One shared repo.** Either install can propose a change (branch + PR); merged changes are released as tags; each install updates with one command that pulls, regenerates config, rebuilds and migrates.
