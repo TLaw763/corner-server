@@ -10,12 +10,32 @@
 
 ## First thing next session
 
-1. **Done 2026-12-20:** #22 merged (`487fe5b`). Owner ran install 05 on brook; verified: `sonarr`/`radarr` healthy (ping 200), root folders `/data/media/tv` and `/data/media/movies`, a Jellyfin connection in both, HD-1080p without Remux, Jellyfin libraries **Shows** and **Movies**.
-2. **T-024 D: hub panels** (plan `docs/phases/T-024-series-movies-plan.md` PR D; D-025: no Add button): library panel per module from Jellyfin, `/api/search` over Sonarr + Radarr lookups, `/details/[type]/[id]`, posters through `/api/img/jellyfin/[id]`; extend `scripts/fake-jellyfin.py` with fake Sonarr/Radarr. Keys from the hub's env, never hub.json. Needs a new hub rc tag for brook afterwards (owner OK).
-3. **Kuma password (owner, still open):** change it in Kuma, then `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
-4. Still open: PR #11 sign-in checklist; theme editor + live mood switch in a real browser; T-018 any time; T-012 / T-029 when hardware allows.
+1. **PR #23 (T-024 D hub panels, `feat/T-024-hub-panels`):** check CI with `gh pr checks 23`. Once green and the owner says merge: `gh pr merge 23 --squash --delete-branch -R TLaw763/corner-server`, then `gh pr view 23` and record the SHA in `docs/tracker.md` (T-024 → done).
+2. **Hub rc.4 for brook (needs the owner's OK to tag):** after #23 is merged, `git tag v0.1.0-rc.4 <merged SHA> && git push origin v0.1.0-rc.4`, then watch the release run. The owner runs `docs/install/05-series-movies.md` step 5 (copy files, `hub_tag = "0.1.0-rc.4"`, `corner up`), then PR #23's manual checklist in the browser.
+3. **Next slice: T-025 `downloads`** (qBittorrent, Prowlarr, FlareSolverr, Seerr). It needs a slice plan in `docs/phases/` and the owner's OK first. Anime (T-026) follows it.
+4. **Kuma password (owner, still open):** change it in Kuma, then `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
+5. Still open: PR #11 sign-in checklist; theme editor + live mood switch in a real browser; T-018 any time; T-012 / T-029 when hardware allows; T-034 `reading` (Phase 2, D-026).
 
 ## Sessions
+
+### 2026-12-20 (evening): install 05 verified, D-026 reading, T-024 D panels PR #23 (fedora)
+
+**Shipped**
+- `6dc6193` handoff: #22 merged as `487fe5b`, series + movies verified on brook.
+- `b4dcc23` docs: D-026 `reading` module (Kavita for manga, manhwa, comics and ebooks; Phase 2; no automatic downloads), T-034; architecture, scope and roadmap updated.
+- PR #23 `feat/T-024-hub-panels` (**open**, head `29ff70a`): hub media core (`hub/src/core/media.ts`, `hub/src/app/media.tsx`), `/api/library/[kind]`, `/api/search`, `/api/img/jellyfin/[id]`, `/details/[type]/[id]`; `PanelProps.media` + `Panel.wide`; series and movies hub parts; keys into the hub through `core/compose.yml`; fake Jellyfin also stands in for Sonarr/Radarr; install 05 step 5.
+
+**Verified**
+- On brook, read-only: 6 services healthy; Sonarr and Radarr root folders, Jellyfin connections and HD-1080p without Remux; Jellyfin libraries Shows `/data/media/tv` and Movies `/data/media/movies`. API shapes: Sonarr 4.0.20 lookup has `tmdbId`, and `term=tmdb:<id>` works; Radarr 7.0.3 `movie/lookup/tmdb` → 200; Jellyfin `/Items?userId=` → 200.
+- Locally on #23: Vitest 199/199, typecheck clean, build clean, `ci-hub-smoke.sh` 131/131, Python 162 OK, `hub-registry --check` up to date, plugin proxy check passed.
+- `/code-review medium`: 4 findings. Fixed: shows matched on the TVDB id as well; poster proxy answers 404 with no media module; key trust boundary written into the hub README. No change: `tmdb:` lookup (checked against real Sonarr on brook).
+
+**Not verified**
+- `ci-core-up.sh` media checks (Docker; CI only); CI on `29ff70a` was still running at handoff. The panels in a real browser on brook (needs rc.4).
+
+**Owner decisions**
+- Manga/manhwa: "The new module sounds interesting. Add it to the plan and proceed with your planned tasks". Taken as option A (Phase 2), as recommended → D-026.
+- Anime: confirmed it was already planned (T-026, after downloads).
 
 ### 2026-12-20 (later): T-024 B merged, C movies/Radarr PR #22 (fedora)
 
@@ -34,29 +54,8 @@
 - "merged #21, start on the movies module".
 - Assistant choice (owner can amend): x264 +100 in Radarr too (the approved plan; Clarence only had it as an optional idea, media-imac docs/11 §11.6).
 
-### 2026-12-20: T-024 A setup steps + Jellyfin key, B series/Sonarr (fedora)
-
-**Shipped**
-- PR #19 `ad374b9` (T-024 A): `corner up` runs modules' `[[setup]]` steps after health (`cli/corner/setup.py`, helpers `cli/corner/setupkit.py`; exit 0 done / 2 skipped / else failed; root steps never run, D-022); secret settings with `generate = "token"` made once into `.env` (`cli/corner/envfile.py`); `corner logins set jellyfin` makes or reuses a Jellyfin API key "corner" and keeps only the key (D-024, `cli/corner/jellyfin.py`).
-- PR #20 `41f5fdc`: review fixes for #19 (merged before they reached it): a step sees only its own module's secrets + the Jellyfin key; interactive steps run on the terminal (skipped without one); output in order; `read_env` undoes render's escaping; plain `corner logins` doesn't fail without a Jellyfin key, plain `show` = Kuma.
-- PR #21 `feat/T-024-series` (**open**, head `3db4520`): `modules/series` (Sonarr `4.0.20.3014-ls10`, generated key, sign-in only from outside the home network), steps `sonarr` (root `/data/media/tv`, format x264 +100 on HD-1080p/720p, no Remux) and `jellyfin` (Shows library, Sonarr→Jellyfin connection); one-line step errors; install 05; CI core job turns series on and checks it via `scripts/ci-check-series.py`.
-
-**Verified**
-- CLI unit tests 158/158; CI 5/5 green on #19, #20, #21 (#21's core job: 256 ok lines, no FAIL, series checks against real Sonarr + Jellyfin).
-- Podman, real Jellyfin 10.11.11: key made, reused, wrong password refused, made-up key rejected. Real Sonarr 4.0.20 + Jellyfin on one network: first run sets everything, second changes nothing, replaced Jellyfin key rewritten once, owner's own "My Emby" connection and hand-tuned score (+20) left alone, wrong Sonarr key fails in 0.07 s, unwritable folder gives one line. All test containers, network and keys removed.
-- `/code-review medium` on #19 (5 findings → #20) and #21 (4 fixed in `3db4520`, 1 no change: CI shows keyless API calls get 401).
-
-**Not verified**
-- Real `corner up` with series on brook (owner, First thing step 2). `corner logins set jellyfin` typed interactively (CI calls the same function directly).
-
-**Owner decisions**
-- "Start the plan" (T-024, D-024/D-025 as recommended); "merged, start on the series module".
-- Assistant choices (recorded here, owner can amend): Sonarr's stable 4.x, not the 5.0 dev tags; sign-in `Forms` + `DisabledForLocalAddresses`; media folder mounted whole at `/data/media` in Sonarr (same path as Jellyfin, hardlinks later).
-
-**Notes**
-- New gotchas in `context/gotchas.md`: lscr dev tags, rootless Podman PUID/`:Z`, Sonarr hides saved keys, `forceSave` doesn't skip the connection test.
-
 ## Archive
+- [2026-12-20 T-024 A setup steps, B series](../docs/session-notes/2026-12-20-t024-setup-series.md)
 - [2026-12-19/20 T-023 hub look, themes, rc.3](../docs/session-notes/2026-12-20-hub-themes-rc3.md)
 - [2026-12-19 T-033 Kuma ready](../docs/session-notes/2026-12-19-kuma-ready.md)
 - [2026-12-19 public image, hub sign-in](../docs/session-notes/2026-12-19-public-image-hub-signin.md)
