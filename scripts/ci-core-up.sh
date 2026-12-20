@@ -15,7 +15,7 @@ image=${1:-corner-hub:ci}
 tmp=$(mktemp -d)
 data=$tmp/data
 project=corner-ci-core-$$
-hub_port=18081 jellyfin_port=18096 homepage_port=13000 kuma_port=13001
+hub_port=18081 jellyfin_port=18096 homepage_port=13000 kuma_port=13001 sonarr_port=18989
 fail=0
 
 cleanup() {
@@ -32,11 +32,11 @@ check() {  # check <message> <command…>
 }
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 
-for p in $hub_port $jellyfin_port $homepage_port $kuma_port 18090; do
+for p in $hub_port $jellyfin_port $homepage_port $kuma_port $sonarr_port 18090; do
   if curl -s -o /dev/null "http://127.0.0.1:$p/"; then echo "port $p is already in use"; exit 1; fi
 done
 
-mkdir -p "$data" "$tmp/media/tv" "$tmp/modules"
+mkdir -p "$data" "$tmp/media" "$tmp/modules"   # media/tv: corner up makes it (series)
 # Only example-web as a checkout module: example-plugin must stay an *installed* plugin
 # (install refuses an id the checkout already has).
 cp -r sites/examples/modules/example-web "$tmp/modules/"
@@ -60,11 +60,15 @@ warn_free_gb = 1
 
 [modules.example-web]   # a built-in example module with media folders ([storage], T-021)
 web.port = 18090
+
+[modules.series]        # Sonarr (T-024): set up by its [[setup]] steps
+port = $sonarr_port
 EOF
 
 echo "== install the example plugin, then corner up"
 cli/bin/corner module install sites/examples/modules/example-plugin --enable --site "$data/site.toml" >/dev/null
-cli/bin/corner up --site "$data/site.toml" --timeout 300
+up_out=$(cli/bin/corner up --site "$data/site.toml" --timeout 300) || { echo "$up_out"; exit 1; }
+echo "$up_out"
 
 echo "== core services answer"
 check "hub /api/health → 200" test "$(code "http://127.0.0.1:$hub_port/api/health")" = 200
@@ -156,8 +160,19 @@ check "app folders were made by corner up, owned by this user" test "$(stat -c %
 check "Uptime Kuma writes as this user" bash -c 'find "$1" -mindepth 1 ! -user "$(id -u)" | head -1 | grep -q . && exit 1 || exit 0' _ "$data/apps/uptime-kuma"
 
 echo "== corner up again changes nothing"
-check "second corner up succeeds (its own ports aren't 'in use')" cli/bin/corner up --site "$data/site.toml" --timeout 120
+up2_out=$(cli/bin/corner up --site "$data/site.toml" --timeout 120) && up2=0 || up2=$?
+check "second corner up succeeds (its own ports aren't 'in use')" test "$up2" = 0
+[[ $up2 = 0 ]] || echo "$up2_out"
 check "… and keeps Kuma's login as it was" test "$(grep '^CORNER_CORE__KUMA_PASSWORD=' "$data/.env")" = "$kuma_pw_before"
+
+echo "== series: Sonarr set up by its setup steps (T-024)"
+check "first corner up: Sonarr set up" grep -q "setup series/sonarr: Sonarr ready" <<<"$up_out"
+check "first corner up: Jellyfin part waited for the key" grep -q "setup series/jellyfin: skipped: needs a Jellyfin API key" <<<"$up_out"
+check "corner made Sonarr's API key and kept it in .env" grep -q "^CORNER_SERIES__API_KEY='[0-9a-f]\{32\}'$" "$data/.env"
+check "corner up made the tv folder, as this user" test "$(stat -c %u "$tmp/media/tv")" = "$(id -u)"
+check "second corner up: Jellyfin part done" grep -q "setup series/jellyfin: Jellyfin: 'Shows' library" <<<"$up2_out"
+# Sonarr's and Jellyfin's state, through their APIs (keys read from .env by the script).
+python3 -I scripts/ci-check-series.py "$data/.env" "$sonarr_port" "$jellyfin_port" || fail=1
 
 echo "== corner down"
 cli/bin/corner down --site "$data/site.toml" >/dev/null

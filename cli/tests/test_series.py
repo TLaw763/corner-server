@@ -1,0 +1,119 @@
+"""The series module as shipped (T-024): it scans clean, renders with the core,
+and its steps' helpers report problems in one line. The steps themselves run
+against real Sonarr and Jellyfin in CI (scripts/ci-core-up.sh)."""
+import io
+import os
+import subprocess
+import sys
+import unittest
+from contextlib import redirect_stdout
+
+from corner import REPO_ROOT, setupkit
+from corner.modules import scan
+from corner.render import plan, render
+from corner.site import load_site, read_env
+
+from .helpers import TempTree
+
+MODULES = REPO_ROOT / "modules"
+PATHS = [REPO_ROOT / "core", MODULES]
+
+
+class SeriesModuleTests(TempTree):
+    def site_with_series(self, extra=""):
+        return load_site(self.write("data/site.toml", f'''
+            [site]
+            name = "T"
+            data_dir = "{self.root / 'data'}"
+            [core]
+            media_dir = "{self.root / 'media'}"
+            [modules.series]
+            {extra}
+        '''))
+
+    def test_scans_clean(self):
+        mods, broken = scan([MODULES])
+        self.assertNotIn("series", broken)
+        series = mods["series"]
+        self.assertEqual([s["id"] for s in series.setup], ["sonarr", "jellyfin"])
+        self.assertFalse(any(s.get("root") or s.get("interactive") for s in series.setup))
+        for step in series.setup:
+            subprocess.run([sys.executable, "-m", "py_compile", str(series.path / step["run"])], check=True)
+
+    def test_renders_with_defaults_and_makes_the_key(self):
+        site = self.site_with_series()
+        ordered, values = plan(site, PATHS)
+        self.assertEqual([m.id for m in ordered][-1], "series")
+        self.assertEqual((values["series"]["port"], values["series"]["quality"]), (8989, "1080p"))
+        render(site, PATHS)
+        corner_env = read_env(self.root / "data" / "corner.env")
+        self.assertEqual(corner_env["CORNER_SERIES__PORT"], "8989")
+        self.assertIn("series", corner_env["COMPOSE_PROFILES"].split(","))
+        key = read_env(self.root / "data" / ".env")["CORNER_SERIES__API_KEY"]
+        self.assertRegex(key, r"^[0-9a-f]{32}$")
+        self.assertNotIn(key, (self.root / "data" / "corner.env").read_text())
+
+    def test_quality_is_checked(self):
+        site = self.site_with_series('quality = "4k"')
+        with self.assertRaisesRegex(Exception, "must be one of 1080p, 720p"):
+            plan(site, PATHS)
+
+
+class KitErrorTests(unittest.TestCase):
+    def test_plain_turns_arr_validation_json_into_a_line(self):
+        err = setupkit.HttpError(400, '[\n  {"propertyName": "Path",\n   "errorMessage": "Folder \'/data/media/tv\' is not writable"}\n]')
+        self.assertEqual(setupkit.plain(err), "HTTP 400: Folder '/data/media/tv' is not writable")
+        self.assertEqual(setupkit.plain("a\n  b"), "a b")
+        self.assertEqual(len(setupkit.plain("x" * 500)), 240)
+
+    def run_step(self, body):
+        code = "from corner import setupkit as kit\n" + body
+        env = dict(os.environ, PYTHONPATH=str(REPO_ROOT / "cli"), CORNER_MODULE="t", CORNER_STEP="s")
+        return subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=30)
+
+    def test_app_errors_end_the_step_in_one_line(self):
+        done = self.run_step('raise kit.HttpError(400, "[{\\"errorMessage\\": \\"bad\\"}]")')
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (1, "failed: HTTP 400: bad\n", ""))
+        done = self.run_step('raise ConnectionRefusedError(111, "Connection refused")')
+        self.assertEqual(done.stdout, "failed: [Errno 111] Connection refused\n")
+
+    def test_outside_a_step_errors_keep_their_traceback(self):
+        # The corner CLI imports setupkit (via jellyfin.py); its own errors stay loud.
+        code = "import corner.cli\nfrom corner import setupkit\nraise OSError('disk')"
+        env = {k: v for k, v in os.environ.items() if k != "CORNER_STEP"}
+        env["PYTHONPATH"] = str(REPO_ROOT / "cli")
+        done = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=30)
+        self.assertIn("Traceback", done.stderr)
+        self.assertEqual(done.stdout, "")
+
+    def test_long_arr_answers_are_parsed_whole(self):
+        body = "[" + ",".join('{"propertyName": "Path", "errorMessage": "msg %d", "attemptedValue": "%s"}' % (i, "x" * 200)
+                             for i in range(3)) + "]"
+        self.assertEqual(setupkit.plain(setupkit.HttpError(400, body)), "HTTP 400: msg 0; msg 1; msg 2")
+
+    def test_bugs_keep_their_traceback(self):
+        done = self.run_step("1 / 0")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("ZeroDivisionError", done.stderr)
+
+    def test_a_refused_key_fails_at_once(self):
+        def refuse():
+            raise setupkit.HttpError(401, "Unauthorized")
+        with self.assertRaises(SystemExit) as cm, redirect_stdout(io.StringIO()) as out:
+            setupkit.wait_until(refuse, "Sonarr", sleep=lambda s: self.fail("waited"))
+        self.assertEqual(cm.exception.code, 1)
+        self.assertIn("refused corner's API key", out.getvalue())
+
+    def test_not_up_yet_is_waited_for(self):
+        calls = []
+        def later():
+            calls.append(1)
+            if len(calls) < 3:
+                raise setupkit.HttpError(503, "starting")
+            return True
+        self.assertTrue(setupkit.wait_until(later, "Sonarr", sleep=lambda s: None))
+        self.assertEqual(len(calls), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

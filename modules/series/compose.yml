@@ -1,0 +1,27 @@
+services:
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:4.0.20.3014-ls10
+    profiles: ["series"]
+    restart: unless-stopped
+    environment:
+      PUID: ${CORNER_UID}
+      PGID: ${CORNER_GID}
+      TZ: ${CORNER_TZ}
+      # Sonarr reads these over its config.xml, so corner always knows the key.
+      SONARR__AUTH__APIKEY: ${CORNER_SERIES__API_KEY:?run corner up, which makes the Sonarr API key}
+      # A login for visitors from outside the home network; none needed on it.
+      SONARR__AUTH__METHOD: Forms
+      SONARR__AUTH__REQUIRED: DisabledForLocalAddresses
+    volumes:
+      - ${CORNER_DATA}/apps/series:/config
+      # The whole media folder at the same path Jellyfin sees it, so no path
+      # mapping, and downloads (T-025) can be hard-linked into tv/.
+      - ${CORNER_CORE__MEDIA_DIR}:/data/media
+    ports:
+      - "${CORNER_SERIES__PORT}:8989"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8989/ping"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3

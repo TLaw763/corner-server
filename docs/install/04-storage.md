@@ -30,3 +30,5 @@ Then, on the laptop: Files → **Other Locations** → *Connect to Server*: `smb
 What the share allows: only members of the `sambashare` group (the setup adds `enigmic`), each with their own Samba password, SMB2 or newer, no guests, no NetBIOS. Files copied in belong to `enigmic`, so the apps (which run as the same user) can read and move them.
 
 To remove it: `ssh -t brook sudo apt purge samba`, then delete the `corner: Samba (LAN)` rules with `ssh -t brook sudo ufw status numbered` and `sudo ufw delete <number>`. The media files stay.
+
+Next: [05-series-movies](05-series-movies.md) to turn on Sonarr (and later Radarr).
