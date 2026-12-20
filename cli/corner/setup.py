@@ -12,7 +12,8 @@ settings), its own module's secrets from the install's .env
 (CORNER_<MODULE>__*), the secrets of the modules it lists in `uses` (only
 modules its module names in requires or optional, T-025), the Jellyfin API
 key corner keeps for the media modules (D-024) and nothing else from .env
-(no other module's secrets, no Kuma login); CORNER_MODULE and CORNER_STEP; and PYTHONPATH so it can
+(no other module's secrets, no Kuma login); CORNER_MODULE, CORNER_STEP
+and CORNER_PROJECT (the compose project); and PYTHONPATH so it can
 `from corner import setupkit`. An `interactive` step runs attached to the
 terminal so it can ask; others are captured and summarised. A
 `before_start` step runs before `docker compose up`, for files an app must
@@ -56,6 +57,7 @@ def step_env(site, module, step):
                 if k.startswith(prefixes) or k in SHARED_SECRETS})
     env["CORNER_MODULE"] = module.id
     env["CORNER_STEP"] = step["id"]
+    env["CORNER_PROJECT"] = site.compose_project   # containers are <project>-<service>-1
     env["PYTHONPATH"] = str(REPO_ROOT / "cli")
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     return env

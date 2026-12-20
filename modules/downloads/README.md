@@ -8,7 +8,7 @@ Needs `series`, `movies` or both (they provide `media-manager`), and sets up whi
 | Step | When | What it does |
 |---|---|---|
 | `qbit-password` | **before** the containers start | Writes corner's qBittorrent password (from `.env`) into qBittorrent's settings, as the PBKDF2 hash qBittorrent keeps. qBittorrent would otherwise make a random one on its first start and only print it in its log. Changes the file only when the password in it isn't corner's. |
-| `qbittorrent` | after | Downloads go to `/data/media/downloads`; categories **tv** → `downloads/tv` and **movies** → `downloads/movies`, the category picks the folder. Seeding stops at the limits below, then the torrent is stopped, not deleted. Queue sizes below. UPnP off. No sign-in from the home network. |
+| `qbittorrent` | after | Downloads go to `/data/media/downloads`; categories **tv** → `downloads/tv` and **movies** → `downloads/movies`, the category picks the folder. Seeding stops at the limits below, then the torrent is stopped, not deleted. Queue sizes below. UPnP off. No sign-in from the home network (`192.168.0.0/16`, `10.0.0.0/8`). |
 | `download-client` | after | In Sonarr and Radarr: qBittorrent as download client (category `tv` / `movies`), **remove completed** on, completed download handling on, imports as **hard links**. |
 | `prowlarr` | after | FlareSolverr as a proxy for indexers tagged `flaresolverr`; Sonarr and Radarr as apps with **Full Sync**, so every indexer in Prowlarr reaches them; then the indexers listed in `indexers` and `cloudflare_indexers` (D-027). |
 
@@ -51,6 +51,6 @@ cloudflare_indexers = ["Site Three"]   # behind Cloudflare: added too, reached t
 - **Public sites move domains.** If an indexer stops working, Prowlarr → Indexers → edit → Base URL (Prowlarr updates its definitions, but sometimes a mirror needs choosing).
 - **No VPN** (D-028): torrent traffic uses the home IP, as on Clarence. What's downloaded is the install owner's responsibility.
 - **qBittorrent locks out** an address after repeated failed sign-ins, for an hour; the `qbittorrent` step says so if it happens.
-- **If qBittorrent's password was changed in its page,** the `qbittorrent` step stops: `docker stop corner-qbittorrent-1`, then `corner up` (corner puts its own back while qBittorrent is stopped; qBittorrent writes its settings back on exit, so it must be stopped first).
+- **If qBittorrent's password was changed in its page,** `corner up` stops and says so: `docker stop corner-qbittorrent-1`, then `corner up`. corner puts its own back only while qBittorrent is stopped, because a running qBittorrent writes its own settings back over the file.
 - **Its own state:** `/srv/corner/apps/downloads/{qbittorrent,prowlarr}`, backed up with the rest of `apps/`. FlareSolverr keeps none.
 - **Images, pinned:** `lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls495`, `lscr.io/linuxserver/prowlarr:3.1.0.5799-ls173`, `ghcr.io/flaresolverr/flaresolverr:v3.5.2`. The apps' own updaters are not used.

@@ -211,7 +211,9 @@ def load_module(folder: Path) -> Module:
         else:
             named = set(lists["requires"]) | set(lists["optional"])
             for other in uses:
-                if other not in named:
+                if other == "core":   # its secrets (the Kuma login) are never handed to steps
+                    p.add(sw, "'uses' can't name core: steps get only the Jellyfin key from it")
+                elif other not in named:
                     p.add(sw, f"'uses' names '{other}', which isn't in requires or optional")
 
     detect = data.get("detect", [])

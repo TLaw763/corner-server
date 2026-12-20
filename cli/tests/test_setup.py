@@ -173,6 +173,13 @@ class SetupStepTests(TempTree):
             plan(site, [self.mods])
         self.assertIn("'uses' names 'a', which isn't in requires or optional", "\n".join(cm.exception.problems))
 
+    def test_uses_never_reaches_cores_secrets(self):
+        self.module("b", 'optional = ["core"]\n' + self.step("b", "one", "kit.done()", extra='uses = ["core"]'), compose=False)
+        site = load_site(self.site("[modules.b]\n"))
+        with self.assertRaises(CornerError) as cm:
+            plan(site, [self.mods])
+        self.assertIn("'uses' can't name core", "\n".join(cm.exception.problems))
+
     def test_before_start_steps_run_in_their_own_phase(self):
         self.module("a", self.step("a", "early", 'kit.done("early")', extra="before_start = true")
                     + self.step("a", "late", 'kit.done("late")'), compose=False)

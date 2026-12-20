@@ -256,6 +256,18 @@ class UpTests(UpBase):
         self.assertIn("x/early: can't write the config", cm.exception.problems[1])
         self.assertFalse([c for c in docker.calls if "up" in c[6:7]])   # no `docker compose up`
 
+    def test_a_skipped_before_start_step_holds_its_modules_later_steps(self):
+        from corner.setup import StepResult
+        later = []
+        def steps(site, ordered, say, before_start=False):
+            if before_start:
+                return [StepResult("core", "early", "skipped", "not yet")]
+            later.append([m.id for m in ordered])
+            return []
+        self.up(FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin")]]), run_steps=steps)
+        self.assertEqual(later, [[]])   # core's later steps didn't run
+        self.assertTrue(any("its other steps wait" in line for line in self.said))
+
     def test_pull_flag(self):
         docker = FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin")]])
         self.up(docker, pull=True)

@@ -133,9 +133,11 @@ def seeding_prefs(ratio, days, idle_hours, downloads, uploads, active, peer_port
         "upnp": False,                           # no router changes behind the owner's back
         "listen_port": peer_port,
         "random_port": False,
-        # Like Sonarr's DisabledForLocalAddresses: no sign-in on the home network.
+        # No sign-in from the home network. Not 172.16.0.0/12: Docker's own
+        # networks live there, and traffic Docker relays (IPv6, hairpin NAT)
+        # arrives from its gateway, so an outside visitor could skip the login.
         "bypass_auth_subnet_whitelist_enabled": True,
-        "bypass_auth_subnet_whitelist": "10.0.0.0/8\n172.16.0.0/12\n192.168.0.0/16",
+        "bypass_auth_subnet_whitelist": "10.0.0.0/8\n192.168.0.0/16",
     }
 
 

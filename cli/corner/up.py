@@ -228,10 +228,13 @@ def up(site, search_paths, *, pull=False, timeout=HEALTH_WAIT, runner=run, probe
     if problems:
         raise CornerError(problems)
     # Files some apps must find on their first start (T-025), before anything starts.
-    failed = [r for r in run_steps(site, ordered, say=say, before_start=True) if r.state == "failed"]
+    early = run_steps(site, ordered, say=say, before_start=True)
+    failed = [r for r in early if r.state == "failed"]
     if failed:
         raise CornerError(["setup before starting didn't finish, so nothing was started:"]
                           + [f"{r.module}/{r.step}: {r.message}" for r in failed])
+    # A skipped early step stops the rest of its module's steps, as within a phase.
+    held = {r.module for r in early if r.state != "done"}
 
     args = ["up", "-d", "--remove-orphans"] + (["--pull", "always"] if pull else [])
     say("$ " + " ".join(stack.cmd(*args)))
@@ -247,7 +250,9 @@ def up(site, search_paths, *, pull=False, timeout=HEALTH_WAIT, runner=run, probe
     if kuma.SERVICE in services:
         kuma.ensure(site, stack, say=say, run_node=kuma_node)   # T-033: no setup screens
     # Modules' own setup steps (T-024), now that their apps answer.
-    failed = [r for r in run_steps(site, ordered, say=say) if r.state == "failed"]
+    for mid in sorted(held):
+        say(f"setup {mid}: its other steps wait: a step before start didn't finish")
+    failed = [r for r in run_steps(site, [m for m in ordered if m.id not in held], say=say) if r.state == "failed"]
     if failed:
         raise CornerError(["the services are up, but setup didn't finish:"]
                           + [f"{r.module}/{r.step}: {r.message}" for r in failed]

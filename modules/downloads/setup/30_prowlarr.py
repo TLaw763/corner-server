@@ -93,17 +93,21 @@ if wanted or cloudflare:
             api("POST", "/indexer", definition, timeout=120)   # Prowlarr tries the site first
             added.append(definition["name"])
             kit.say(f"indexer {definition['name']} added" + (" (through FlareSolverr)" if through else ""))
-        except kit.HttpError as err:
+        except (kit.HttpError, OSError) as err:   # the site said no, or took too long
             missed.append(definition["name"])
             kit.say(f"indexer {definition['name']} not added: {kit.plain(err)}")
     for indexer in retag:
         indexer["tags"] = sorted(set(indexer.get("tags") or []) | {tag_id})
-        api("PUT", f"/indexer/{indexer['id']}", indexer)
-        kit.say(f"indexer {indexer['name']} now goes through FlareSolverr")
+        try:
+            api("PUT", f"/indexer/{indexer['id']}", indexer, timeout=120)   # tested again on save
+            kit.say(f"indexer {indexer['name']} now goes through FlareSolverr")
+        except (kit.HttpError, OSError) as err:
+            missed.append(indexer["name"])
+            kit.say(f"indexer {indexer['name']} not moved to FlareSolverr: {kit.plain(err)}")
     if problems:
         kit.fail("; ".join(problems))
 
 summary = f"Prowlarr ready: {' and '.join(synced) or 'no apps'} synced, {len(api('GET', '/indexer'))} indexers"
 if missed:
-    summary += f" ({', '.join(missed)} couldn't be reached: corner tries again at the next corner up)"
+    summary += f" ({', '.join(missed)} didn't answer: corner tries again at the next corner up)"
 kit.done(summary)

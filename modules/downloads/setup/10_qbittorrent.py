@@ -2,6 +2,7 @@
 changes only what differs from corner's settings, and leaves alone the
 categories and settings corner doesn't manage."""
 import json
+import os
 
 import downloadkit as dk
 from corner import setupkit as kit
@@ -17,8 +18,9 @@ def signed_in():
 
 
 if kit.wait_until(signed_in, "qBittorrent") == "refused":
-    kit.fail("qBittorrent refused corner's password (changed in qBittorrent's page?). "
-             "Stop it so corner can put its own back: docker stop corner-qbittorrent-1, then corner up")
+    container = f"{os.environ.get('CORNER_PROJECT', 'corner')}-qbittorrent-1"
+    kit.fail("qBittorrent refused corner's password (changed in its page?). corner puts its own back "
+             f"while qBittorrent is stopped: docker stop {container}, then corner up")
 
 try:
     ratio = float(kit.setting("seed_ratio") or "2.0")
