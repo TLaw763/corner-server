@@ -10,8 +10,8 @@
 
 ## First thing next session
 
-1. **PR #23 (T-024 D hub panels, `feat/T-024-hub-panels`):** check CI with `gh pr checks 23`. Once green and the owner says merge: `gh pr merge 23 --squash --delete-branch -R TLaw763/corner-server`, then `gh pr view 23` and record the SHA in `docs/tracker.md` (T-024 → done).
-2. **Hub rc.4 for brook (needs the owner's OK to tag):** after #23 is merged, `git tag v0.1.0-rc.4 <merged SHA> && git push origin v0.1.0-rc.4`, then watch the release run. The owner runs `docs/install/05-series-movies.md` step 5 (copy files, `hub_tag = "0.1.0-rc.4"`, `corner up`), then PR #23's manual checklist in the browser.
+1. **Hub rc.4 on brook (owner):** #23 merged 2026-12-20 as `dd626c1`; tag `v0.1.0-rc.4` pushed (release run 50626143583). Owner runs `docs/install/05-series-movies.md` step 5 (copy files, `hub_tag = "0.1.0-rc.4"`, `corner up`), then PR #23's manual checklist. Check afterwards (read-only): `ssh brook .local/bin/corner status`, then `docker inspect` that the hub runs `0.1.0-rc.4`. Record the result, and set T-024 to done.
+2. **Owner decisions:** "merge it and tag rc.4" (2026-12-20).
 3. **Next slice: T-025 `downloads`** (qBittorrent, Prowlarr, FlareSolverr, Seerr). It needs a slice plan in `docs/phases/` and the owner's OK first. Anime (T-026) follows it.
 4. **Kuma password (owner, still open):** change it in Kuma, then `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
 5. Still open: PR #11 sign-in checklist; theme editor + live mood switch in a real browser; T-018 any time; T-012 / T-029 when hardware allows; T-034 `reading` (Phase 2, D-026).
@@ -23,7 +23,7 @@
 **Shipped**
 - `6dc6193` handoff: #22 merged as `487fe5b`, series + movies verified on brook.
 - `b4dcc23` docs: D-026 `reading` module (Kavita for manga, manhwa, comics and ebooks; Phase 2; no automatic downloads), T-034; architecture, scope and roadmap updated.
-- PR #23 `feat/T-024-hub-panels` (**open**, head `29ff70a`): hub media core (`hub/src/core/media.ts`, `hub/src/app/media.tsx`), `/api/library/[kind]`, `/api/search`, `/api/img/jellyfin/[id]`, `/details/[type]/[id]`; `PanelProps.media` + `Panel.wide`; series and movies hub parts; keys into the hub through `core/compose.yml`; fake Jellyfin also stands in for Sonarr/Radarr; install 05 step 5.
+- PR #23 merged as `dd626c1` (head `29ff70a`, CI 5/5 green incl. core-up media checks against real Jellyfin/Sonarr/Radarr); tag `v0.1.0-rc.4`: hub media core (`hub/src/core/media.ts`, `hub/src/app/media.tsx`), `/api/library/[kind]`, `/api/search`, `/api/img/jellyfin/[id]`, `/details/[type]/[id]`; `PanelProps.media` + `Panel.wide`; series and movies hub parts; keys into the hub through `core/compose.yml`; fake Jellyfin also stands in for Sonarr/Radarr; install 05 step 5.
 
 **Verified**
 - On brook, read-only: 6 services healthy; Sonarr and Radarr root folders, Jellyfin connections and HD-1080p without Remux; Jellyfin libraries Shows `/data/media/tv` and Movies `/data/media/movies`. API shapes: Sonarr 4.0.20 lookup has `tmdbId`, and `term=tmdb:<id>` works; Radarr 7.0.3 `movie/lookup/tmdb` → 200; Jellyfin `/Items?userId=` → 200.
