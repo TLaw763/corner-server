@@ -224,7 +224,7 @@ python3 -I scripts/ci-check-downloads.py "$data/.env" "$qbit_port" "$prowlarr_po
 check "second corner up: Seerr set up" grep -q "setup downloads/seerr: Seerr ready: requests go to Sonarr and Radarr; 2 users" <<<"$up2_out"
 check "second corner up: ci-kid imported, requests wait for an admin" grep -q "Seerr user ci-kid (requests wait for an admin)" <<<"$up2_out"
 up3_out=$(cli/bin/corner up --site "$data/site.toml" --timeout 120) || { echo "$up3_out"; fail=1; }
-check "third corner up: Seerr unchanged" bash -c 'grep -q "setup downloads/seerr: Seerr ready" <<<"$1" && ! grep -qE "^  (Seerr (links|uses|sends|user|.s )|new Seerr)" <<<"$1"' _ "$up3_out"
+check "third corner up: Seerr unchanged" bash -c 'grep -q "setup downloads/seerr: Seerr ready" <<<"$1" && ! grep -qE "^  (Seerr(.s | links| uses| sends| user)|new Seerr)" <<<"$1"' _ "$up3_out"
 python3 -I scripts/ci-check-seerr.py "$data/.env" "$seerr_port" "$sonarr_port" "$radarr_port" || fail=1
 
 echo "== series and movies in the hub (T-024 D)"

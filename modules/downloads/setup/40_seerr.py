@@ -38,12 +38,16 @@ if kit.wait_until(has_owner, "Seerr") == "no owner":
     kit.skip("Seerr needs its owner account first: run once `corner logins set seerr` "
              "(a Jellyfin admin login), then corner up")
 
+# corner's Jellyfin key tells Jellyfin's admins apart (D-030): without it they
+# would be imported as ordinary users, and admin is only set at import.
+jf_base, jf_key = kit.jellyfin()   # skips with the `corner logins set jellyfin` hint
+
 public = api("GET", "/settings/public")
 first_run = not public.get("initialized")
 
 # Jellyfin: where to send people to watch, and which libraries count.
 jellyfin = api("GET", "/settings/jellyfin")
-web = f"http://{os.environ.get('CORNER_HOSTNAME', 'localhost')}.local:{kit.setting('jellyfin_port', 'core') or 8096}"
+web = f"http://{os.environ.get('CORNER_HOSTNAME', 'localhost')}.local:{jf_base.rsplit(':', 1)[1]}"
 if not jellyfin.get("externalHostname"):
     api("POST", "/settings/jellyfin", {"externalHostname": web})
     kit.say(f"Seerr links to Jellyfin at {web}")
@@ -86,13 +90,9 @@ if first_run:
     kit.say("new Seerr users may request; their requests wait for an admin")
 
 # Every Jellyfin user, imported; Jellyfin admins become Seerr admins.
-jf_admins = set()
-jf = kit.setting("jellyfin_api_key", "core")
-if jf:
-    jf_base = kit.local_url(kit.setting("jellyfin_port", "core") or 8096)
-    for user in kit.request("GET", f"{jf_base}/Users", headers=kit.jellyfin_headers(jf)):
-        if (user.get("Policy") or {}).get("IsAdministrator"):
-            jf_admins.add(user["Id"].replace("-", "").lower())
+jf_admins = {user["Id"].replace("-", "").lower()
+             for user in kit.request("GET", f"{jf_base}/Users", headers=kit.jellyfin_headers(jf_key))
+             if (user.get("Policy") or {}).get("IsAdministrator")}
 seerr_users = api("GET", "/user?take=1000").get("results", [])
 missing = dk.users_to_import(api("GET", "/settings/jellyfin/users"), seerr_users)
 if missing:
