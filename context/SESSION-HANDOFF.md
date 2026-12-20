@@ -10,8 +10,8 @@
 
 ## First thing next session
 
-1. **Owner (or assistant with the owner's go): hub rc.8 on brook.** `ssh brook 'sed -i "s/^hub_tag = .*/hub_tag = \"0.1.0-rc.8\"/" /srv/corner/site.toml'`, then `ssh brook .local/bin/corner up`. It worked when `hub` is healthy and `docker ps` shows `corner-hub:0.1.0-rc.8`. Then the owner runs PR #29's 5-step checklist (Home opens in the middle of the dock; Continue watching with Resume; Next up; Recently added, Downloading now, Your requests; phone width). Record results on T-035; it's then done.
-2. **Assistant: check that 1337x got into Prowlarr** (it timed out on 2026-12-20; `corner up` retries) and that EZTV reached Sonarr's indexer list.
+1. **Owner: PR #29's 5-step checklist on brook** (rc.8 is on brook since 2026-12-20, hub healthy): Home opens in the middle of the dock; Continue watching with Resume; Next up; Recently added, Downloading now, Your requests; phone width. Record results on T-035; it's then done.
+2. **1337x** still times out through FlareSolverr (2026-12-20, twice); `corner up` retries. If it keeps failing, drop it from `cloudflare_indexers` (EZTV now reaches Sonarr: verified).
 3. **T-036, indexer picker in the hub** (owner: "do the hub checkboxes later"): slice plan first. Also show requests still searching on the Downloads view.
 4. **Then T-026** (`anime` + `jellyfin-theme`); "New for you" on Home is a later item (left out of D-031).
 5. **Kuma password (owner, still open):** change it in Kuma, then run `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
@@ -29,7 +29,8 @@
 **Shipped**
 - brook: install 06 steps 6–7 (Seerr ready, hub rc.7); Clarence's 7 public indexers in brook's `site.toml` (6 added; 1337x timed out). Old file: `/srv/corner/site.toml.bak-2026-12-20`.
 - D-027 amended (hub checkbox picker later, T-036); D-031 accepted (Home: A).
-- T-035 Home, #29 merged `f48b844`, tag `v0.1.0-rc.8`, release run 50672782472 green, image public (manifest 200).
+- T-035 Home, #29 merged `f48b844`, tag `v0.1.0-rc.8`, release run 50672782472 green, image public (manifest 200); rc.8 on brook (owner: "yes, put rc.8 on brook and run corner up").
+- brook read-only after rc.8: hub `corner-hub:0.1.0-rc.8` healthy; real Seerr's `GET /request?requestedBy=` lists the owner's 2 requests and none for an unknown user; EZTV reached Sonarr.
 
 **Verified**
 - brook (read-only): hub rc.7 healthy, `corner logins seerr --check` OK, `SEERR_API_KEY` present; both requests reached Radarr/Sonarr and download (Your Name. 1080p, Ted Lasso 22 episodes).
@@ -37,7 +38,7 @@
 - #29: Vitest 237/237, Python 196 OK, smoke 182/182, plugin proxy OK, CI 5/5 on `d6325fb`; real Jellyfin 10.11.11 in Podman (Resume/NextUp/Latest shapes, built hub's Home filled); screenshots 1280/390 px in the clarence theme; `/code-review`: 5 findings, 4 fixed in `d6325fb` (movies-only Jellyfin errors, Seerr FAILED/COMPLETED, Downloading now problems, null panels only dropped on Home), 1 checked and unchanged (`requestedBy` is in Seerr v3.5.2's spec).
 
 **Not verified**
-- rc.8 on brook; "Your requests" against a real Seerr (fake only); #28 step 3 (no non-admin Jellyfin user on brook).
+- #29 checklist on brook (owner); #28 step 3 (no non-admin Jellyfin user on brook).
 
 **Owner decisions**
 - "yes, copy the files and run corner up"; "Add Clarence's indexers to brook now, and do the hub checkboxes later"; "yes, mark T-025 done and start the home view plan"; "approve the plan with downloads and requests on Home"; "merge it and tag rc.8".
