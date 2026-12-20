@@ -12,6 +12,13 @@ Turn it on: [install 05](../../docs/install/05-series-movies.md).
 
 Steps leave alone what you change by hand: other root folders, profiles, formats and connections. The x264 score and Remux are set only while the profile has no x264 score yet (missing or 0), so if you change the score or turn Remux back on, it stays that way. If you delete corner's root folder, format or `Jellyfin` connection, the next `corner up` puts it back (deleting the format also turns Remux off again). If you rename `HD-1080p`, the `radarr` step stops with a message.
 
+## In the hub (T-024 D)
+**Movies** in the dock, for anyone signed in, with two panels the hub draws (`hub/index.tsx`; the hub holds the keys):
+- **Find a movie**: Radarr's lookup; results already in your library are marked, and each opens `/details/movie/<TMDB id>`. No Add button yet: requests come with the `downloads` module (D-025).
+- **Movies**: your Jellyfin Movies library as posters, with Jellyfin applying your account's access. A poster opens its details page, with **Play in Jellyfin**.
+
+The hub gets Radarr's key and corner's Jellyfin key from the install's `.env` when `corner up` starts it. Until `corner logins set jellyfin` has run, the panel says so.
+
 ## Settings (`[modules.movies]` in site.toml)
 | Key | Default | |
 |---|---|---|

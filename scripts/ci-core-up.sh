@@ -185,6 +185,20 @@ check "corner up made the movies folder, as this user" test "$(stat -c %u "$tmp/
 check "second corner up: Jellyfin part done" grep -q "setup movies/jellyfin: Jellyfin: 'Movies' library" <<<"$up2_out"
 python3 -I scripts/ci-check-arr.py movies "$data/.env" "$radarr_port" "$jellyfin_port" || fail=1
 
+echo "== series and movies in the hub (T-024 D)"
+# The second corner up gave the hub its Jellyfin key (made in between), so
+# these go hub → jellyfin / sonarr / radarr by service name with real keys.
+check "the Shows library answers (empty)" grep -q '"kind":"series","items":\[\]' <<<"$(curl -s -b "$jar" "$hub/api/library/series")"
+check "the Movies library answers (empty)" grep -q '"kind":"movies","items":\[\]' <<<"$(curl -s -b "$jar" "$hub/api/library/movies")"
+series_page=$(curl -s -b "$jar" "$hub/?m=series")
+check "the Series panel: an empty library and a search box" bash -c 'grep -q "data-testid=\"library-empty\"" <<<"$1" && grep -q "data-testid=\"search-series\"" <<<"$1"' _ "$series_page"
+# A lookup needs Sonarr's and Radarr's metadata servers; a refused key would
+# say "no working … key" whatever the internet does.
+search_out=$(curl -s -b "$jar" "$hub/api/search?q=severance")
+check "search reaches Sonarr and Radarr with their keys" bash -c 'grep -q "\"q\":\"severance\"" <<<"$1" && ! grep -q "no working" <<<"$1"' _ "$search_out"
+hub_json=$(docker compose -p "$project" exec -T hub cat /data/hub.json)
+check "no key is in hub.json" bash -c 'for v in CORNER_CORE__JELLYFIN_API_KEY CORNER_SERIES__API_KEY CORNER_MOVIES__API_KEY; do k=$(sed -n "s/^$v='"'"'\(.*\)'"'"'$/\1/p" "$1"); [ -n "$k" ] && ! grep -qF "$k" <<<"$2" || exit 1; done' _ "$data/.env" "$hub_json"
+
 echo "== corner down"
 cli/bin/corner down --site "$data/site.toml" >/dev/null
 check "no container left in the project" test -z "$(docker ps -aq --filter "label=com.docker.compose.project=$project")"

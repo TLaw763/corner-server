@@ -12,6 +12,13 @@ Turn it on: [install 05](../../docs/install/05-series-movies.md).
 
 Steps leave alone what you change by hand: other root folders, profiles, formats and connections, and the x264 score once you've changed it from what corner set (only a missing or 0 score is set). If you delete corner's root folder, format or `Jellyfin` connection, the next `corner up` puts it back. If you rename `HD-1080p`, the `sonarr` step stops with a message.
 
+## In the hub (T-024 D)
+**Series** in the dock, for anyone signed in, with two panels the hub draws (`hub/index.tsx`; the hub holds the keys):
+- **Find a show**: Sonarr's lookup; results already in your library are marked, and each opens `/details/tv/<TMDB id>`. No Add button yet: requests come with the `downloads` module (D-025).
+- **Shows**: your Jellyfin Shows library as posters, with Jellyfin applying your account's access. A poster opens its details page, with **Play in Jellyfin**.
+
+The hub gets Sonarr's key and corner's Jellyfin key from the install's `.env` when `corner up` starts it. Until `corner logins set jellyfin` has run, the panel says so.
+
 ## Settings (`[modules.series]` in site.toml)
 | Key | Default | |
 |---|---|---|

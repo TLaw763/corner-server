@@ -22,6 +22,11 @@ services:
     environment:
       JELLYFIN_URL: http://jellyfin:8096
       TZ: ${CORNER_TZ}
+      # Keys for the series and movies panels (T-024), from the install's .env;
+      # empty until made, and the panels say so. Never in hub.json.
+      JELLYFIN_API_KEY: ${CORNER_CORE__JELLYFIN_API_KEY:-}
+      SONARR_API_KEY: ${CORNER_SERIES__API_KEY:-}
+      RADARR_API_KEY: ${CORNER_MOVIES__API_KEY:-}
     volumes:
       - ${CORNER_RENDERED}/hub:/data:ro
       # The hub's database and session key; its only writable folder (T-017, T-022).

@@ -2,14 +2,15 @@ import { redirect } from "next/navigation";
 import { hubState } from "../core/hub";
 import { currentUser } from "../core/session";
 import { buildDock, pickItem, type DeckPanel } from "../core/deck";
-import type { Settings } from "../core/module";
+import type { MediaViews, Settings } from "../core/module";
 import { PluginFrame } from "./frame";
+import { jellyfinWeb, mediaViews } from "./media";
 import { TopBar } from "./topbar";
 
 /** One panel failing must not take the page down; it shows a small notice instead. */
-async function renderPanel(item: DeckPanel & { kind: "builtin" }, settings: Settings, site: { name: string }) {
+async function renderPanel(item: DeckPanel & { kind: "builtin" }, settings: Settings, site: { name: string }, media: MediaViews) {
   try {
-    return await item.panel.render({ settings, site });
+    return await item.panel.render({ settings, site, media });
   } catch (err) {
     console.error(`panel ${item.meta.id}/${item.panel.id} failed:`, err);
     return <p className="notice" data-testid="panel-error">This panel couldn&apos;t load.</p>;
@@ -19,7 +20,7 @@ async function renderPanel(item: DeckPanel & { kind: "builtin" }, settings: Sett
 // hub.json can change at any time (`corner render`), so never prerender.
 export const dynamic = "force-dynamic";
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ m?: string | string[] }> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<{ m?: string | string[]; q?: string | string[] }> }) {
   const user = await currentUser();
   if (!user) redirect("/login");
   const state = hubState();
@@ -38,7 +39,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
   }
   const { config, active, services, missing } = state;
   const dock = buildDock(config, active, services);
-  const current = pickItem(dock, (await searchParams).m);
+  const params = await searchParams;
+  const current = pickItem(dock, params.m);
+  const query = (Array.isArray(params.q) ? params.q[0] : params.q) ?? "";
+  // Lazy: nothing calls Jellyfin or the *arrs unless a panel asks.
+  const media = mediaViews({ user, module: current?.id ?? "", query, web: await jellyfinWeb(config) });
   return (
     <div className="shell">
       <TopBar siteName={config.site.name} user={user} current="home" />
@@ -70,9 +75,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
                     <PluginFrame src={`/m/${encodeURIComponent(item.meta.id)}${item.panel.path}`} title={item.panel.title} />
                   </article>
                 ) : (
-                  <article className="panel" key={`${item.meta.id}/${item.panel.id}`} data-module={item.meta.id}>
+                  <article className={item.panel.wide ? "panel panel-wide" : "panel"} key={`${item.meta.id}/${item.panel.id}`}
+                           data-module={item.meta.id} data-panel={item.panel.id}>
                     <h2>{item.panel.title}</h2>
-                    {await renderPanel(item, item.meta.settings, config.site)}
+                    {await renderPanel(item, item.meta.settings, config.site, media)}
                   </article>
                 ),
               ),
