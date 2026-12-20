@@ -332,6 +332,8 @@ check "no Seerr key: details say what to run, and no button" bash -c 'grep -q "d
 check "… search still works, without statuses or buttons" bash -c 'grep -q "Pluribus" <<<"$1" && ! grep -qE "request-(button|seasons)|data-status" <<<"$1"' _ "$(body '/?m=series&q=s')"
 keys=no start "$tmp/dl/hub/hub.json"
 check "no keys: Downloads says which key is missing" grep -q 'no working Sonarr key' <<<"$(body '/?m=downloads')"
+nokeys_home=$(body /)
+check "no keys: Home says what's wrong once, and Downloading now says which key" bash -c '[[ $(grep -o "corner logins set jellyfin" <<<"${1%%"<script>(self.__next_f"*}" | wc -l) == 1 ]] && grep -q "no working Sonarr key" <<<"$1" && ! grep -q "data-testid=\"home-empty\"" <<<"$1"' _ "$nokeys_home"
 start "$tmp/two-modules/hub/hub.json"
 
 echo "== Jellyfin's wizard not done"

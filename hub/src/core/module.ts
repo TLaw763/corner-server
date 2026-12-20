@@ -57,8 +57,8 @@ export interface Panel {
   /** Take the deck's whole width (a poster grid), not one column. */
   wide?: boolean;
   /**
-   * A React server component. A panel whose render answers null is left out
-   * of the page (Home drops its empty sections this way).
+   * A React server component. On Home, a section whose render answers null
+   * is left out (it has nothing to show); elsewhere a panel always shows.
    */
   render: (props: PanelProps) => ReactNode | Promise<ReactNode>;
 }

@@ -14,7 +14,7 @@ import { KIND_OF, MediaError, MEDIA_TIMEOUT_MS, type MediaEnv, type MediaKind, t
 
 // ---------- statuses ----------
 
-export type StatusKind = "available" | "partly" | "downloading" | "requested" | "waiting" | "declined";
+export type StatusKind = "available" | "partly" | "downloading" | "requested" | "waiting" | "declined" | "failed";
 export interface MediaStatus {
   kind: StatusKind;
   label: string;
@@ -24,8 +24,8 @@ export interface MediaStatus {
 
 /** Seerr's media status numbers (server/constants/media). */
 export const SEERR = { PENDING: 2, PROCESSING: 3, PARTLY: 4, AVAILABLE: 5 } as const;
-/** Seerr's request status numbers. */
-export const REQUEST = { PENDING: 1, APPROVED: 2, DECLINED: 3 } as const;
+/** Seerr's request status numbers (MediaRequestStatus in Seerr v3.5.2). */
+export const REQUEST = { PENDING: 1, APPROVED: 2, DECLINED: 3, FAILED: 4, COMPLETED: 5 } as const;
 const SEERR_ADMIN = 2;
 
 /**
@@ -291,7 +291,11 @@ export function seasonsLabel(numbers: number[]): string | null {
 export function myRequestStatus(requestStatus: number | null, mediaStatus: number | null, percent: number | null | undefined): MediaStatus {
   if (requestStatus === REQUEST.PENDING) return { kind: "waiting", label: "Waiting for approval" };
   if (requestStatus === REQUEST.DECLINED) return { kind: "declined", label: "Not approved" };
-  return statusFrom(mediaStatus, percent) ?? { kind: "requested", label: "Requested" };
+  // Seerr couldn't hand it to Sonarr or Radarr: an admin can retry it in Seerr.
+  if (requestStatus === REQUEST.FAILED) return { kind: "failed", label: "Didn't go through" };
+  const status = statusFrom(mediaStatus, percent);
+  if (status) return status;
+  return requestStatus === REQUEST.COMPLETED ? { kind: "available", label: "Available" } : { kind: "requested", label: "Requested" };
 }
 
 /**

@@ -109,6 +109,11 @@ describe("homeData", () => {
     await expect(homeData(fakeEnv(routes, "").env, "u1", ["series"])).rejects.toBeInstanceOf(MediaError);
   });
 
+  it("movies only: Jellyfin down still says so (Next up isn't asked, so it can't count as an answer)", async () => {
+    await expect(homeData(fakeEnv({}).env, "u1", ["movies"])).rejects.toMatchObject({ code: "unreachable" });
+    await expect(homeData(fakeEnv(routes, "").env, "u1", ["movies"])).rejects.toMatchObject({ code: "no_key" });
+  });
+
   it("cards still show when the shows' lookup fails, linking to Jellyfin instead", async () => {
     const { env } = fakeEnv({ ...routes, "/Items": () => new Response("", { status: 500 }) });
     const data = await homeData(env, "u1", ["series"]);

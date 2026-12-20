@@ -253,5 +253,5 @@ p.request-outcome:not(.notice) { color: var(--corner-accent); font-weight: 600; 
 .home-play { justify-self: start; padding: .3rem .6rem; font-size: .85rem; }
 .home-more { margin: .6rem 0 0; }
 .home-requests li { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
-.status-declined { border-color: var(--corner-warn); }
+.status-declined, .status-failed { border-color: var(--corner-warn); }
 @media (max-width: 40rem) { .home-row { grid-auto-columns: 7rem; } }

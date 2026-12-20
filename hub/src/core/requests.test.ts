@@ -253,6 +253,9 @@ describe("the person's own requests (Home, T-035)", () => {
     expect(myRequestStatus(2, 3, 40)).toEqual({ kind: "downloading", label: "Downloading 40%", percent: 40 });
     expect(myRequestStatus(2, 5, null).kind).toBe("available");
     expect(myRequestStatus(2, null, null)).toEqual({ kind: "requested", label: "Requested" });
+    // Seerr couldn't hand it on (FAILED 4); COMPLETED 5 with no media status left.
+    expect(myRequestStatus(4, 2, null)).toEqual({ kind: "failed", label: "Didn't go through" });
+    expect(myRequestStatus(5, null, null).kind).toBe("available");
   });
 
   it("finds the person in Seerr without making them", async () => {

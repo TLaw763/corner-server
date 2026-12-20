@@ -149,19 +149,22 @@ const COMMON = {
 export async function homeData(env: MediaEnv, userId: string, kinds: MediaKind[]): Promise<HomeData> {
   const types = [kinds.includes("movies") ? "Movie" : null, kinds.includes("series") ? "Episode" : null].filter(Boolean).join(",");
   if (!types) return { resume: [], nextUp: [], latest: [] };
+  const series = kinds.includes("series");
   const calls = await Promise.allSettled([
     jellyfinGet(env, "/UserItems/Resume", { ...COMMON, userId, mediaTypes: "Video", includeItemTypes: types }),
-    kinds.includes("series")
+    // Next up is for shows only: with series off it isn't asked at all.
+    series
       ? jellyfinGet(env, "/Shows/NextUp", { ...COMMON, userId, enableResumable: "false", enableRewatching: "false" })
-      : Promise.resolve([]),
+      : null,
     jellyfinGet(env, "/Items/Latest", { ...COMMON, userId, includeItemTypes: types, groupItems: "true" }),
   ]);
-  if (calls.every((c) => c.status === "rejected")) throw (calls[0] as PromiseRejectedResult).reason;
+  const asked = calls.filter((_, i) => i !== 1 || series);
+  if (asked.every((c) => c.status === "rejected")) throw (asked[0] as PromiseRejectedResult).reason;
   const [resume, nextUp, latest] = calls.map((c) => (c.status === "fulfilled" ? list(c.value) : []));
 
   // Episodes and seasons don't carry their show's TMDB id: ask for the shows once.
   const shows = new Set<string>();
-  for (const item of kinds.includes("series") ? [...resume, ...nextUp, ...latest] : []) {
+  for (const item of series ? [...resume, ...nextUp, ...latest] : []) {
     const s = jfId(item.SeriesId);
     if (s && (item.Type === "Episode" || item.Type === "Season")) shows.add(s);
   }

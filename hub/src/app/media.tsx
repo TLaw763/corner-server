@@ -286,13 +286,15 @@ export async function homeRow(load: () => Promise<HomeData>, list: HomeList, web
   );
 }
 
-/** Home: the first few downloads and a link to the Downloads view; null when nothing downloads. */
+/** Home: the first few downloads and a link to the Downloads view; null when nothing downloads and nothing is wrong. */
 export async function downloadsNow(load: () => Promise<Activity>): Promise<React.ReactNode | null> {
   const a = await load();
-  if (!a.downloading.length) return null;
+  const problems = a.problems.map((p) => <p key={p} className="notice" data-testid="media-error">{p}</p>);
+  if (!a.downloading.length) return problems.length ? <>{problems}</> : null;
   const shown = a.downloading.slice(0, HOME_DOWNLOADS);
   return (
     <>
+      {problems}
       <ul className="downloads" data-testid="home-downloads">
         {shown.map((d) => (
           <li key={d.key} className={`download download-${d.state}`} data-state={d.state}>

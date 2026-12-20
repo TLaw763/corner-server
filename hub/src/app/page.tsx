@@ -52,8 +52,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
     requests: on.includes("downloads"), kinds: kindsOn(on),
     outcome: (Array.isArray(params.req) ? params.req[0] : params.req) ?? "",
   });
-  // Rendered before the page so that a panel answering null (an empty Home
-  // section) is left out, heading and all.
+  // Rendered before the page so that on Home a section answering null (it
+  // has nothing to show) is left out, heading and all. Elsewhere a panel
+  // always shows, as before.
   const rendered = current
     ? await Promise.all(
         current.panels.map(async (item) => {
@@ -67,7 +68,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
             );
           }
           const content = await renderPanel(item, item.meta.settings, config.site, media);
-          if (content === null || content === undefined) return null;
+          if ((content === null || content === undefined) && current.id === HOME_ID) return null;
           return (
             <article className={item.panel.wide ? "panel panel-wide" : "panel"} key={key}
                      data-module={item.meta.id} data-panel={item.panel.id}>
