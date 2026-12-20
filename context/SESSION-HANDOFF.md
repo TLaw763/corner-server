@@ -10,7 +10,7 @@
 
 ## First thing next session
 
-1. **Hub rc.4 on brook (owner):** #23 merged 2026-12-20 as `dd626c1`; tag `v0.1.0-rc.4` pushed (release run 50626143583). Owner runs `docs/install/05-series-movies.md` step 5 (copy files, `hub_tag = "0.1.0-rc.4"`, `corner up`), then PR #23's manual checklist. Check afterwards (read-only): `ssh brook .local/bin/corner status`, then `docker inspect` that the hub runs `0.1.0-rc.4`. Record the result, and set T-024 to done.
+1. **Hub rc.4 on brook: done and verified 2026-12-20.** #23 `dd626c1`, tag `v0.1.0-rc.4` (release run 50626143583 green). The owner ran install 05 step 5. Checked read-only on brook: hub `corner-hub:0.1.0-rc.4` healthy, health lists `movies` and `series`; all three keys set in the hub's env and none in `hub.json`; from inside the hub, Sonarr lookup 200 (Severance, tmdb 95396), Radarr `lookup/tmdb` 200 (Dune), Jellyfin `/Items?userId=` 200 (empty library); `/api/library/series` without a session → 401. **Still open:** the owner's browser checklist in PR #23, then T-024 → done.
 2. **Owner decisions:** "merge it and tag rc.4" (2026-12-20).
 3. **Next slice: T-025 `downloads`** (qBittorrent, Prowlarr, FlareSolverr, Seerr). It needs a slice plan in `docs/phases/` and the owner's OK first. Anime (T-026) follows it.
 4. **Kuma password (owner, still open):** change it in Kuma, then `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
