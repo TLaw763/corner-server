@@ -58,3 +58,6 @@ Format: **symptom** → cause → fix or how to avoid. Add the date and versions
 ## Local hub runs (2026-12-20, T-035)
 - **The standalone hub renames its process to `next-server (v16.x)`**, so `pgrep -f server.js` or grepping `ps` for `server.js` finds nothing while the hub still holds its port. Find it by port (`ss -ltnp | grep 3181`), then stop its process group (`kill -- -<pgid>`) and check the port is free.
 - **Jellyfin in Podman answers on `127.0.0.1`, not `localhost`**: curl to `localhost:<port>` got a reset (IPv6 first). Fedora's ffmpeg has no libx264; make test videos with `-c:v libvpx-vp9` (or `mpeg4`). Jellyfin has a minimum length for resuming (`MinResumeDurationSeconds`, 300 s by default), so the T-035 test videos were 400 s long.
+
+## Jellyfin and first media (2026-12-20, T-037)
+- **A Jellyfin library created while its folder is empty logs "inaccessible or empty, skipping" and then ignores `POST /Library/Media/Updated`** (Radarr/Sonarr's "update library"): Radarr got 204 but Jellyfin added nothing and logged nothing. A full scan (`POST /Library/Refresh`, or the 12-hourly scheduled task) picked the files up. Not yet reproduced on a fresh container (T-037).
