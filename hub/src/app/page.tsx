@@ -22,7 +22,7 @@ async function renderPanel(item: DeckPanel & { kind: "builtin" }, settings: Sett
 // hub.json can change at any time (`corner render`), so never prerender.
 export const dynamic = "force-dynamic";
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ m?: string | string[]; q?: string | string[] }> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<{ m?: string | string[]; q?: string | string[]; req?: string | string[] }> }) {
   const user = await currentUser();
   if (!user) redirect("/login");
   const state = hubState();
@@ -49,6 +49,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
   const media = mediaViews({
     user, module: current?.id ?? "", query, web: await jellyfinWeb(config),
     requests: on.includes("downloads"), kinds: kindsOn(on),
+    outcome: (Array.isArray(params.req) ? params.req[0] : params.req) ?? "",
   });
   return (
     <div className="shell">

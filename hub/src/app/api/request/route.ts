@@ -4,8 +4,10 @@
  * it waits for an admin). From the hub's own pages only.
  *
  * Takes a plain form (the details page and search cards work without
- * JavaScript: answered with a 303 back to `back`, with ?req=<outcome>) or
- * JSON `{type, id, seasons?: number[] | "all"}` (answered with JSON).
+ * JavaScript: answered with a 303 back to `back`, with ?req=<outcome code>;
+ * the page turns the code into fixed words, so a link can't put text on
+ * it) or JSON `{type, id, seasons?: number[] | "all"}` (answered with JSON,
+ * including Seerr's own message when it refuses).
  */
 import { hubState } from "../../../core/hub";
 import { explain, KIND_OF, kindsOn, MediaError, mediaEnv, type MediaType } from "../../../core/media";
@@ -53,9 +55,9 @@ async function read(request: Request): Promise<Asked | null> {
   return { type, id: n, seasons: picked, back: typeof back === "string" ? safeNext(back) : fallback, form };
 }
 
-function backTo(path: string, outcome: Record<string, string>): Response {
+function backTo(path: string, outcome: string): Response {
   const url = new URL(path, "http://hub.invalid");
-  for (const [k, v] of Object.entries(outcome)) url.searchParams.set(k, v);
+  url.searchParams.set("req", outcome);
   return new Response(null, { status: 303, headers: { location: url.pathname + url.search, ...noStore } });
 }
 
@@ -73,17 +75,18 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const { status } = await requestMedia(mediaEnv(), user, asked.type, asked.id, asked.seasons);
     return asked.form
-      ? backTo(asked.back, { req: status.kind })
+      ? backTo(asked.back, status.kind)
       : Response.json({ ok: true, status }, { headers: noStore });
   } catch (err) {
     if (err instanceof RequestRefused) {
       return asked.form
-        ? backTo(asked.back, { req: "refused", why: err.message })
+        ? backTo(asked.back, err.code)
         : Response.json({ error: "refused", message: err.message }, { status: err.httpStatus >= 400 && err.httpStatus < 500 ? 409 : 502, headers: noStore });
     }
     const message = explain(err);
+    const notSetUp = err instanceof MediaError && err.code === "no_key";
     return asked.form
-      ? backTo(asked.back, { req: "error", why: message })
-      : Response.json({ error: "unavailable", message }, { status: err instanceof MediaError && err.code === "no_key" ? 503 : 502, headers: noStore });
+      ? backTo(asked.back, notSetUp ? "setup" : "unavailable")
+      : Response.json({ error: "unavailable", message }, { status: notSetUp ? 503 : 502, headers: noStore });
   }
 }

@@ -7,7 +7,7 @@ import type { User } from "../core/auth";
 import type { MediaViews } from "../core/module";
 import type { HubJson } from "../core/config";
 import { explain, library, mediaEnv, search, type MediaCard, type MediaEnv, type MediaKind } from "../core/media";
-import { activity, statusIndex, type Activity, type MediaStatus } from "../core/requests";
+import { activity, OUTCOMES, statusIndex, type Activity, type MediaStatus } from "../core/requests";
 
 const NOUN: Record<MediaKind, { one: string; many: string }> = {
   series: { one: "show", many: "shows" },
@@ -38,6 +38,17 @@ function Poster({ card }: { card: MediaCard }) {
     <img className="poster-img" src={card.poster} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
   ) : (
     <span className="poster-img poster-none" aria-hidden="true">{card.title.charAt(0).toUpperCase()}</span>
+  );
+}
+
+/** What became of a request, from the route's outcome code (?req=); fixed words only. */
+export function RequestOutcome({ code }: { code: string }) {
+  const outcome = Object.hasOwn(OUTCOMES, code) ? OUTCOMES[code] : null;
+  if (!outcome) return null;
+  return (
+    <p className={outcome.ok ? "request-outcome" : "notice request-outcome"} data-testid="request-outcome" data-outcome={code} role="status">
+      {outcome.text}
+    </p>
   );
 }
 
@@ -124,8 +135,10 @@ export async function LibraryGrid({ env, user, kind, web }: { env: MediaEnv; use
   );
 }
 
-export async function SearchBox({ env, user, kind, module, query, web, requests }: {
+export async function SearchBox({ env, user, kind, module, query, web, requests, outcome }: {
   env: MediaEnv; user: User; kind: MediaKind; module: string; query: string; web: string | null; requests: boolean;
+  /** ?req= after a Request from a search card. */
+  outcome: string;
 }) {
   const form = (
     <form method="get" action="/" className="search-form" role="search" data-testid={`search-${kind}`}>
@@ -151,6 +164,7 @@ export async function SearchBox({ env, user, kind, module, query, web, requests 
   return (
     <>
       {form}
+      {requests && <RequestOutcome code={outcome} />}
       {cards.length ? (
         <ul className="posters posters-small" data-testid="search-results">
           {cards.map((c) => (
@@ -218,8 +232,10 @@ export async function ArrivalsList({ load }: { load: () => Promise<Activity> }) 
 }
 
 /** The views a module's panels get, for this person and this page. */
-export function mediaViews({ user, module, query, web, requests, kinds, env = mediaEnv() }: {
+export function mediaViews({ user, module, query, web, requests, kinds, outcome = "", env = mediaEnv() }: {
   user: User; module: string; query: string; web: string | null;
+  /** ?req= after a Request from a search card (T-025). */
+  outcome?: string;
   /** The downloads module is on: requests through Seerr (T-025). */
   requests: boolean;
   /** The media kinds that are on (series, movies). */
@@ -231,7 +247,7 @@ export function mediaViews({ user, module, query, web, requests, kinds, env = me
   const load = () => (pending ??= activity(env, kinds, explain));
   return {
     library: async (kind) => <LibraryGrid env={env} user={user} kind={kind} web={web} />,
-    search: async (kind) => <SearchBox env={env} user={user} kind={kind} module={module} query={query} web={web} requests={requests} />,
+    search: async (kind) => <SearchBox env={env} user={user} kind={kind} module={module} query={query} web={web} requests={requests} outcome={outcome} />,
     downloads: async () => <DownloadsList load={load} />,
     arrivals: async () => <ArrivalsList load={load} />,
   };

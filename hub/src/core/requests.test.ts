@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { User } from "./auth";
 import { explain, MediaError, type MediaEnv } from "./media";
 import {
-  activity, arrivalFrom, downloadFrom, requestInfo, requestMedia, RequestRefused, seasonChoices, seerrUserId,
+  activity, arrivalFrom, downloadFrom, MEDIA_PAGE, OUTCOMES, requestInfo, requestMedia, RequestRefused, seasonChoices, seerrUserId,
   statusFrom, statusIndex, timeLeft,
 } from "./requests";
 
-type Call = { method: string; path: string; headers: Record<string, string>; body: unknown };
+type Call = { method: string; path: string; query: URLSearchParams; headers: Record<string, string>; body: unknown };
 type Route = (call: Call) => Response;
 
 function fakeEnv(routes: Record<string, Route>, seerrKey = "ek") {
@@ -16,6 +16,7 @@ function fakeEnv(routes: Record<string, Route>, seerrKey = "ek") {
     const call: Call = {
       method: init.method ?? "GET",
       path: `${url.host}${url.pathname}`,
+      query: url.searchParams,
       headers: init.headers as Record<string, string>,
       body: init.body ? JSON.parse(String(init.body)) : undefined,
     };
@@ -78,6 +79,26 @@ describe("seerrUserId", () => {
     expect(calls2.at(-1)?.body).toEqual({ permissions: 2 });
   });
 
+  it("never acts as another user when the import gives back someone else", async () => {
+    const { env, calls } = fakeEnv({
+      "GET seerr/api/v1/user": () => Response.json({ results: [] }),
+      "POST seerr/api/v1/user/import-from-jellyfin": () => Response.json([{ id: 4, jellyfinUserId: "someone-else" }], { status: 201 }),
+    });
+    const err = await seerrUserId(env, admin).catch((e) => e);
+    expect(err).toBeInstanceOf(RequestRefused);
+    expect(err.code).toBe("account");
+    expect(calls.some((c) => c.path.includes("permissions"))).toBe(false);
+  });
+
+  it("a failed admin promotion is an error, not a quiet ordinary user", async () => {
+    const { env } = fakeEnv({
+      "GET seerr/api/v1/user": () => Response.json({ results: [] }),
+      "POST seerr/api/v1/user/import-from-jellyfin": () => Response.json([{ id: 9, jellyfinUserId: admin.id }], { status: 201 }),
+      "POST seerr/api/v1/user/9/settings/permissions": () => Response.json({ message: "no" }, { status: 500 }),
+    });
+    await expect(seerrUserId(env, admin)).rejects.toMatchObject({ code: "bad_response", service: "Seerr" });
+  });
+
   it("without a key, or before Seerr's owner account, says to set it up", async () => {
     await expect(seerrUserId(fakeEnv({}, "").env, admin)).rejects.toMatchObject({ code: "no_key", service: "Seerr" });
     const err = await seerrUserId(fakeEnv({ "GET seerr/api/v1/user": () => new Response("", { status: 403 }) }).env, admin).catch((e) => e);
@@ -106,10 +127,12 @@ describe("requestMedia", () => {
       "GET seerr/api/v1/user": users,
       "POST seerr/api/v1/request": () => Response.json({ message: "Request for this media already exists." }, { status: 409 }),
     });
-    await expect(requestMedia(env, admin, "tv", 95396, [])).rejects.toThrow("Pick at least one season.");
+    await expect(requestMedia(env, admin, "tv", 95396, [])).rejects.toMatchObject({ code: "seasons" });
     const err = await requestMedia(env, admin, "movie", 438631).catch((e) => e);
     expect(err).toBeInstanceOf(RequestRefused);
     expect(err.message).toBe("Request for this media already exists.");
+    expect(err.code).toBe("exists");
+    expect(OUTCOMES[err.code].ok).toBe(false);
   });
 });
 
@@ -117,10 +140,11 @@ describe("seasonChoices", () => {
   it("lists seasons without specials, each with what's become of it", () => {
     const seasons = [{ seasonNumber: 0, name: "Specials" }, { seasonNumber: 2, name: "Season 2", episodeCount: 10 },
       { seasonNumber: 1, name: "Season 1", episodeCount: 9 }, { seasonNumber: 3, episodeCount: 8 }];
-    const info = { seasons: [{ seasonNumber: 1, status: 5 }], requests: [{ status: 1, seasons: [{ seasonNumber: 2 }] }, { status: 3, seasons: [{ seasonNumber: 3 }] }] };
+    const info = { seasons: [{ seasonNumber: 1, status: 5 }], requests: [{ status: 1, seasons: [{ seasonNumber: 2 }] }, { status: 3, seasons: [{ seasonNumber: 3 }] },
+      { status: 4, seasons: [{ seasonNumber: 3 }] }, { status: 5, seasons: [{ seasonNumber: 3 }] }] };
     const out = seasonChoices(seasons, info);
     expect(out.map((s) => [s.number, s.name, s.episodes, s.status?.kind ?? null])).toEqual([
-      [1, "Season 1", 9, "available"], [2, "Season 2", 10, "waiting"], [3, "Season 3", 8, null],   // a declined request frees season 3
+      [1, "Season 1", 9, "available"], [2, "Season 2", 10, "waiting"], [3, "Season 3", 8, null],   // declined, failed, completed: free
     ]);
   });
 });
@@ -156,6 +180,23 @@ describe("requestInfo and statusIndex", () => {
     expect(index.get("movie:438631")?.label).toBe("Waiting for approval");
     expect(index.get("tv:95396")?.label).toBe("Available");
     expect(index.has("tv:1")).toBe(false);
+  });
+
+  it("search cards: reads every page Seerr has, not just the first", async () => {
+    const skips: number[] = [];
+    const { env } = fakeEnv({
+      "GET seerr/api/v1/media": (c) => {
+        const skip = Number(c.query.get("skip"));
+        skips.push(skip);
+        const count = skip === 0 ? MEDIA_PAGE : 1;   // a full first page, then one more
+        return Response.json({ results: Array.from({ length: count }, (_, i) => ({ tmdbId: skip + i + 1, mediaType: "movie", status: 5 })) });
+      },
+      "GET sonarr/api/v3/queue": emptyQueue,
+      "GET radarr/api/v3/queue": emptyQueue,
+    });
+    const index = await statusIndex(env);
+    expect(skips).toEqual([0, MEDIA_PAGE]);
+    expect(index.get(`movie:${MEDIA_PAGE + 1}`)?.label).toBe("Available");
   });
 });
 

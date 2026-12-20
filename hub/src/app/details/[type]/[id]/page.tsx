@@ -11,7 +11,7 @@ import { details, explain, KIND_OF, kindsOn, mediaEnv, type MediaDetails, type M
 import { currentUser } from "../../../../core/session";
 import { Dock } from "../../../dock";
 import { TopBar } from "../../../topbar";
-import { jellyfinWeb, playUrl, RequestForm, StatusTag } from "../../../media";
+import { jellyfinWeb, playUrl, RequestForm, RequestOutcome, StatusTag } from "../../../media";
 import { requestInfo, type RequestInfo, type SeasonChoice } from "../../../../core/requests";
 
 export const dynamic = "force-dynamic";
@@ -24,11 +24,6 @@ function facts(d: MediaDetails): string[] {
   if (d.by) out.push(d.by);
   return out;
 }
-
-const OUTCOME: Record<string, string> = {
-  requested: "Requested: it's on its way.",
-  waiting: "Requested. It waits for an admin to approve it.",
-};
 
 /** Seasons asked for show their state; the rest are ticked checkboxes (inside the request form). */
 function SeasonList({ seasons }: { seasons: SeasonChoice[] }) {
@@ -89,7 +84,6 @@ export default async function Details({ params, searchParams }: {
     }
   }
   const outcome = one(query.req);
-  const said = OUTCOME[outcome] ?? (outcome === "refused" || outcome === "error" ? one(query.why).slice(0, 300) || "That didn't work." : null);
   const open = info?.seasons.filter((s) => !s.status) ?? [];
   const here = `/details/${type}/${id}`;
 
@@ -113,11 +107,7 @@ export default async function Details({ params, searchParams }: {
               <p className="muted" data-testid="details-facts">{facts(item).join(" · ")}</p>
               {item.genres.length > 0 && <p className="row">{item.genres.map((g) => <span key={g} className="tag">{g}</span>)}</p>}
               {item.overview && <p data-testid="details-overview">{item.overview}</p>}
-              {said && (
-                <p className={outcome === "refused" || outcome === "error" ? "notice" : "tag status-requested"} data-testid="request-outcome" data-outcome={outcome} role="status">
-                  {outcome === "refused" ? `Seerr said: ${said}` : said}
-                </p>
-              )}
+              {requests && <RequestOutcome code={outcome} />}
               {item.inLibrary ? (
                 <p className="row">
                   <span className="tag" data-testid="in-library">In your library</span>

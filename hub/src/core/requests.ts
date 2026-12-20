@@ -48,11 +48,29 @@ export function statusFrom(seerrStatus: number | null | undefined, percent: numb
 
 // ---------- Seerr ----------
 
+/**
+ * Why a request didn't go through. `code` is what the hub's pages show
+ * (fixed words, OUTCOMES); `message` is Seerr's own, for JSON callers.
+ */
+export type RefusalCode = "exists" | "forbidden" | "seasons" | "account" | "refused";
 export class RequestRefused extends Error {
-  constructor(message: string, readonly httpStatus: number) {
+  constructor(message: string, readonly httpStatus: number, readonly code: RefusalCode = "refused") {
     super(message);
   }
 }
+
+/** Fixed words for each outcome the request route sends a page back with (never text from the URL). */
+export const OUTCOMES: Record<string, { text: string; ok: boolean }> = {
+  requested: { text: "Requested: it's on its way.", ok: true },
+  waiting: { text: "Requested. It waits for an admin to approve it.", ok: true },
+  exists: { text: "That has already been asked for.", ok: false },
+  forbidden: { text: "Your account can't request that. Ask an admin.", ok: false },
+  seasons: { text: "Pick at least one season.", ok: false },
+  account: { text: "Seerr doesn't know your account yet. Ask the admin to run corner up.", ok: false },
+  refused: { text: "Seerr refused the request. An admin can see why in Seerr.", ok: false },
+  unavailable: { text: "Requests aren't working right now. An admin can check Seerr.", ok: false },
+  setup: { text: "Requests aren't set up yet. On the server: corner logins set seerr, then corner up.", ok: false },
+};
 
 interface SeerrAnswer { status: number; data: unknown }
 
@@ -111,11 +129,15 @@ export async function seerrUserId(env: MediaEnv, user: User): Promise<number> {
 
   const made = await seerr(env, "POST", "/user/import-from-jellyfin", { jellyfinUserIds: [user.id] });
   const created = Array.isArray(made.data) ? (made.data as { id?: unknown; jellyfinUserId?: unknown }[]) : [];
-  const mine = created.find((u) => normId(u.jellyfinUserId) === want) ?? created[0];
+  // Only the user made for this Jellyfin id: never act as anyone else.
+  const mine = created.find((u) => normId(u.jellyfinUserId) === want);
   if (!mine || !Number.isInteger(mine.id)) {
-    throw new RequestRefused("Seerr doesn't know your account yet. Ask the admin to run corner up.", made.status);
+    throw new RequestRefused("Seerr doesn't know your account yet. Ask the admin to run corner up.", made.status, "account");
   }
-  if (user.isAdmin) await seerr(env, "POST", `/user/${mine.id}/settings/permissions`, { permissions: SEERR_ADMIN });
+  if (user.isAdmin) {
+    const set = await seerr(env, "POST", `/user/${mine.id}/settings/permissions`, { permissions: SEERR_ADMIN });
+    if (set.status !== 200) throw new MediaError("bad_response", "Seerr");
+  }
   return mine.id as number;
 }
 
@@ -132,12 +154,13 @@ export async function requestMedia(env: MediaEnv, user: User, type: MediaType, t
   const as = await seerrUserId(env, user);
   const body: Record<string, unknown> = { mediaType: type, mediaId: tmdbId };
   if (type === "tv") {
-    if (seasons !== "all" && (!seasons || !seasons.length)) throw new RequestRefused("Pick at least one season.", 400);
+    if (seasons !== "all" && (!seasons || !seasons.length)) throw new RequestRefused("Pick at least one season.", 400, "seasons");
     body.seasons = seasons;
   }
   const answer = await seerr(env, "POST", "/request", body, as);
   if (answer.status !== 200 && answer.status !== 201) {
-    throw new RequestRefused(seerrMessage(answer.data) ?? `Seerr said no (${answer.status}).`, answer.status);
+    const code: RefusalCode = answer.status === 409 ? "exists" : answer.status === 403 ? "forbidden" : "refused";
+    throw new RequestRefused(seerrMessage(answer.data) ?? `Seerr said no (${answer.status}).`, answer.status, code);
   }
   const status = (answer.data as { status?: unknown })?.status;
   return {
@@ -175,8 +198,9 @@ export function seasonChoices(seasons: SeerrSeason[] | undefined, info: SeerrMed
     if (n !== null && st !== null) byNumber.set(n, st);
   }
   // A request still waiting (or approved, before Seerr marks the season).
+  // Declined, failed and completed ones don't hold a season back.
   for (const r of info?.requests ?? []) {
-    if (r.status === REQUEST.DECLINED) continue;
+    if (r.status !== REQUEST.PENDING && r.status !== REQUEST.APPROVED) continue;
     for (const s of r.seasons ?? []) {
       const n = int(s.seasonNumber);
       if (n === null || (byNumber.get(n) ?? 1) > SEERR.PENDING) continue;
@@ -215,18 +239,33 @@ export async function requestInfo(env: MediaEnv, type: MediaType, tmdbId: number
   };
 }
 
+export const MEDIA_PAGE = 500;
+const MEDIA_PAGES = 40;   // 20,000 titles at most
+
+/** Every title Seerr knows, page by page. */
+async function seerrMedia(env: MediaEnv): Promise<unknown[]> {
+  const all: unknown[] = [];
+  for (let page = 0; page < MEDIA_PAGES; page++) {
+    const answer = await seerr(env, "GET", `/media?take=${MEDIA_PAGE}&skip=${page * MEDIA_PAGE}&filter=all&sort=added`);
+    if (answer.status === 403) throw new MediaError("no_key", "Seerr");
+    if (answer.status !== 200) throw new MediaError("bad_response", "Seerr");
+    const results = (answer.data as { results?: unknown })?.results;
+    const list = Array.isArray(results) ? results : [];
+    all.push(...list);
+    if (list.length < MEDIA_PAGE) break;
+  }
+  return all;
+}
+
 /** Everything Seerr knows about, by "tv:<tmdbId>" / "movie:<tmdbId>", for search cards. */
 export async function statusIndex(env: MediaEnv): Promise<Map<string, MediaStatus>> {
-  const [answer, tv, movies] = await Promise.all([
-    seerr(env, "GET", "/media?take=1000&filter=all&sort=mediaAdded"),
+  const [all, tv, movies] = await Promise.all([
+    seerrMedia(env),
     queuePercents(env, "series").catch(() => new Map<number, number>()),
     queuePercents(env, "movies").catch(() => new Map<number, number>()),
   ]);
   const out = new Map<string, MediaStatus>();
-  if (answer.status === 403) throw new MediaError("no_key", "Seerr");
-  if (answer.status !== 200) throw new MediaError("bad_response", "Seerr");
-  const results = (answer.data as { results?: unknown })?.results;
-  for (const m of Array.isArray(results) ? results : []) {
+  for (const m of all) {
     const item = m as { tmdbId?: unknown; mediaType?: unknown; status?: unknown };
     const id = int(item.tmdbId);
     if (id === null || (item.mediaType !== "tv" && item.mediaType !== "movie")) continue;

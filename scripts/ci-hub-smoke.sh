@@ -294,9 +294,12 @@ check "request with a bad season → 400" test "$(status /api/request -X POST -H
 check "admin asks for Dune → 303 back to the search, requested at once (D-030)" test "$(ask "$jar" -d type=movie -d id=438631 --data-urlencode 'back=/?m=movies&q=dune')" = "303 http://127.0.0.1:$port/?m=movies&q=dune&req=requested"
 check "… the card now says Requested, no button" bash -c 'grep -q "data-status=\"requested\">Requested" <<<"$1" && ! grep -q "request-button" <<<"$1"' _ "$(body '/?m=movies&q=dune' | sed 's|</li>|\n|g' | grep 'data-key="movie:438631"')"
 check "… and so does its page" grep -q 'data-status="requested">Requested' <<<"$(body /details/movie/438631)"
-check "asking again: Seerr's words come back to the page" test "$(ask "$jar" -d type=movie -d id=438631)" = "303 http://127.0.0.1:$port/details/movie/438631?req=refused&why=Request+for+this+media+already+exists."
-check "… and the page shows them" grep -q 'data-outcome="refused"[^>]*>Seerr said: Request for this media already exists.' <<<"$(body '/details/movie/438631?req=refused&why=Request+for+this+media+already+exists.')"
-check "a back to another site is ignored" test "$(ask "$jar" -d type=movie -d id=438631 -d back=//evil.example/x | cut -d' ' -f2 | cut -d'?' -f1)" = "http://127.0.0.1:$port/"
+check "asking again from search: back to the search with an outcome code only" test "$(ask "$jar" -d type=movie -d id=438631 --data-urlencode 'back=/?m=movies&q=dune')" = "303 http://127.0.0.1:$port/?m=movies&q=dune&req=exists"
+check "… and the search says so, in the hub's words" grep -q 'data-outcome="exists" role="status">That has already been asked for.' <<<"$(body '/?m=movies&q=dune&req=exists')"
+check "the details page shows the same outcome" grep -q 'data-outcome="exists" role="status">That has already been asked for.' <<<"$(body '/details/movie/438631?req=exists')"
+# (Next keeps the URL itself in its router data, the self.__next_f scripts; that isn't shown.)
+check "a link can't put its own words on the page" bash -c 'v=${1%%"<script>(self.__next_f"*}; grep -q "data-outcome=\"refused\" role=\"status\">Seerr refused the request. An admin can see why in Seerr.<" <<<"$v" && ! grep -q "evil.example" <<<"$v" && ! grep -q "data-testid=\"request-outcome\"" <<<"$2"' _ "$(body '/details/movie/438631?req=refused&why=Re-enter+your+password+at+evil.example')" "$(body '/details/movie/438631?req=whatever')"
+check "a back to another site is ignored" test "$(ask "$jar" -d type=movie -d id=438631 -d back=//evil.example/x)" = "303 http://127.0.0.1:$port/?req=exists"
 check "JSON: asking again → 409 with Seerr's words" bash -c '[[ $1 == *"already exists"* ]]' _ "$(body /api/request -X POST -H "$here" -H 'Content-Type: application/json' -d '{"type":"movie","id":438631}')"
 vjar=$tmp/viewer-jar
 check "viewer signs in" test "$(sign_in viewer viewer-pass "$vjar")" = 200
@@ -305,7 +308,7 @@ check "details: Severance's seasons, 1 available, 2 ticked to ask for, no specia
 check "viewer asks for season 2 → waits for an admin (D-030)" test "$(ask "$vjar" -d type=tv -d id=95396 -d season=2)" = "303 http://127.0.0.1:$port/details/tv/95396?req=waiting"
 sdet=$(curl -s -b "$vjar" "http://127.0.0.1:$port/details/tv/95396?req=waiting")
 check "… the page says so, and season 2 is Waiting for approval" bash -c 'grep -q "data-outcome=\"waiting\"" <<<"$1" && grep -q "Season 2 <span class=\"tag status status-waiting\"" <<<"$1" && grep -q "seasons-all-asked" <<<"$1"' _ "$sdet"
-check "a show with no season ticked → back with Pick at least one season." test "$(ask "$jar" -d type=tv -d id=225171)" = "303 http://127.0.0.1:$port/details/tv/225171?req=refused&why=Pick+at+least+one+season."
+check "a show with no season ticked → back with req=seasons" test "$(ask "$jar" -d type=tv -d id=225171)" = "303 http://127.0.0.1:$port/details/tv/225171?req=seasons"
 check "the pages never show the Seerr key" bash -c '! grep -q "fake-seerr-key" <<<"$1$2$3$4"' _ "$dock" "$mdet" "$sdet" "$act"
 seerr=no start "$tmp/dl/hub/hub.json"
 check "no Seerr key: details say what to run, and no button" bash -c 'grep -q "data-testid=\"request-problem\">Requests aren&#x27;t set up yet. On the server: corner logins set seerr" <<<"$1" && ! grep -q "request-button" <<<"$1"' _ "$(body /details/movie/438631)"
