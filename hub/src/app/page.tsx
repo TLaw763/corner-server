@@ -3,6 +3,7 @@ import { hubState } from "../core/hub";
 import { currentUser } from "../core/session";
 import { buildDock, pickItem, type DeckPanel } from "../core/deck";
 import type { MediaViews, Settings } from "../core/module";
+import { Dock } from "./dock";
 import { PluginFrame } from "./frame";
 import { jellyfinWeb, mediaViews } from "./media";
 import { TopBar } from "./topbar";
@@ -47,17 +48,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
   return (
     <div className="shell">
       <TopBar siteName={config.site.name} user={user} current="home" />
-      {dock.length > 0 && (
-        <nav className="dock" aria-label="Modules" data-testid="dock">
-          {dock.map((item) => (
-            <a key={item.id} href={`/?m=${encodeURIComponent(item.id)}`} className="dock-item"
-               aria-current={item.id === current?.id ? "page" : undefined} data-dock={item.id}>
-              <span className="dock-mark" aria-hidden="true">{item.name.charAt(0).toUpperCase()}</span>
-              <span>{item.name}</span>
-            </a>
-          ))}
-        </nav>
-      )}
+      <Dock items={dock} current={current?.id} />
       <main className="deck" data-testid="deck">
         {!current && (
           <div className="empty" data-testid="dock-empty">
