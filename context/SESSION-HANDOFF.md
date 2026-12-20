@@ -10,11 +10,10 @@
 
 ## First thing next session
 
-1. **PR #22 (movies/Radarr, T-024 C):** CI 5/5 green on the branch head, `/code-review medium` found nothing. If the owner hasn't merged: `gh pr merge 22 --squash --delete-branch -R TLaw763/corner-server`. Check with `gh pr view 22`, then record the merged SHA in `docs/tracker.md` (T-024).
-2. **Owner on brook after #22 (install 05, `docs/install/05-series-movies.md`, now both modules):** copy files, `ssh -t brook .local/bin/corner logins set jellyfin` (once), add `[modules.series]` and `[modules.movies]` to `/srv/corner/site.toml` (the two `printf` lines), `ssh brook .local/bin/corner up`. Expect the four `setup series/…` and `setup movies/…` lines in the doc; Radarr at `http://brook.local:7878`, HD-1080p without Remux. Record the result.
-3. **T-024 D: hub panels** (plan `docs/phases/T-024-series-movies-plan.md` PR D; D-025: no Add button): library panel per module from Jellyfin, `/api/search` over Sonarr + Radarr lookups, `/details/[type]/[id]`, posters through `/api/img/jellyfin/[id]`; extend `scripts/fake-jellyfin.py` with fake Sonarr/Radarr. Keys from the hub's env, never hub.json. Needs a new hub rc tag for brook afterwards (owner OK).
-4. **Kuma password (owner, still open):** change it in Kuma, then `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
-5. Still open: PR #11 sign-in checklist; theme editor + live mood switch in a real browser; T-018 any time; T-012 / T-029 when hardware allows.
+1. **Done 2026-12-20:** #22 merged (`487fe5b`). Owner ran install 05 on brook; verified: `sonarr`/`radarr` healthy (ping 200), root folders `/data/media/tv` and `/data/media/movies`, a Jellyfin connection in both, HD-1080p without Remux, Jellyfin libraries **Shows** and **Movies**.
+2. **T-024 D: hub panels** (plan `docs/phases/T-024-series-movies-plan.md` PR D; D-025: no Add button): library panel per module from Jellyfin, `/api/search` over Sonarr + Radarr lookups, `/details/[type]/[id]`, posters through `/api/img/jellyfin/[id]`; extend `scripts/fake-jellyfin.py` with fake Sonarr/Radarr. Keys from the hub's env, never hub.json. Needs a new hub rc tag for brook afterwards (owner OK).
+3. **Kuma password (owner, still open):** change it in Kuma, then `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
+4. Still open: PR #11 sign-in checklist; theme editor + live mood switch in a real browser; T-018 any time; T-012 / T-029 when hardware allows.
 
 ## Sessions
 

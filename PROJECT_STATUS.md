@@ -14,10 +14,10 @@
 | **Repo** | https://github.com/TLaw763/corner-server (public since 2026-12-19, no licence) |
 
 ## In flight
-- T-024 `series` + `movies`: A merged #19/#20, B series merged #21 `552301b`; C movies/Radarr PR #22 open, CI green; then D panels.
+- T-024 `series` + `movies`: A merged #19/#20, B series merged #21 `552301b`; C movies merged #22 `487fe5b`; series + movies on brook, verified 2026-12-20; next D hub panels.
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. T-024: merge #22, owner turns series + movies on (install 05), then D hub panels
+1. T-024 D: hub panels (library, search, details)
 2. T-025 `downloads` module (needs T-024)
 3. Owner: change the Kuma password, `corner logins set kuma` again
 
