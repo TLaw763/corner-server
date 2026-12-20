@@ -1,9 +1,9 @@
 # Slice plan: T-035 Home dock item and home view (Phase 1)
 
-> Draft 2026-12-20; waiting for the owner's OK. Clarence's home (`media-imac/docs/09-hub.md` §6 and §10) is a feature reference only; the code is written fresh.
+> Approved 2026-12-20, owner: "approve the plan with downloads and requests on Home" (D-031 A). Clarence's home (`media-imac/docs/09-hub.md` §6 and §10) is a feature reference only; the code is written fresh.
 
 - **Tracker item / phase:** T-035 · Phase 1
-- **Decisions it depends on:** D-019 (built-in hub parts), D-023 (Clarence's dock and top bar), D-024 (the hub's Jellyfin key), D-025/D-030 (requests through Seerr). All Accepted. One new choice below (D-031, what Home shows).
+- **Decisions it depends on:** D-019 (built-in hub parts), D-023 (Clarence's dock and top bar), D-024 (the hub's Jellyfin key), D-025/D-030 (requests through Seerr). All Accepted. D-031 (what Home shows): A.
 - **Branch:** `feat/T-035-home-view`
 
 ## Behaviour
