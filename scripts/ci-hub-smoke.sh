@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Hub smoke test (T-005, D-005 layer 1): start the built standalone hub with
 # each example site's hub.json and check what it shows and answers, and the
-# sign-in (T-022) against scripts/fake-jellyfin.py.
+# sign-in (T-022) against scripts/fake-jellyfin.py, and the series and movies
+# panels (T-024) against the same fake standing in for Sonarr and Radarr.
 # Needs a finished `npm -w hub run build`. Run from anywhere.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -45,9 +46,14 @@ for _ in $(seq 1 50); do
   sleep 0.1
 done
 
+# The media keys (T-024); `keys=no start …` starts the hub without them.
 start() {  # start <hub.json path>
   [[ -n $pid ]] && { kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }
-  HUB_CONFIG=$1 HUB_STATE=$tmp/state JELLYFIN_URL=http://127.0.0.1:$jf_port \
+  local jk=fake-jf-key sk=fake-sonarr-key rk=fake-radarr-key
+  [[ ${keys:-yes} == no ]] && jk="" sk="" rk=""
+  JELLYFIN_API_KEY=$jk SONARR_API_KEY=$sk RADARR_API_KEY=$rk \
+    SONARR_URL=http://127.0.0.1:$jf_port RADARR_URL=http://127.0.0.1:$jf_port \
+    HUB_CONFIG=$1 HUB_STATE=$tmp/state JELLYFIN_URL=http://127.0.0.1:$jf_port \
     PORT=$port HOSTNAME=127.0.0.1 NEXT_TELEMETRY_DISABLED=1 node "$server" >"$tmp/server.log" 2>&1 &
   pid=$!
   for _ in $(seq 1 50); do
@@ -60,6 +66,10 @@ start() {  # start <hub.json path>
 for site in two-modules minimal; do
   cli/bin/corner render --site "sites/examples/$site/site.toml" --out "$tmp/$site" >/dev/null
 done
+# series + movies (T-024): the real modules, rendered into a throwaway site.
+mkdir -p "$tmp/media-site"
+printf '[site]\nname = "Media test"\n\n[modules.series]\n\n[modules.movies]\n' >"$tmp/media-site/site.toml"
+cli/bin/corner render --site "$tmp/media-site/site.toml" --out "$tmp/media" >/dev/null
 
 echo "== two-modules: sign-in (T-022)"
 start "$tmp/two-modules/hub/hub.json"
@@ -195,6 +205,52 @@ check "… and the session still works" test "$(status /api/auth/me)" = 200
 cp "$jar" "$tmp/old-jar"
 check "sign out → 303 to /login" grep -qi '^location: /login' <<<"$(curl -s -b "$jar" -c "$jar" -o /dev/null -D - -X POST "http://127.0.0.1:$port/api/auth/logout" | tr -d '\r')"
 check "the old cookie no longer works (ended on the server)" test "$(curl -s -b "$tmp/old-jar" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/auth/me")" = 401
+
+echo "== series and movies panels (T-024 D)"
+check "sign in again (the last section signed out)" test "$(sign_in ci ci-pass)" = 200
+check "two-modules: no series library there → 404" test "$(status /api/library/series)" = 404
+check "two-modules: no series details there → 404" test "$(status /details/tv/95396)" = 404
+check "two-modules: no poster proxy without a media module → 404" test "$(status /api/img/jellyfin/0123456789abcdef0123456789abcdef)" = 404
+start "$tmp/media/hub/hub.json"
+sev=0123456789abcdef0123456789abcdef
+series=$(body '/?m=series')
+check "the dock has Series and Movies" bash -c 'grep -q "href=\"/?m=series\"" <<<"$1" && grep -q "href=\"/?m=movies\"" <<<"$1"' _ "$series"
+check "Series shows the Shows library from Jellyfin" grep -q 'data-testid="library-series"' <<<"$series"
+check "… with Severance linking to its details" grep -q '<a href="/details/tv/95396">' <<<"$series"
+check "… and its poster through the hub" grep -q "src=\"/api/img/jellyfin/$sev?maxWidth=300\"" <<<"$series"
+check "… and a search box" grep -q 'data-testid="search-series"' <<<"$series"
+check "the library panels take the whole width" grep -q 'class="panel panel-wide" data-module="series" data-panel="library"' <<<"$series"
+found=$(body '/?m=series&q=s')
+check "search: Sonarr's results" bash -c 'grep -q "data-testid=\"search-results\"" <<<"$1" && grep -q "Pluribus" <<<"$1"' _ "$found"
+check "search: Severance marked as in the library" grep -q 'data-key="tv:95396"><a href="/details/tv/95396">.*In your library' <<<"$found"
+check "search: nothing found says so" grep -q 'data-testid="search-empty"' <<<"$(body '/?m=series&q=zzz')"
+movies=$(body '/?m=movies')
+check "Movies: an item with no TMDB id links to Jellyfin on the hub's own host" grep -q 'href="http://127.0.0.1:8096/web/#/details?id=fedcba9876543210fedcba9876543210"' <<<"$movies"
+dune=$(body '/?m=movies&q=dune' | sed 's|</li>|\n|g' | grep 'data-key="movie:438631"')
+check "Movies search: Dune, not in the library, a card-sized TMDB poster" bash -c 'grep -q "https://image.tmdb.org/t/p/w342/d5.jpg" <<<"$1" && ! grep -q "data-testid=\"in-library\"" <<<"$1"' _ "$dune"
+check "the pages never show a key" bash -c '! grep -qE "fake-(jf|sonarr|radarr)-key" <<<"$1$2$3"' _ "$series" "$found" "$movies"
+check "GET /api/library/series → Severance" grep -q '"title":"Severance"' <<<"$(body /api/library/series)"
+check "… without a session → 401" test "$(anon_status /api/library/series)" = 401
+check "/api/library/anime (not on) → 404" test "$(status /api/library/anime)" = 404
+check "GET /api/search?q=sev → series results, movies empty" bash -c 'grep -q "\"series\":\[{" <<<"$1" && grep -q "\"movies\":\[\]" <<<"$1"' _ "$(body '/api/search?q=sev')"
+check "/api/search?kind=movies&q=dune → only movies" bash -c 'grep -q "\"movies\":\[{" <<<"$1" && ! grep -q "\"series\"" <<<"$1"' _ "$(body '/api/search?kind=movies&q=dune')"
+check "… without a session → 401" test "$(anon_status '/api/search?q=sev')" = 401
+check "poster through the hub → 200 image/png" test "$(curl -s -b "$jar" -o /dev/null -w '%{http_code} %{content_type}' "http://127.0.0.1:$port/api/img/jellyfin/$sev")" = "200 image/png"
+check "… without a session → 401" test "$(anon_status "/api/img/jellyfin/$sev")" = 401
+check "… a bad id → 400" test "$(status '/api/img/jellyfin/..%2Fetc')" = 400
+check "… an unknown id → 404" test "$(status /api/img/jellyfin/ffffffffffffffffffffffffffffffff)" = 404
+show=$(body /details/tv/95396)
+check "details: a show with its seasons (no specials) and network" grep -q 'data-testid="details-facts">2022 · 2 seasons · about 49 min an episode · Apple TV<' <<<"$show"
+check "details: in the library, with Play in Jellyfin" bash -c 'grep -q "data-testid=\"play-in-jellyfin\"" <<<"$1" && grep -q "details?id=0123456789abcdef0123456789abcdef" <<<"$1"' _ "$show"
+check "details: a movie not in the library says adding comes later" grep -q 'data-testid="not-in-library"' <<<"$(body /details/movie/438631)"
+check "details: an unknown movie → 404" test "$(status /details/movie/5)" = 404
+check "details: a bad type or id → 404" bash -c '[ "$1" = 404 ] && [ "$2" = 404 ]' _ "$(status /details/book/1)" "$(status /details/tv/abc)"
+check "details without a session → sign-in, coming back after" grep -qiE '^location: /login\?next=(%2F|/)details' <<<"$(curl -s -o /dev/null -D - "http://127.0.0.1:$port/details/tv/95396" | tr -d '\r')"
+keys=no start "$tmp/media/hub/hub.json"
+check "no keys: the panel says what to run" grep -q 'corner logins set jellyfin' <<<"$(body '/?m=series')"
+check "no keys: /api/library/series → 503" test "$(status /api/library/series)" = 503
+check "no keys: the poster proxy → 503" test "$(status "/api/img/jellyfin/$sev")" = 503
+start "$tmp/two-modules/hub/hub.json"
 
 echo "== Jellyfin's wizard not done"
 kill "$jf_pid"; wait "$jf_pid" 2>/dev/null || true

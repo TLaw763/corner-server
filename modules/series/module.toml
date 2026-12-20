@@ -45,3 +45,7 @@ run = "setup/10_sonarr.py"
 [[setup]]
 id = "jellyfin"
 run = "setup/20_jellyfin.py"
+
+# The hub part: library and search panels (T-024 D).
+[hub]
+entry = "hub/index.tsx"

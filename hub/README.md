@@ -4,6 +4,21 @@ The web app of a corner-server install (T-005). Next.js 16 + React 19 + TypeScri
 
 It reads `hub.json` (written by `corner render`, see `cli/README.md`) from `HUB_CONFIG` (default `/data/hub.json`) and shows each enabled module that has a hub part in the dock (in `site.toml` order, from `site.dock`); the deck shows the chosen module's panels (`/?m=<id>`, else the first). Top bar: site name (links home), clock, each person's light/dark/auto switch (cookie `corner_mode`), an Admin link for Jellyfin admins, who's signed in. `/admin` (admins only; others get a 404, visitors the sign-in page) shows the core version, the hub image version (`CORNER_IMAGE_VERSION`, baked in at build; `dev` outside an image), the site name and host (`site.hostname` in `hub.json`), and every module with its state: built in, plugin, on (no hub part), missing from this hub, or off (compiled in, not turned on). The states come from `adminView` in `src/core/admin.ts`. Its Themes section (T-023 step 3) picks the install's theme, copies any theme into an editor with a live preview, imports theme files and exports any theme. Custom themes and the active theme's id live in the hub database (`themes` and `settings`, migration core/2); `src/core/theme-store.ts` checks every stored theme again with `parseTheme` when it reads it. Admin API (Jellyfin admins; changes only as JSON from the hub's own pages): `GET`/`POST /api/admin/themes`, `GET` (export file)/`PUT`/`DELETE /api/admin/themes/<id>`, `PUT /api/admin/theme` `{"id": …}` to pick one. Built-in themes can't be changed or deleted; deleting the active theme goes back to `corner`. Built in: `corner` (default) and `Clarence` (T-023 step 4). A theme may name a built-in **backdrop** (`"backdrop": "canyon"`) and a glass `blur`. Backdrops (`src/core/backdrops.ts`) are pictures in `public/backdrops/<id>/<mood>.webp`, one per mood (part of the day), each with light or dark colours. The layout sets `<html data-backdrop data-mood>` (server clock first, then `mood-clock.tsx` every minute and on a mode switch); `theme.css` has a block per mood. Light and Dark pick the backdrop's own mood (canyon: morning, night). No uploads (D-023). `npm -w hub run build` copies `public/` and `.next/static` into the standalone output (`scripts/copy-standalone-assets.mjs`), so a local run serves what the image serves. Module APIs answer under `/api/m/<module>/<path>`; a module that is off, or a path it doesn't declare, gets a JSON 404 (405 for a wrong method). `GET /api/health` returns the core version and active modules (503 without a usable `hub.json`). `hub.json` is re-read when it changes; no restart needed.
 
+## Media: series and movies (T-024)
+
+`src/core/media.ts` holds every call to Jellyfin, Sonarr and Radarr for the `series` and `movies` modules; `src/app/media.tsx` draws them. Keys come from the hub's env, set by `core/compose.yml` from the install's `.env`, and never from `hub.json`: `JELLYFIN_API_KEY` (D-024), `SONARR_API_KEY` and `RADARR_API_KEY`. `SONARR_URL` and `RADARR_URL` default to the compose services (`http://sonarr:8989`, `http://radarr:7878`). A missing or refused key makes the panel say which command to run. Everything needs a session, and only works for a module that is turned on (404 otherwise). Paths are Clarence's (D-010):
+
+| Path | What |
+|---|---|
+| `GET /api/library/<series\|movies>` | `{kind, items}`: the person's Jellyfin library of that kind (Jellyfin applies their access). 503 without a Jellyfin key, 502 if a service fails. |
+| `GET /api/search?q=…[&kind=…]` | `{q, series?, movies?, errors?}`: Sonarr's and Radarr's lookups (20 at most each), with `inLibrary` and `jellyfinId` for what's already there. No adding yet (D-025). |
+| `GET /api/img/jellyfin/<id>[?type=Primary\|Backdrop\|Thumb&maxWidth=…]` | An item's picture through the hub's key: only 32-hex ids, image types only, 10 MB at most, `private` cache for an hour. |
+| `/details/<tv\|movie>/<TMDB id>` | Poster, facts, overview, and either **Play in Jellyfin** (on the host the browser used, Jellyfin's port from `hub.json`) or "not in your library". |
+
+**Trust:** the keys sit in the hub's process env, so every built-in module's code can read them. Built-in modules come only from this repo and are reviewed like the hub itself (D-002); code nobody here reviewed runs as a plugin in its own container (D-019), which never gets them.
+
+Built-in panels get these as `media` in their props (`MediaViews` in `src/core/module.ts`): `media.library(kind)` and `media.search(kind)`. The search box is a plain form (`/?m=<module>&q=…`), so it works without JavaScript. Posters of search results come straight from TMDB or TheTVDB (https only); library posters come through the hub.
+
 ## Run it
 
 From the repo root (an npm workspace, so module code outside `hub/` resolves its dependencies):
@@ -12,6 +27,8 @@ From the repo root (an npm workspace, so module code outside `hub/` resolves its
 npm install
 cli/bin/corner render --site sites/examples/two-modules/site.toml --out /tmp/corner-example
 PORT=18196 python3 -I scripts/fake-jellyfin.py &    # sign in as ci / ci-pass (admin) or viewer / viewer-pass
+# For series/movies panels against the same fake, also set: JELLYFIN_API_KEY=fake-jf-key
+# SONARR_API_KEY=fake-sonarr-key RADARR_API_KEY=fake-radarr-key SONARR_URL=http://127.0.0.1:18196 RADARR_URL=http://127.0.0.1:18196
 HUB_CONFIG=/tmp/corner-example/hub/hub.json HUB_STATE=/tmp/corner-example/state \
   JELLYFIN_URL=http://127.0.0.1:18196 npm -w hub run dev    # http://localhost:3080
 ```
@@ -23,11 +40,11 @@ Sign-in (T-022): Jellyfin accounts, from `JELLYFIN_URL` (default `http://jellyfi
 | Build (standalone server in `hub/.next/standalone/hub/server.js`) | `npm -w hub run build` |
 | Typecheck (after a build) | `npm -w hub run typecheck` |
 | Unit tests (Vitest) | `npm -w hub test` |
-| Smoke test against the built server | `bash scripts/ci-hub-smoke.sh` |
+| Smoke test against the built server (sign-in, admin, themes, series and movies against the fake) | `bash scripts/ci-hub-smoke.sh` |
 
 ## Giving a module a hub part (built-in mode)
 
-1. In the module folder, write `hub/index.tsx` exporting a `HubModule` (types from `@corner/hub`, see `src/core/module.ts`): `panels` (React server components that receive the module's settings and the site name) and `api` routes (`method`, `path` like `items/:id`, `handler(request, {settings, path, params})`).
+1. In the module folder, write `hub/index.tsx` exporting a `HubModule` (types from `@corner/hub`, see `src/core/module.ts`): `panels` (React server components that receive the module's settings, the site name and the hub's `media` views; `wide: true` for one that should take the deck's whole width) and `api` routes (`method`, `path` like `items/:id`, `handler(request, {settings, path, params})`).
 2. In `module.toml`: `[hub] entry = "hub/index.tsx"`.
 3. Run `cli/bin/corner hub-registry` and commit `hub/src/generated/registry.ts` (CI fails if it's stale).
 

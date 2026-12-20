@@ -40,3 +40,14 @@ If a `jellyfin` line says `skipped: needs a Jellyfin API key`, do step 2, then r
 - Jellyfin → Dashboard → Libraries: **Shows** on `/data/media/tv`, **Movies** on `/data/media/movies`.
 
 Settings, such as `port` or `quality = "720p"`, go under `[modules.series]` or `[modules.movies]` in `/srv/corner/site.toml` (see the module README). Run `corner up` after changing one.
+
+## 5. Series and Movies in the hub (after hub release `v0.1.0-rc.4`)
+The hub's **Series** and **Movies** panels (T-024 D) come with a new hub image. Once `v0.1.0-rc.4` is released, from the laptop:
+```bash
+cd ~/Documents/[01]code-projects/corner-server
+git switch main && git pull --ff-only
+tar -cf - VERSION cli core modules hardware | ssh brook 'rm -rf corner-server && mkdir corner-server && tar -xf - -C corner-server'
+ssh brook 'sed -i "s/^hub_tag = .*/hub_tag = \"0.1.0-rc.4\"/" /srv/corner/site.toml'
+ssh brook .local/bin/corner up
+```
+Success: the status table lists `hub` as healthy. The new `core/compose.yml` hands the hub its keys, so `corner up` restarts it. Then, in the browser at `http://brook.local`: the dock has **Series** and **Movies**. Each has **Find a …**: search "severance" under Series and you'll see results, with nothing to add yet. Each also has its library: empty until something is in `/srv/media/tv` or `/srv/media/movies` and Jellyfin has scanned it. If a panel says the hub has no Jellyfin key, do step 2, then `corner up` again.

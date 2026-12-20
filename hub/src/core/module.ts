@@ -13,15 +13,33 @@ import type { ReactNode } from "react";
 /** Settings of one module as `corner render` wrote them to hub.json (no secrets). */
 export type Settings = Record<string, unknown>;
 
+/** A media library the hub knows how to show (T-024; Clarence's /api/library/[kind]). */
+export type MediaKind = "series" | "movies";
+
+/**
+ * Media views the hub draws for a panel, for the signed-in person (T-024).
+ * The hub owns the Jellyfin, Sonarr and Radarr calls and their keys, so a
+ * module's panel only says which library it shows.
+ */
+export interface MediaViews {
+  /** Everything in the person's Jellyfin library of this kind, as posters. */
+  library(kind: MediaKind): Promise<ReactNode>;
+  /** A search box; with a query (`?q=`), Sonarr's or Radarr's lookup results. */
+  search(kind: MediaKind): Promise<ReactNode>;
+}
+
 export interface PanelProps {
   settings: Settings;
   site: { name: string };
+  media: MediaViews;
 }
 
 export interface Panel {
   /** Unique within the module. */
   id: string;
   title: string;
+  /** Take the deck's whole width (a poster grid), not one column. */
+  wide?: boolean;
   /** A React server component. */
   render: (props: PanelProps) => ReactNode | Promise<ReactNode>;
 }
