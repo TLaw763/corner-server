@@ -14,10 +14,10 @@
 | **Repo** | https://github.com/TLaw763/corner-server (public since 2026-12-19, no licence) |
 
 ## In flight
-- T-024 `series` + `movies` (plan approved 2026-12-20, D-024, D-025): PR A setup steps next.
+- T-024 `series` + `movies`: A (setup steps, Jellyfin key) merged #19/#20; B series/Sonarr PR #21 open, CI green; then C movies, D panels.
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. T-024 PRs A–D
+1. T-024: merge #21, owner turns series on (install 05), then C movies + D panels
 2. T-025 `downloads` module (needs T-024)
 3. Owner: change the Kuma password, `corner logins set kuma` again
 

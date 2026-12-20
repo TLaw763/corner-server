@@ -1,6 +1,6 @@
 # Session handoff
 
-**Last updated:** 2026-12-20 · **Latest session:** 2026-12-19/20 T-023 hub look + themes (PR #14–#18), v0.1.0-rc.3 on brook (fedora)
+**Last updated:** 2026-12-20 · **Latest session:** 2026-12-20 T-024 A (setup steps, Jellyfin key) + B (series/Sonarr, PR #21 open) (fedora)
 
 > Rules for this file (assistant):
 > - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
@@ -10,13 +10,35 @@
 
 ## First thing next session
 
-1. **T-024 is in progress** (plan approved 2026-12-20: [T-024 plan](../docs/phases/T-024-series-movies-plan.md), D-024, D-025). Check `gh pr list` for PR A (`feat/T-024-setup-steps`: `corner up` runs `[[setup]]` steps, *arr API keys in `.env`, `corner logins set jellyfin`). Then B (series), C (movies), D (hub panels).
-2. **Kuma password (owner, still open):** change it in Kuma (Settings → Security), then `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins --check` (expect `login works`).
-3. **PR #11 sign-in checklist** on brook (owner signed in on rc.2 and uses rc.3; tick the rest).
-4. **Not checked in a real browser:** the theme editor (Copy, colour pickers, Light/Dark preview, `red;` problem, Save, Use, Export/Delete/Import) and Clarence's live mood change. Preview: `npm -w hub run build`, then the preview script pattern in `scripts/ci-hub-smoke.sh` (fake Jellyfin), sign in `ci` / `ci-pass`.
-5. Any time: T-018 (Actions off Node 20). T-012 when a cable is free; T-029 when a drive is added.
+1. **PR #21 (series/Sonarr, T-024 B):** CI 5/5 green on `3db4520`, `/code-review` findings fixed. If the owner hasn't merged: `gh pr merge 21 --squash --delete-branch -R TLaw763/corner-server`. Check with `gh pr view 21`, then record the merged SHA in `docs/tracker.md` (T-024).
+2. **Owner on brook after #21 (install 05, `docs/install/05-series-movies.md`):** copy files (`tar … | ssh brook …`), `ssh -t brook .local/bin/corner logins set jellyfin` (once), `ssh brook 'printf "\n[modules.series]\n" >> /srv/corner/site.toml'`, `ssh brook .local/bin/corner up`. Expect `setup series/sonarr: Sonarr ready…` and `setup series/jellyfin: Jellyfin: 'Shows' library…`; `http://brook.local:8989` opens with no sign-in. Record the result.
+3. **T-024 C: `movies` module (Radarr)** on branch `feat/T-024-movies`, copying `modules/series` (folder `movies`, Movies library, `collectionType=movies`, Radarr notification fields `onMovieDelete`/`onMovieFileDelete…`; check them with `/api/v3/notification/schema` on a real Radarr in Podman first). Pin the current stable linuxserver/radarr tag: check the `latest` image's version label (the newest listed tags can be a dev branch with no image). Extend `scripts/ci-check-series.py` (or a sibling) and `ci-core-up.sh`. Then D (hub panels, D-025: no Add button).
+4. **Kuma password (owner, still open):** change it in Kuma, then `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
+5. Still open: PR #11 sign-in checklist; theme editor + live mood switch in a real browser; T-018 any time; T-012 / T-029 when hardware allows.
 
 ## Sessions
+
+### 2026-12-20: T-024 A setup steps + Jellyfin key, B series/Sonarr (fedora)
+
+**Shipped**
+- PR #19 `ad374b9` (T-024 A): `corner up` runs modules' `[[setup]]` steps after health (`cli/corner/setup.py`, helpers `cli/corner/setupkit.py`; exit 0 done / 2 skipped / else failed; root steps never run, D-022); secret settings with `generate = "token"` made once into `.env` (`cli/corner/envfile.py`); `corner logins set jellyfin` makes or reuses a Jellyfin API key "corner" and keeps only the key (D-024, `cli/corner/jellyfin.py`).
+- PR #20 `41f5fdc`: review fixes for #19 (merged before they reached it): a step sees only its own module's secrets + the Jellyfin key; interactive steps run on the terminal (skipped without one); output in order; `read_env` undoes render's escaping; plain `corner logins` doesn't fail without a Jellyfin key, plain `show` = Kuma.
+- PR #21 `feat/T-024-series` (**open**, head `3db4520`): `modules/series` (Sonarr `4.0.20.3014-ls10`, generated key, sign-in only from outside the home network), steps `sonarr` (root `/data/media/tv`, format x264 +100 on HD-1080p/720p, no Remux) and `jellyfin` (Shows library, Sonarr→Jellyfin connection); one-line step errors; install 05; CI core job turns series on and checks it via `scripts/ci-check-series.py`.
+
+**Verified**
+- CLI unit tests 158/158; CI 5/5 green on #19, #20, #21 (#21's core job: 256 ok lines, no FAIL, series checks against real Sonarr + Jellyfin).
+- Podman, real Jellyfin 10.11.11: key made, reused, wrong password refused, made-up key rejected. Real Sonarr 4.0.20 + Jellyfin on one network: first run sets everything, second changes nothing, replaced Jellyfin key rewritten once, owner's own "My Emby" connection and hand-tuned score (+20) left alone, wrong Sonarr key fails in 0.07 s, unwritable folder gives one line. All test containers, network and keys removed.
+- `/code-review medium` on #19 (5 findings → #20) and #21 (4 fixed in `3db4520`, 1 no change: CI shows keyless API calls get 401).
+
+**Not verified**
+- Real `corner up` with series on brook (owner, First thing step 2). `corner logins set jellyfin` typed interactively (CI calls the same function directly).
+
+**Owner decisions**
+- "Start the plan" (T-024, D-024/D-025 as recommended); "merged, start on the series module".
+- Assistant choices (recorded here, owner can amend): Sonarr's stable 4.x, not the 5.0 dev tags; sign-in `Forms` + `DisabledForLocalAddresses`; media folder mounted whole at `/data/media` in Sonarr (same path as Jellyfin, hardlinks later).
+
+**Notes**
+- New gotchas in `context/gotchas.md`: lscr dev tags, rootless Podman PUID/`:Z`, Sonarr hides saved keys, `forceSave` doesn't skip the connection test.
 
 ### 2026-12-19/20: T-023 hub look, admin, themes, Clarence; rc.3 on brook (fedora)
 
@@ -45,29 +67,8 @@
 - Merge commands must include `-R TLaw763/corner-server` (AGENTS §6).
 - A preview restart after a rebuild hit a leftover `next-server` child on port 3080 (lesson updated).
 
-### 2026-12-19 (afternoon): T-033 Uptime Kuma ready, logins hide the password (fedora)
-
-**Shipped**
-- PR #12 `feat/T-033-kuma-ready`, merged 2026-12-19 as `8b4a9be`: Kuma uses SQLite from env, `corner up` makes its admin login (random password saved to the install's `.env` first), `corner logins` / `logins set kuma` for an account made by hand (Kuma keeps only a hash), `cli/corner/kuma.py`, CI core job signs in with the saved login. Fresh-install race fixed (wait for Kuma's `info` event; `context/gotchas.md`).
-- Main `b71bd87`: lessons updated.
-- PR #13 `fix/T-033-logins-hide-password`, merged 2026-12-19 as `8500260`: `corner logins` and `--check` hide the password, `--check` says `login works`, `corner logins show kuma` prints it.
-
-**Verified**
-- Merged main: unit tests 129/129; corner's Kuma script against a fresh Podman Kuma 2.5.13 (check, setup, right/wrong login, second setup refused); container removed.
-- brook: `corner up` → hub, Jellyfin, Homepage, Uptime Kuma all healthy; ends with the expected "run once: corner logins set kuma". Owner saved the login; owner ran `corner logins --check` after #13 was copied over: `login works … password hidden`.
-- PR #13: unit tests 131/131, run on brook from a /tmp copy (removed), CI 5/5 green, `/code-review low`: no findings.
-
-**Not verified**
-- ufw rule list (needs sudo to read); port 445 answers from the laptop.
-
-**Owner decisions**
-- Kuma: "either write a script that runs as part of the install or make it part of the install wizard … avoid any highly technical setups".
-- Hiding the password: "you can proceed"; PR #13 "merged and copied to brook".
-
-**Notes**
-- Before #13, `corner logins --check` printed the owner's Kuma password into the chat. It is weak; owner asked to change it (First thing, step 2).
-
 ## Archive
+- [2026-12-19 T-033 Kuma ready](../docs/session-notes/2026-12-19-kuma-ready.md)
 - [2026-12-19 public image, hub sign-in](../docs/session-notes/2026-12-19-public-image-hub-signin.md)
 - [2026-12-17 storage, no-terminal requirement](../docs/session-notes/2026-12-17-storage-no-terminal.md)
 - [2026-12-17 hub proxy, Phase 1 plan](../docs/session-notes/2026-12-17-hub-proxy-phase1.md)
