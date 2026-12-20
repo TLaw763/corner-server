@@ -122,11 +122,14 @@ interface JfItem {
   ImageTags?: Record<string, unknown>;
 }
 
-function jellyfin(env: MediaEnv, path: string, params: Record<string, string>): Promise<unknown> {
+async function jellyfin(env: MediaEnv, path: string, params: Record<string, string>): Promise<unknown> {
   if (!env.jellyfin.key) throw new MediaError("no_key", "Jellyfin");
   const qs = new URLSearchParams(params).toString();
   return getJson(env, "Jellyfin", `${env.jellyfin.base}${path}?${qs}`, { authorization: `MediaBrowser Token="${env.jellyfin.key}"` });
 }
+
+/** A Jellyfin GET with the hub's key, for other core parts (Home, T-035). */
+export const jellyfinGet = jellyfin;
 
 /** Jellyfin ids are 32 hex digits; anything else never reaches a URL. */
 export function isJellyfinId(id: string): boolean {

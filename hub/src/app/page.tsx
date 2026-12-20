@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { hubState } from "../core/hub";
 import { currentUser } from "../core/session";
 import { buildDock, pickItem, type DeckPanel } from "../core/deck";
+import { HOME_ID } from "../core/home";
 import type { MediaViews, Settings } from "../core/module";
 import { Dock } from "./dock";
 import { PluginFrame } from "./frame";
@@ -51,6 +52,33 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
     requests: on.includes("downloads"), kinds: kindsOn(on),
     outcome: (Array.isArray(params.req) ? params.req[0] : params.req) ?? "",
   });
+  // Rendered before the page so that on Home a section answering null (it
+  // has nothing to show) is left out, heading and all. Elsewhere a panel
+  // always shows, as before.
+  const rendered = current
+    ? await Promise.all(
+        current.panels.map(async (item) => {
+          const key = `${item.meta.id}/${item.panel.id}`;
+          if (item.kind === "service") {
+            return (
+              <article className="panel" key={key} data-module={item.meta.id} data-mode="service">
+                <h2>{item.panel.title}</h2>
+                <PluginFrame src={`/m/${encodeURIComponent(item.meta.id)}${item.panel.path}`} title={item.panel.title} />
+              </article>
+            );
+          }
+          const content = await renderPanel(item, item.meta.settings, config.site, media);
+          if ((content === null || content === undefined) && current.id === HOME_ID) return null;
+          return (
+            <article className={item.panel.wide ? "panel panel-wide" : "panel"} key={key}
+                     data-module={item.meta.id} data-panel={item.panel.id}>
+              <h2>{item.panel.title}</h2>
+              {content}
+            </article>
+          );
+        }),
+      )
+    : [];
   return (
     <div className="shell">
       <TopBar siteName={config.site.name} user={user} current="home" />
@@ -62,26 +90,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
             <p className="muted">Modules you turn on for this server (series, movies, …) show up here, each with its own place in the dock.</p>
           </div>
         )}
-        {current && (
-          <section className="panels">
-            {await Promise.all(
-              current.panels.map(async (item) =>
-                item.kind === "service" ? (
-                  <article className="panel" key={`${item.meta.id}/${item.panel.id}`} data-module={item.meta.id} data-mode="service">
-                    <h2>{item.panel.title}</h2>
-                    <PluginFrame src={`/m/${encodeURIComponent(item.meta.id)}${item.panel.path}`} title={item.panel.title} />
-                  </article>
-                ) : (
-                  <article className={item.panel.wide ? "panel panel-wide" : "panel"} key={`${item.meta.id}/${item.panel.id}`}
-                           data-module={item.meta.id} data-panel={item.panel.id}>
-                    <h2>{item.panel.title}</h2>
-                    {await renderPanel(item, item.meta.settings, config.site, media)}
-                  </article>
-                ),
-              ),
-            )}
-          </section>
-        )}
+        {current && (() => {
+          const shown = rendered.filter((x) => x !== null);
+          if (!shown.length && current.id === HOME_ID) {
+            return (
+              <div className="empty" data-testid="home-empty">
+                <p><strong>Nothing here yet.</strong></p>
+                <p className="muted">What you&apos;re watching, what&apos;s next and what&apos;s new in the library show up here. To add something, search in Series or Movies.</p>
+              </div>
+            );
+          }
+          return <section className="panels" data-testid={current.id === HOME_ID ? "home" : undefined}>{shown}</section>;
+        })()}
         {missing.length > 0 && (
           <p className="muted">Turned on but not in this hub version: {missing.join(", ")}. An update may add them.</p>
         )}

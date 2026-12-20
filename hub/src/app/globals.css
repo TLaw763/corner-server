@@ -244,3 +244,14 @@ button:disabled, input:disabled { opacity: .5; cursor: not-allowed; }
 .arrivals { gap: .45rem; }
 .request-outcome { margin: .5rem 0; }
 p.request-outcome:not(.notice) { color: var(--corner-accent); font-weight: 600; }
+
+/* Home (T-035): rows of cards that scroll sideways, as on Clarence */
+.home-row { list-style: none; margin: .6rem 0 0; padding: 0 0 .4rem; display: grid; grid-auto-flow: column; grid-auto-columns: 8.5rem; gap: .9rem; overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+.home-row > li { scroll-snap-align: start; }
+.home-progress { margin-top: -.15rem; }
+.home-sub { font-size: .85rem; overflow-wrap: anywhere; }
+.home-play { justify-self: start; padding: .3rem .6rem; font-size: .85rem; }
+.home-more { margin: .6rem 0 0; }
+.home-requests li { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.status-declined, .status-failed { border-color: var(--corner-warn); }
+@media (max-width: 40rem) { .home-row { grid-auto-columns: 7rem; } }
