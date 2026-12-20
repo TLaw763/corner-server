@@ -10,9 +10,9 @@
 
 ## First thing next session
 
-1. **Owner: finish PR #28's checklist on brook** (http://brook.local/). Done 2026-12-20: steps 6–7 of install 06, Clarence's public indexers (D-027 amended), and checklist steps 1–2 (film and seasons requests; Your Name. and Ted Lasso are downloading). Still to do:
+1. **Owner: finish PR #28's checklist on brook** (http://brook.local/). Done 2026-12-20: steps 6–7 of install 06, Clarence's public indexers (D-027 amended), and checklist steps 1, 2 and 4 (film and seasons requests; Your Name. and Ted Lasso are downloading). Still to do:
    - step 3, a non-admin's request waits: needs a non-admin Jellyfin user, then `ssh brook .local/bin/corner up` so Seerr imports them;
-   - step 4, the Downloads view at desktop and phone width.
+   - step 4 passed 2026-12-20 (owner: "Downloads view looks fine on desktop and phone").
 
    Record the results on T-025 in `docs/tracker.md`. **T-025 is then done.**
 2. **Assistant: check that 1337x got in.** It timed out on its first test through FlareSolverr; `corner up` retries it. Also confirm EZTV reached Sonarr: Sonarr's indexer list didn't show it right after the sync.
