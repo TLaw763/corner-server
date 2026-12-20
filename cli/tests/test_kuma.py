@@ -120,9 +120,10 @@ class LoginsWordsTests(unittest.TestCase):
         for words, want in [([], ("list", None)), (["kuma"], ("list", "kuma")), (["show", "kuma"], ("show", "kuma")),
                             (["show"], ("show", "kuma")), (["set", "kuma"], ("set", "kuma")), (["set"], ("set", "kuma")),
                             (["jellyfin"], ("list", "jellyfin")), (["show", "jellyfin"], ("show", "jellyfin")),
-                            (["set", "jellyfin"], ("set", "jellyfin"))]:
+                            (["set", "jellyfin"], ("set", "jellyfin")),
+                            (["seerr"], ("list", "seerr")), (["set", "seerr"], ("set", "seerr"))]:
             self.assertEqual(logins_words(words), want, words)
-        for bad in (["nope"], ["show", "set"], ["set", "kuma", "x"], ["kuma", "jellyfin"]):
+        for bad in (["nope"], ["show", "set"], ["set", "kuma", "x"], ["kuma", "jellyfin"], ["seerr", "kuma"]):
             with self.assertRaises(CornerError):
                 logins_words(bad)
 

@@ -1,6 +1,6 @@
-# downloads: qBittorrent, Prowlarr, FlareSolverr
+# downloads: qBittorrent, Prowlarr, FlareSolverr, Seerr
 
-Fetches what Sonarr (`series`) and Radarr (`movies`) want. Prowlarr searches the indexers this install lists, and hands them to both; qBittorrent downloads into `<media_dir>/downloads`; Sonarr and Radarr import into `tv/` and `movies/` as hard links, then remove the torrent once it has seeded enough. FlareSolverr gets Prowlarr through sites behind Cloudflare. Ported from Clarence (T-025). Requests (Seerr) and the hub's Downloads view come next in T-025.
+Fetches what Sonarr (`series`) and Radarr (`movies`) want. Prowlarr searches the indexers this install lists, and hands them to both; qBittorrent downloads into `<media_dir>/downloads`; Sonarr and Radarr import into `tv/` and `movies/` as hard links, then remove the torrent once it has seeded enough. FlareSolverr gets Prowlarr through sites behind Cloudflare. Seerr is where people ask for a show or movie: an admin's request goes straight to Sonarr or Radarr, anyone else's waits for an admin to approve it (D-030). Ported from Clarence (T-025). The hub's Request button and Downloads view come next in T-025.
 
 Needs `series`, `movies` or both (they provide `media-manager`), and sets up whichever is on. Turn it on: [install 06](../../docs/install/06-downloads.md).
 
@@ -11,6 +11,13 @@ Needs `series`, `movies` or both (they provide `media-manager`), and sets up whi
 | `qbittorrent` | after | Downloads go to `/data/media/downloads`; categories **tv** → `downloads/tv` and **movies** → `downloads/movies`, the category picks the folder. Seeding stops at the limits below, then the torrent is stopped, not deleted. Queue sizes below. UPnP off. No sign-in from the home network (`192.168.0.0/16`, `10.0.0.0/8`). |
 | `download-client` | after | In Sonarr and Radarr: qBittorrent as download client (category `tv` / `movies`), **remove completed** on, completed download handling on, imports as **hard links**. |
 | `prowlarr` | after | FlareSolverr as a proxy for indexers tagged `flaresolverr`; Sonarr and Radarr as apps with **Full Sync**, so every indexer in Prowlarr reaches them; then the indexers listed in `indexers` and `cloudflare_indexers` (D-027). |
+| `seerr` | after | Needs Seerr's owner account: `corner logins set seerr` once (below); skipped with that hint until then. Then: Seerr uses Jellyfin's show and movie libraries and links people to Jellyfin at `http://<name>.local:<jellyfin port>`; Sonarr and Radarr are its default servers (Clarence's: the quality profile of `series`/`movies`, the `tv`/`movies` folders, season folders, new seasons followed, search as soon as a request is approved, movies when released); every Jellyfin user is imported. **On the first run only:** new users may request without auto-approve, per-season requests on, and Seerr's own setup screens are marked done. |
+
+## Seerr: requests and who approves them (D-029, D-030)
+- **Owner account, once:** `corner logins set seerr` asks for a Jellyfin **admin** login and signs in to Seerr with it; that account becomes Seerr's owner. corner keeps no password: its Seerr API key is one corner made and hands Seerr at every start. `corner logins seerr --check` says whether the owner account is there.
+- **Who may request:** everyone with a Jellyfin account (Seerr's page: `http://<name>.local:5055`, sign in with Jellyfin). Jellyfin **admins** are Seerr admins: their requests go straight to Sonarr or Radarr, and they approve everyone else's (Seerr → Requests). Everyone else's requests wait for that approval.
+- corner imports new Jellyfin users at each `corner up` and sets admin for Jellyfin admins **when it imports them**; after that, permissions are yours to change in Seerr (Users). Someone who signs in to Seerr before corner imported them gets Seerr's default (request, wait for approval).
+- Seerr's other settings (notifications, quotas, the default permissions after the first run) are left to you.
 
 Steps leave alone what you add by hand: other download clients, indexers, apps, categories and qBittorrent settings corner doesn't set. If you change one corner does set (a seeding limit, a category's folder, the download client), the next `corner up` sets it back: change the setting in `site.toml` instead.
 
@@ -41,7 +48,9 @@ cloudflare_indexers = ["Site Three"]   # behind Cloudflare: added too, reached t
 | `max_uploads` | 7 | Torrents seeding at once |
 | `max_active` | 10 | Both together |
 | `qbit_password` (secret) | made by corner | `.env` (`CORNER_DOWNLOADS__QBIT_PASSWORD`). User `admin`. |
+| `seerr_port` | 5055 | Seerr's page |
 | `prowlarr_api_key` (secret) | made by corner | `.env`, given to Prowlarr at every start |
+| `seerr_api_key` (secret) | made by corner | `.env`, given to Seerr at every start (`API_KEY`) |
 
 ## Notes
 - **Sign-in:** none from inside the home network, for qBittorrent and Prowlarr alike, as for Sonarr; visitors from outside get a login page. qBittorrent's login is `admin` with the password in `.env`.
@@ -52,5 +61,5 @@ cloudflare_indexers = ["Site Three"]   # behind Cloudflare: added too, reached t
 - **No VPN** (D-028): torrent traffic uses the home IP, as on Clarence. What's downloaded is the install owner's responsibility.
 - **qBittorrent locks out** an address after repeated failed sign-ins, for an hour; the `qbittorrent` step says so if it happens.
 - **If qBittorrent's password was changed in its page,** `corner up` stops and says so: `docker stop corner-qbittorrent-1`, then `corner up`. corner puts its own back only while qBittorrent is stopped, because a running qBittorrent writes its own settings back over the file.
-- **Its own state:** `/srv/corner/apps/downloads/{qbittorrent,prowlarr}`, backed up with the rest of `apps/`. FlareSolverr keeps none.
-- **Images, pinned:** `lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls495`, `lscr.io/linuxserver/prowlarr:3.1.0.5799-ls173`, `ghcr.io/flaresolverr/flaresolverr:v3.5.2`. The apps' own updaters are not used.
+- **Its own state:** `/srv/corner/apps/downloads/{qbittorrent,prowlarr,seerr}`, backed up with the rest of `apps/`. FlareSolverr keeps none.
+- **Images, pinned:** `lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls495`, `lscr.io/linuxserver/prowlarr:3.1.0.5799-ls173`, `ghcr.io/flaresolverr/flaresolverr:v3.5.2`, `ghcr.io/seerr-team/seerr:v3.5.2`. The apps' own updaters are not used.

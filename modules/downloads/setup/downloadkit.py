@@ -246,3 +246,71 @@ class Qbit:
         status, text = self.call(path, form)
         if status != 200:
             raise kit.HttpError(status, text.strip() or path)
+
+
+# Seerr (T-025 B). Its permission bits, from Seerr's lib/permissions.
+SEERR_ADMIN = 2
+SEERR_REQUEST = 32
+SEERR_AUTO_APPROVE = 128 | 256 | 512   # all, movies, TV
+SEERR_URL_FOR = {"series": "sonarr", "movies": "radarr"}
+QUALITY_PROFILES = {"1080p": "HD-1080p", "720p": "HD-720p"}
+LIBRARY_TYPES = ("show", "movie")
+
+
+def seerr_server(module, api_key, profile, existing=None):
+    """Seerr's settings for Sonarr or Radarr (Clarence's): the default server,
+    corner's quality profile and root folder, search on add. Seerr keeps
+    whatever it's sent, so every field its requests read is set. Fields corner
+    doesn't manage (tags, the owner's renames) are kept from `existing`."""
+    app = SEERR_URL_FOR[module]
+    item = dict(existing or {})
+    item.update({
+        "name": item.get("name") or app.capitalize(),
+        "hostname": app,
+        "port": 8989 if module == "series" else 7878,
+        "apiKey": api_key,
+        "useSsl": False,
+        "baseUrl": "",
+        "activeProfileId": profile["id"],
+        "activeProfileName": profile["name"],
+        "activeDirectory": "/data/media/tv" if module == "series" else "/data/media/movies",
+        "is4k": False,
+        "isDefault": True,
+        "syncEnabled": item.get("syncEnabled", False),
+        "preventSearch": False,          # search as soon as a request is approved
+        "tagRequests": item.get("tagRequests", False),
+        "tags": item.get("tags", []),
+        "externalUrl": item.get("externalUrl", ""),
+    })
+    if module == "series":
+        item.update({
+            "seriesType": "standard",
+            "animeSeriesType": "anime",
+            # Anime gets its own folder and profile with the anime module (T-026).
+            "activeAnimeProfileId": profile["id"],
+            "activeAnimeProfileName": profile["name"],
+            "activeAnimeDirectory": "/data/media/tv",
+            "animeTags": item.get("animeTags", []),
+            "enableSeasonFolders": True,
+            "monitorNewItems": "all",    # new seasons of a requested show are grabbed too
+        })
+    else:
+        item["minimumAvailability"] = "released"
+    return item
+
+
+def server_differs(have, want):
+    """Whether Seerr's saved server lacks something corner sets."""
+    keys = [k for k in want if k not in ("name", "tags", "animeTags", "externalUrl", "syncEnabled", "tagRequests", "id")]
+    return any(have.get(k) != want[k] for k in keys)
+
+
+def libraries_to_enable(libraries):
+    """Seerr's copy of Jellyfin's libraries: the show and movie ones it doesn't use yet."""
+    return [lib for lib in libraries if lib.get("type") in LIBRARY_TYPES and not lib.get("enabled")]
+
+
+def users_to_import(jellyfin_users, seerr_users):
+    """Jellyfin user ids Seerr doesn't have yet (Seerr writes them without dashes)."""
+    have = {(u.get("jellyfinUserId") or "").replace("-", "").lower() for u in seerr_users}
+    return [u["id"] for u in jellyfin_users if u["id"].replace("-", "").lower() not in have]

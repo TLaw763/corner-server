@@ -9,6 +9,7 @@ import unittest
 
 from corner import REPO_ROOT
 from corner.errors import CornerError
+from corner.setupkit import HttpError
 from corner.modules import scan
 from corner.render import plan, render
 from corner.site import load_site, read_env
@@ -47,9 +48,9 @@ class DownloadsModuleTests(TempTree):
         mods, broken = scan([MODULES])
         self.assertNotIn("downloads", broken)
         steps = mods["downloads"].setup
-        self.assertEqual([s["id"] for s in steps], ["qbit-password", "qbittorrent", "download-client", "prowlarr"])
+        self.assertEqual([s["id"] for s in steps], ["qbit-password", "qbittorrent", "download-client", "prowlarr", "seerr"])
         self.assertEqual([s["id"] for s in steps if s.get("before_start")], ["qbit-password"])
-        self.assertEqual([s.get("uses") for s in steps if s.get("uses")], [["series", "movies"]] * 2)
+        self.assertEqual([s.get("uses") for s in steps if s.get("uses")], [["series", "movies"]] * 3)
         for path in [*(s["run"] for s in steps), "setup/downloadkit.py"]:
             subprocess.run([sys.executable, "-m", "py_compile", str(MODULES / "downloads" / path)], check=True,
                            env={"PYTHONDONTWRITEBYTECODE": "1"})
@@ -208,3 +209,84 @@ class MediaOnTests(unittest.TestCase):
                 os.environ.pop("COMPOSE_PROFILES", None)
             else:
                 os.environ["COMPOSE_PROFILES"] = old
+
+
+class SeerrHelperTests(unittest.TestCase):
+    PROFILE = {"id": 4, "name": "HD-1080p"}
+
+    def test_sonarr_server_is_clarences(self):
+        item = dk.seerr_server("series", "k", self.PROFILE)
+        self.assertEqual((item["hostname"], item["port"], item["activeDirectory"], item["isDefault"], item["is4k"]),
+                         ("sonarr", 8989, "/data/media/tv", True, False))
+        self.assertEqual((item["enableSeasonFolders"], item["monitorNewItems"], item["preventSearch"]), (True, "all", False))
+        self.assertEqual((item["activeProfileId"], item["activeProfileName"], item["seriesType"]), (4, "HD-1080p", "standard"))
+        self.assertNotIn("minimumAvailability", item)
+
+    def test_radarr_server_and_what_the_owner_set_is_kept(self):
+        existing = {"id": 0, "name": "Movies box", "tags": [3], "externalUrl": "http://x", "activeProfileId": 9}
+        item = dk.seerr_server("movies", "k", self.PROFILE, existing)
+        self.assertEqual((item["hostname"], item["port"], item["minimumAvailability"]), ("radarr", 7878, "released"))
+        self.assertEqual((item["id"], item["name"], item["tags"], item["externalUrl"]), (0, "Movies box", [3], "http://x"))
+        self.assertEqual(item["activeProfileId"], 4)   # corner's profile wins
+        self.assertFalse(dk.server_differs(item, dk.seerr_server("movies", "k", self.PROFILE)))
+        self.assertTrue(dk.server_differs({**item, "apiKey": "old"}, item))
+
+    def test_only_show_and_movie_libraries_not_yet_on(self):
+        libs = [{"id": "a", "type": "show", "enabled": False}, {"id": "b", "type": "movie", "enabled": True},
+                {"id": "c", "type": "music", "enabled": False}]
+        self.assertEqual([lib["id"] for lib in dk.libraries_to_enable(libs)], ["a"])
+
+    def test_users_to_import_ignores_dashes_and_case(self):
+        jf = [{"id": "ABCDEF01-2345-6789-abcd-ef0123456789"}, {"id": "00000000000000000000000000000001"}]
+        seerr = [{"jellyfinUserId": "abcdef0123456789abcdef0123456789"}, {"jellyfinUserId": None}]
+        self.assertEqual(dk.users_to_import(jf, seerr), ["00000000000000000000000000000001"])
+
+
+class SeerrOwnerTests(unittest.TestCase):
+    """corner logins set seerr (D-029), against a fake http."""
+
+    def fake(self, *, owner=False, admin=True, password="pw"):
+        calls = []
+        state = {"owner": owner}
+
+        def http(method, url, body=None, headers=None, timeout=30):
+            calls.append((method, url.split("/", 3)[-1], body))
+            if url.endswith("/api/v1/settings/main"):
+                if not state["owner"]:
+                    raise HttpError(403, "no")
+                return {}
+            if url.endswith("/Users/AuthenticateByName"):
+                if body["Pw"] != password:
+                    raise HttpError(401, "bad")
+                return {"AccessToken": "t", "User": {"Policy": {"IsAdministrator": admin}}}
+            if url.endswith("/Sessions/Logout"):
+                return None
+            if url.endswith("/api/v1/auth/jellyfin"):
+                state["owner"] = True
+                return {"id": 1}
+            raise AssertionError(url)
+        return http, calls
+
+    def test_makes_the_owner_with_an_admin_and_keeps_no_password(self):
+        from corner import seerr
+        http, calls = self.fake()
+        self.assertTrue(seerr.set_owner("http://s", "key", "http://j", "admin", "pw", http=http))
+        sent = next(body for _, path, body in calls if path.endswith("auth/jellyfin"))
+        self.assertEqual((sent["hostname"], sent["port"], sent["serverType"]), ("jellyfin", 8096, 2))
+        self.assertIn(("POST", "Sessions/Logout", None), calls)   # the Jellyfin check signs out again
+
+    def test_already_there_means_nothing_to_do(self):
+        from corner import seerr
+        http, calls = self.fake(owner=True)
+        self.assertFalse(seerr.set_owner("http://s", "key", "http://j", "admin", "pw", http=http))
+        self.assertEqual(len(calls), 1)
+
+    def test_refuses_a_wrong_password_or_an_account_that_isnt_admin(self):
+        from corner import seerr
+        http, calls = self.fake()
+        with self.assertRaisesRegex(CornerError, "wrong"):
+            seerr.set_owner("http://s", "key", "http://j", "admin", "nope", http=http)
+        http, calls = self.fake(admin=False)
+        with self.assertRaisesRegex(CornerError, "isn't a Jellyfin admin"):
+            seerr.set_owner("http://s", "key", "http://j", "kid", "pw", http=http)
+        self.assertFalse([c for c in calls if c[1].endswith("auth/jellyfin")])   # Seerr never asked
