@@ -23,3 +23,8 @@ Format: **symptom** → cause → fix or how to avoid. Add the date and versions
 - **Rootless Podman tests of *arr apps:** PUID maps to a subuid, so a host folder isn't writable inside (`chmod 777` a scratch folder for tests); two containers sharing a folder need `:z`, not `:Z` (each `:Z` relabels it private). Docker on brook has neither problem.
 - **Sonarr API:** saved connection keys come back as `********` (compare by testing with `POST /notification/test`, not by value); `?forceSave=true` still runs the connection test; new custom formats join every profile at score 0; keyless API calls get 401 even with `DisabledForLocalAddresses` (that only skips the web sign-in).
 
+
+## Radarr differs from Sonarr (2026-12-20, T-024 C)
+- Radarr 7's stock `HD-1080p` (and `HD - 720p/1080p`) **allow Remux-1080p**; Sonarr's don't. Turn it off explicitly.
+- Radarr's MediaBrowser connection has no `onImportComplete`; delete events are `onMovieDelete`, `onMovieFileDelete`, `onMovieFileDeleteForUpgrade`. Check with `/api/v3/notification/schema`.
+- Testing in rootless Podman: two containers sharing one media folder need `:z` (shared), not `:Z`, or the second relabel locks the first out (Jellyfin then answers 400 "path does not exist").

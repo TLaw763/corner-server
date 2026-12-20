@@ -1,6 +1,6 @@
 # Session handoff
 
-**Last updated:** 2026-12-20 · **Latest session:** 2026-12-20 T-024 A (setup steps, Jellyfin key) + B (series/Sonarr, PR #21 open) (fedora)
+**Last updated:** 2026-12-20 · **Latest session:** 2026-12-20 T-024 C movies/Radarr (PR #22 open) (fedora)
 
 > Rules for this file (assistant):
 > - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
@@ -10,13 +10,30 @@
 
 ## First thing next session
 
-1. **PR #21 (series/Sonarr, T-024 B):** CI 5/5 green on `3db4520`, `/code-review` findings fixed. If the owner hasn't merged: `gh pr merge 21 --squash --delete-branch -R TLaw763/corner-server`. Check with `gh pr view 21`, then record the merged SHA in `docs/tracker.md` (T-024).
-2. **Owner on brook after #21 (install 05, `docs/install/05-series-movies.md`):** copy files (`tar … | ssh brook …`), `ssh -t brook .local/bin/corner logins set jellyfin` (once), `ssh brook 'printf "\n[modules.series]\n" >> /srv/corner/site.toml'`, `ssh brook .local/bin/corner up`. Expect `setup series/sonarr: Sonarr ready…` and `setup series/jellyfin: Jellyfin: 'Shows' library…`; `http://brook.local:8989` opens with no sign-in. Record the result.
-3. **T-024 C: `movies` module (Radarr)** on branch `feat/T-024-movies`, copying `modules/series` (folder `movies`, Movies library, `collectionType=movies`, Radarr notification fields `onMovieDelete`/`onMovieFileDelete…`; check them with `/api/v3/notification/schema` on a real Radarr in Podman first). Pin the current stable linuxserver/radarr tag: check the `latest` image's version label (the newest listed tags can be a dev branch with no image). Extend `scripts/ci-check-series.py` (or a sibling) and `ci-core-up.sh`. Then D (hub panels, D-025: no Add button).
+1. **PR #22 (movies/Radarr, T-024 C):** CI 5/5 green on the branch head, `/code-review medium` found nothing. If the owner hasn't merged: `gh pr merge 22 --squash --delete-branch -R TLaw763/corner-server`. Check with `gh pr view 22`, then record the merged SHA in `docs/tracker.md` (T-024).
+2. **Owner on brook after #22 (install 05, `docs/install/05-series-movies.md`, now both modules):** copy files, `ssh -t brook .local/bin/corner logins set jellyfin` (once), add `[modules.series]` and `[modules.movies]` to `/srv/corner/site.toml` (the two `printf` lines), `ssh brook .local/bin/corner up`. Expect the four `setup series/…` and `setup movies/…` lines in the doc; Radarr at `http://brook.local:7878`, HD-1080p without Remux. Record the result.
+3. **T-024 D: hub panels** (plan `docs/phases/T-024-series-movies-plan.md` PR D; D-025: no Add button): library panel per module from Jellyfin, `/api/search` over Sonarr + Radarr lookups, `/details/[type]/[id]`, posters through `/api/img/jellyfin/[id]`; extend `scripts/fake-jellyfin.py` with fake Sonarr/Radarr. Keys from the hub's env, never hub.json. Needs a new hub rc tag for brook afterwards (owner OK).
 4. **Kuma password (owner, still open):** change it in Kuma, then `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
 5. Still open: PR #11 sign-in checklist; theme editor + live mood switch in a real browser; T-018 any time; T-012 / T-029 when hardware allows.
 
 ## Sessions
+
+### 2026-12-20 (later): T-024 B merged, C movies/Radarr PR #22 (fedora)
+
+**Shipped**
+- #21 merged `552301b` (series/Sonarr).
+- PR #22 `feat/T-024-movies` (**open**): `modules/movies` (Radarr `7.0.3.10918-ls331`, the `latest` image's label on 2026-12-20; port 7878; generated key), steps `radarr` (root `/data/media/movies`, x264 +100, and Remux turned off in the same first pass, since Radarr's stock HD-1080p allows Remux-1080p) and `jellyfin` (Movies library, connection with `onMovie*` delete events; Radarr has no `onImportComplete`). `scripts/ci-check-series.py` → `scripts/ci-check-arr.py series|movies`; CI core job turns movies on; install 05 covers both.
+
+**Verified**
+- CLI unit tests 162/162; CI 5/5 green on #22 (core job: all Radarr/Movies checks ok, no FAIL); `/code-review medium`: no findings.
+- Podman, real Radarr 7.0.3 + Jellyfin 10.11.11: first run sets all, second changes nothing; Remux turned back on and score +20 by hand are kept; a new Jellyfin key rewrites the connection once; wrong Radarr key fails in 0.075 s. Containers, network and folders removed.
+
+**Not verified**
+- Real `corner up` with series + movies on brook (owner, First thing step 2).
+
+**Owner decisions**
+- "merged #21, start on the movies module".
+- Assistant choice (owner can amend): x264 +100 in Radarr too (the approved plan; Clarence only had it as an optional idea, media-imac docs/11 §11.6).
 
 ### 2026-12-20: T-024 A setup steps + Jellyfin key, B series/Sonarr (fedora)
 
@@ -40,34 +57,8 @@
 **Notes**
 - New gotchas in `context/gotchas.md`: lscr dev tags, rootless Podman PUID/`:Z`, Sonarr hides saved keys, `forceSave` doesn't skip the connection test.
 
-### 2026-12-19/20: T-023 hub look, admin, themes, Clarence; rc.3 on brook (fedora)
-
-**Shipped**
-- PR #14 (`818e116`, from the previous session): layout, theme engine, "corner" theme.
-- PR #15 `ef9a862`: `/admin` (admins only): core version, hub image, site and host (`site.hostname` in hub.json from `corner render`), module states (built in / plugin / on / missing / off).
-- PR #16 `1700ad4`: themes in admin: pick, Copy into an editor with live preview, import/export, delete; migration core/2 (`themes`, `settings`); admin API under `/api/admin`; `isForeign` shared with sign-out.
-- PR #17 `4b53a3a`: Clarence theme: canyon backdrop as six still mood pictures (`hub/public/backdrops/canyon/`), mood by clock in Auto, glass blur; contrast tuned to pass AA over the whole picture. The build copies `public/` and `.next/static` into the standalone output (local previews never had the page CSS).
-- PR #18 `f735ef8`: review follow-ups (custom rows shadowed by a built-in id; select lists use system colours).
-- Tag `v0.1.0-rc.3` on `4b53a3a`; release run 50542873558 green.
-
-**Verified**
-- Each PR: hub unit tests (final 175/175), `ci-hub-smoke.sh` (final 96/96), `ci-plugin-proxy.sh` 42 ok, CI all green; Podman image build + `ci-image-check.sh` (backdrops ship in the image); `/code-review` on each PR, findings fixed (#16: 2, #17: 2 after merge → #18) or recorded (#15: T-032).
-- brook (2026-12-20, after the owner's update): hub `corner-hub:0.1.0-rc.3`, all 4 services healthy, `hub.json` hostname `brook`, theme.css serves "clarence".
-- Headless Firefox screenshots: sign-in (night), home (golden), admin (noon); footer moved into a glass pill after one showed it unreadable on bright fog.
-
-**Not verified**
-- Theme editor and live mood switching in a real browser (First thing, step 4).
-
-**Owner decisions**
-- "start on the admin page", "start on themes in admin", "start on the clarence theme", "tag v0.1.0-rc.3 for brook".
-- Not ported: Clarence's animated canvas backdrop (stills instead); offered as a later item, no answer yet.
-- T-024 plan: "Start the plan" (D-024, D-025 recommendations taken).
-
-**Notes**
-- Merge commands must include `-R TLaw763/corner-server` (AGENTS §6).
-- A preview restart after a rebuild hit a leftover `next-server` child on port 3080 (lesson updated).
-
 ## Archive
+- [2026-12-19/20 T-023 hub look, themes, rc.3](../docs/session-notes/2026-12-20-hub-themes-rc3.md)
 - [2026-12-19 T-033 Kuma ready](../docs/session-notes/2026-12-19-kuma-ready.md)
 - [2026-12-19 public image, hub sign-in](../docs/session-notes/2026-12-19-public-image-hub-signin.md)
 - [2026-12-17 storage, no-terminal requirement](../docs/session-notes/2026-12-17-storage-no-terminal.md)
