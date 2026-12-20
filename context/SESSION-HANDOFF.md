@@ -1,6 +1,6 @@
 # Session handoff
 
-**Last updated:** 2026-12-20 · **Latest session:** 2026-12-20 (night) T-024 dock fixes, T-025 downloads A–C, rc.7 (fedora)
+**Last updated:** 2026-12-20 · **Latest session:** 2026-12-20 (late) brook rc.7 + Seerr + indexers, T-025 done, T-035 Home, rc.8 (fedora)
 
 > Rules for this file (assistant):
 > - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
@@ -10,14 +10,10 @@
 
 ## First thing next session
 
-1. **Owner: finish PR #28's checklist on brook** (http://brook.local/). Done 2026-12-20: steps 6–7 of install 06, Clarence's public indexers (D-027 amended), and checklist steps 1, 2 and 4 (film and seasons requests; Your Name. and Ted Lasso are downloading). Still to do:
-   - step 3, a non-admin's request waits: needs a non-admin Jellyfin user, then `ssh brook .local/bin/corner up` so Seerr imports them;
-   - step 4 passed 2026-12-20 (owner: "Downloads view looks fine on desktop and phone").
-
-   Record the results on T-025 in `docs/tracker.md`. **T-025 is then done.**
-2. **Assistant: check that 1337x got in.** It timed out on its first test through FlareSolverr; `corner up` retries it. Also confirm EZTV reached Sonarr: Sonarr's indexer list didn't show it right after the sync.
-3. **T-036, indexer picker in the hub** (owner: "do the hub checkboxes later"). It needs a slice plan first. Also show requests still searching on the Downloads view.
-4. **Next slice: T-035, Clarence's Home dock item and home view** (continue watching, next up, recently added). The owner said: "Do the home view after downloads". It needs a slice plan first (`docs/templates/slice-plan.md`, AGENTS.md §5); look at Clarence's home in media-imac as a feature reference only. Then T-026 anime.
+1. **Owner (or assistant with the owner's go): hub rc.8 on brook.** `ssh brook 'sed -i "s/^hub_tag = .*/hub_tag = \"0.1.0-rc.8\"/" /srv/corner/site.toml'`, then `ssh brook .local/bin/corner up`. It worked when `hub` is healthy and `docker ps` shows `corner-hub:0.1.0-rc.8`. Then the owner runs PR #29's 5-step checklist (Home opens in the middle of the dock; Continue watching with Resume; Next up; Recently added, Downloading now, Your requests; phone width). Record results on T-035; it's then done.
+2. **Assistant: check that 1337x got into Prowlarr** (it timed out on 2026-12-20; `corner up` retries) and that EZTV reached Sonarr's indexer list.
+3. **T-036, indexer picker in the hub** (owner: "do the hub checkboxes later"): slice plan first. Also show requests still searching on the Downloads view.
+4. **Then T-026** (`anime` + `jellyfin-theme`); "New for you" on Home is a later item (left out of D-031).
 5. **Kuma password (owner, still open):** change it in Kuma, then run `ssh -t brook .local/bin/corner logins set kuma`, then `ssh brook .local/bin/corner logins kuma --check`.
 6. **Still open:**
    - PR #11 sign-in checklist;
@@ -27,6 +23,24 @@
    - T-034 `reading` (Phase 2, D-026).
 
 ## Sessions
+
+### 2026-12-20 (late): brook on rc.7 + Seerr, Clarence's indexers, T-025 done, T-035 Home, rc.8 (fedora)
+
+**Shipped**
+- brook: install 06 steps 6–7 (Seerr ready, hub rc.7); Clarence's 7 public indexers in brook's `site.toml` (6 added; 1337x timed out). Old file: `/srv/corner/site.toml.bak-2026-12-20`.
+- D-027 amended (hub checkbox picker later, T-036); D-031 accepted (Home: A).
+- T-035 Home, #29 merged `f48b844`, tag `v0.1.0-rc.8`, release run 50672782472 green, image public (manifest 200).
+
+**Verified**
+- brook (read-only): hub rc.7 healthy, `corner logins seerr --check` OK, `SEERR_API_KEY` present; both requests reached Radarr/Sonarr and download (Your Name. 1080p, Ted Lasso 22 episodes).
+- #28 checklist on brook: steps 1, 2, 4 passed (owner: "Downloads view looks fine on desktop and phone"); T-025 done.
+- #29: Vitest 237/237, Python 196 OK, smoke 182/182, plugin proxy OK, CI 5/5 on `d6325fb`; real Jellyfin 10.11.11 in Podman (Resume/NextUp/Latest shapes, built hub's Home filled); screenshots 1280/390 px in the clarence theme; `/code-review`: 5 findings, 4 fixed in `d6325fb` (movies-only Jellyfin errors, Seerr FAILED/COMPLETED, Downloading now problems, null panels only dropped on Home), 1 checked and unchanged (`requestedBy` is in Seerr v3.5.2's spec).
+
+**Not verified**
+- rc.8 on brook; "Your requests" against a real Seerr (fake only); #28 step 3 (no non-admin Jellyfin user on brook).
+
+**Owner decisions**
+- "yes, copy the files and run corner up"; "Add Clarence's indexers to brook now, and do the hub checkboxes later"; "yes, mark T-025 done and start the home view plan"; "approve the plan with downloads and requests on Home"; "merge it and tag rc.8".
 
 ### 2026-12-20 (night): T-024 dock fixes, T-025 downloads A, B, C, hub rc.7 (fedora)
 
@@ -74,26 +88,8 @@
 - On T-025's four open decisions, "B, A, A, b": D-027 B, D-028 A, D-029 A, D-030 B.
 - "go ahead with the Seerr part"; "merged it, proceed"; "merged it, tag rc.7".
 
-### 2026-12-20 (evening): install 05 verified, D-026 reading, T-024 D panels PR #23 (fedora)
-
-**Shipped**
-- `6dc6193` handoff: #22 merged as `487fe5b`, series + movies verified on brook.
-- `b4dcc23` docs: D-026 `reading` module (Kavita for manga, manhwa, comics and ebooks; Phase 2; no automatic downloads), T-034; architecture, scope and roadmap updated.
-- PR #23 merged as `dd626c1` (head `29ff70a`, CI 5/5 green incl. core-up media checks against real Jellyfin/Sonarr/Radarr); tag `v0.1.0-rc.4`: hub media core (`hub/src/core/media.ts`, `hub/src/app/media.tsx`), `/api/library/[kind]`, `/api/search`, `/api/img/jellyfin/[id]`, `/details/[type]/[id]`; `PanelProps.media` + `Panel.wide`; series and movies hub parts; keys into the hub through `core/compose.yml`; fake Jellyfin also stands in for Sonarr/Radarr; install 05 step 5.
-
-**Verified**
-- On brook, read-only: 6 services healthy; Sonarr and Radarr root folders, Jellyfin connections and HD-1080p without Remux; Jellyfin libraries Shows `/data/media/tv` and Movies `/data/media/movies`. API shapes: Sonarr 4.0.20 lookup has `tmdbId`, and `term=tmdb:<id>` works; Radarr 7.0.3 `movie/lookup/tmdb` → 200; Jellyfin `/Items?userId=` → 200.
-- Locally on #23: Vitest 199/199, typecheck clean, build clean, `ci-hub-smoke.sh` 131/131, Python 162 OK, `hub-registry --check` up to date, plugin proxy check passed.
-- `/code-review medium`: 4 findings. Fixed: shows matched on the TVDB id as well; poster proxy answers 404 with no media module; key trust boundary written into the hub README. No change: `tmdb:` lookup (checked against real Sonarr on brook).
-
-**Not verified**
-- `ci-core-up.sh` media checks (Docker; CI only); CI on `29ff70a` was still running at handoff. The panels in a real browser on brook (needs rc.4).
-
-**Owner decisions**
-- Manga/manhwa: "The new module sounds interesting. Add it to the plan and proceed with your planned tasks". Taken as option A (Phase 2), as recommended → D-026.
-- Anime: confirmed it was already planned (T-026, after downloads).
-
 ## Archive
+- [2026-12-20 install 05, D-026 reading, T-024 D panels](../docs/session-notes/2026-12-20-install05-reading.md)
 - [2026-12-20 T-024 C movies/Radarr](../docs/session-notes/2026-12-20-t024-movies.md)
 - [2026-12-20 T-024 A setup steps, B series](../docs/session-notes/2026-12-20-t024-setup-series.md)
 - [2026-12-19/20 T-023 hub look, themes, rc.3](../docs/session-notes/2026-12-20-hub-themes-rc3.md)

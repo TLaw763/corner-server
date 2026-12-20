@@ -7,19 +7,19 @@
 | | |
 |---|---|
 | **Project** | corner-server: a modular base for home entertainment servers like Clarence; core + per-household modules, one repo, updates to every install |
-| **Status** | brook runs Debian 13 + host setup; `corner` CLI, hub, plugins, core services (T-020 `1005cdf`) and storage (T-021 `8e71f91`) merged; core services up on brook; storage + Samba share done (T-021); hub look and themes (T-023); `series` + `movies` with hub panels (T-024, rc.6 on brook); `downloads` module with Seerr requests and the hub's Request and Downloads (T-025 A–C merged, hub `v0.1.0-rc.7` released; A on brook, B and C waiting for install 06 steps 6–7) |
+| **Status** | brook runs Debian 13 + host setup; `corner` CLI, hub, plugins, core services (T-020 `1005cdf`) and storage (T-021 `8e71f91`) merged; core services up on brook; storage + Samba share done (T-021); hub look and themes (T-023); `series` + `movies` with hub panels (T-024, rc.6 on brook); `downloads` module with Seerr requests and the hub's Request and Downloads (T-025 done, on brook with Clarence's public indexers); Home in the hub (T-035, hub `v0.1.0-rc.8` released, not yet on brook) |
 | **Phase** | Phase 1: Core + media on brook ([roadmap](docs/roadmap.md)); Phase 0 accepted 2026-12-17 ([gate](docs/phases/00-phase-gate.md)) |
 | **Stack** | Next.js 16 hub + `node:sqlite`, Docker Compose profiles, `corner` CLI in Python stdlib (D-001) |
 | **Runs on / hosting** | Debian 13 iMacs with Docker; releases = tags, code and hub image public on GitHub, no licence (D-008, D-021); manual update button (D-002, D-013) |
 | **Repo** | https://github.com/TLaw763/corner-server (public since 2026-12-19, no licence) |
 
 ## In flight
-- No open PRs. T-025 in `review`: #26, #27 and #28 merged; rc.7 tagged 2026-12-20 and not yet on brook.
+- No open PRs. T-035 in `owner-test`: #29 merged `f48b844`, rc.8 tagged 2026-12-20, not yet on brook.
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. Owner: install 06 steps 6–7 on brook (Seerr login, hub rc.7), then the #28 checklist; then T-025 is done
-2. Owner: indexer names into `indexers` in site.toml (D-027)
-3. T-035 Home dock item and home view: slice plan first (owner: "Do the home view after downloads")
+1. rc.8 on brook, then #29's checklist; then T-035 is done
+2. T-036 indexer picker in the hub (slice plan first; D-027 amended)
+3. T-026 `anime` + `jellyfin-theme`
 
 ## Waiting on the owner (at home)
 - T-012: Wi-Fi → NetworkManager on brook once a network cable is there
