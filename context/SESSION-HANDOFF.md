@@ -10,7 +10,7 @@
 
 ## First thing next session
 
-0. **Merge #31 and the T-039 PR** (owner), then tag `v0.1.0-rc.10`, copy the files to brook (install 07 step 1), set `hub_tag` and run `corner up`.
+0. **Owner: try the audio choice on brook** (rc.10): request an anime with Original or English dub; on "Scooped Up…", **Change audio** is there. Record on T-039 and T-026.
 1. **Owner: PR #29's 5-step checklist on brook** (rc.8 is on brook since 2026-12-20, hub healthy): Home opens in the middle of the dock; Continue watching with Resume; Next up; Recently added, Downloading now, Your requests; phone width. Record results on T-035; it's then done.
 2. **1337x** still times out through FlareSolverr (2026-12-20, twice); `corner up` retries. If it keeps failing, drop it from `cloudflare_indexers` (EZTV now reaches Sonarr: verified).
 3. **T-037 (P1): first downloads in Jellyfin.** Three causes found and fixed by hand on brook 2026-12-20 (see the tracker row and `context/gotchas.md`): library options off, Jellyfin wizard unfinished, stale container DNS. Code fix next: slice plan, reproduce each on a fresh Jellyfin 10.11.11 in Podman, fix the movies/series setup steps and add `corner up`/`corner doctor` checks, plus a CI check.
@@ -31,18 +31,18 @@
 **Shipped**
 - 4 anime indexers in brook's `site.toml`; T-026 #30 merged `059481d`; `v0.1.0-rc.9` released and on brook with `[modules.anime] audio = "japanese"`. Previous code on brook: `~/corner-server.rc8`; previous config: `/srv/corner/site.toml.bak-rc8`.
 - "Scooped Up by an S-Rank Adventurer!" moved to `anime/` through Sonarr (hard links kept). Its 12 files are English dubs; its profile was left on HD-1080p.
-- `downloads/seerr` failed on brook when updating Seerr's existing Sonarr server: fix in #31. brook's Seerr was set through its API; `corner up` finishes there.
-- T-039 (PR open): audio choice on the request form, and **Change audio** on a show's page for admins.
+- `downloads/seerr` failed on brook when updating Seerr's existing Sonarr server: fixed in #31; `corner up` on rc.10 finishes without problems.
+- T-039 #32 merged `9520ff3`, #31 merged `ac7850a`; `v0.1.0-rc.10` released and on brook (previous code `~/corner-server.rc9`, config `site.toml.bak-rc9`): audio choice on the request form, and **Change audio** on a show's page for admins.
 
 **Verified**
 - brook: 10 services healthy, 12 anime episodes in Jellyfin's Anime library, Seerr's anime target is `Anime - Japanese`.
 - T-039: real Seerr v3.5.2, Sonarr and Jellyfin in Podman with the built hub: a non-admin's choice waits with its profile, and after approval Sonarr has the show on it; an admin's change reaches Sonarr.
 
 **Not verified**
-- T-039 on brook (needs a release); a real anime download from start to finish.
+- T-039's pages on brook while signed in (owner); a real anime download from start to finish.
 
 **Owner decisions**
-- "merged it, tag rc.9 and put it on brook"; "I would like to original to be prefered, with english subs, but I would like to have the option to download the english dubs, as well"; "Move the anime to the anime category"; "yes, build the audio choice into the hub".
+- "merged it, tag rc.9 and put it on brook"; "I would like to original to be prefered, with english subs, but I would like to have the option to download the english dubs, as well"; "Move the anime to the anime category"; "yes, build the audio choice into the hub"; "merged both, tag rc.10 and put it on brook".
 
 ### 2026-12-20 (late): brook on rc.7 + Seerr, Clarence's indexers, T-025 done, T-035 Home, rc.8 (fedora)
 
