@@ -58,6 +58,12 @@ SEVERANCE = {"title": "Severance", "year": 2022, "tmdbId": 95396, "network": "Ap
              "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/371980/posters/a.jpg"}
 PLURIBUS = {"title": "Pluribus", "year": 2025, "tmdbId": 225171, "network": "Apple TV", "seasons": [{"seasonNumber": 1}]}
 FRIEREN = {"title": "Frieren", "year": 2023, "tmdbId": 209867, "genres": ["Animation", "Anime"], "seasons": [{"seasonNumber": 1}]}
+VENDING = {"title": "Reborn as a Vending Machine, I Now Wander the Dungeon", "year": 2023, "tmdbId": 207564, "genres": ["Anime"], "seasons": [{"seasonNumber": 1}, {"seasonNumber": 2}]}
+# Sonarr's own list and profiles (T-039): Frieren is there, on the English dub.
+PROFILES = [{"id": 4, "name": "HD-1080p"}, {"id": 7, "name": "Anime - English Dub"}, {"id": 8, "name": "Anime - Japanese"},
+            {"id": 9, "name": "Anime - Dual Audio"}]
+SONARR_SERIES = [{"id": 2, "tmdbId": 209867, "qualityProfileId": 7, "path": "/data/media/anime/Frieren"}]
+SEARCHED = []   # series ids Sonarr was told to search
 DUNE = {"title": "Dune", "year": 2021, "tmdbId": 438631, "studio": "Legendary Pictures", "runtime": 155,
         "status": "released", "overview": "Paul Atreides goes to Arrakis.",
         "images": [{"coverType": "poster", "remoteUrl": "https://image.tmdb.org/t/p/original/d5.jpg"}]}
@@ -74,6 +80,9 @@ SEERR_TV_SEASONS = {95396: [{"seasonNumber": 0, "name": "Specials", "episodeCoun
                             {"seasonNumber": 1, "name": "Season 1", "episodeCount": 9},
                             {"seasonNumber": 2, "name": "Season 2", "episodeCount": 10}],
                     225171: [{"seasonNumber": 1, "name": "Season 1", "episodeCount": 9}]}
+SEERR_TV_SEASONS[207564] = [{"seasonNumber": 1, "name": "Season 1", "episodeCount": 24}, {"seasonNumber": 2, "name": "Season 2", "episodeCount": 12}]
+SEERR_TV_SEASONS[209867] = [{"seasonNumber": 1, "name": "Season 1", "episodeCount": 28}]
+SEERR_ANIME = {207564, 209867}   # TMDB's anime keyword
 SEERR_MOVIES = {438631}
 SONARR_QUEUE = [{"id": 11, "series": {"title": "Pluribus", "tmdbId": 225171},
                  "episode": {"seasonNumber": 1, "episodeNumber": 3, "title": "Grenade"},
@@ -155,6 +164,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, [SEVERANCE])
                 if term == "tmdb:209867":
                     return self.send(200, [FRIEREN])
+                if term == "tmdb:207564":
+                    return self.send(200, [VENDING])
                 return self.send(200, [s for s in (SEVERANCE, PLURIBUS, FRIEREN) if term and term in s["title"].lower()])
             return self.send(404, {})
         if path.startswith("/api/v3/movie/"):
@@ -208,11 +219,20 @@ class Handler(BaseHTTPRequestHandler):
                 media["requests"].append({"status": status, "seasons": [{"seasonNumber": n} for n in seasons]})
             if media["status"] < 3:
                 media["status"] = 3 if approved else 2
-            made = {"id": len(REQUESTS) + 1, "status": status, "requestedBy": {"id": as_user["id"]},
+            # As Seerr v3.5.2: a profile from anyone but an admin is dropped.
+            made = {"id": len(REQUESTS) + 1, "status": status, "profileId": body.get("profileId") if approved else None, "requestedBy": {"id": as_user["id"]},
                     "media": {"tmdbId": key[1], "mediaType": key[0], "status": media["status"]},
                     "seasons": [{"seasonNumber": n} for n in seasons] if key[0] == "tv" else []}
             REQUESTS.append(made)
-            return self.send(201, {"id": made["id"], "status": status})
+            return self.send(201, {k: made[k] for k in ("id", "status", "profileId", "seasons")})
+        if method == "PUT" and path.startswith("/api/v1/request/"):
+            made = next((r for r in REQUESTS if path == f"/api/v1/request/{r['id']}"), None)
+            if not made or as_user["permissions"] & 2 != 2:
+                return self.send(404 if not made else 403, {})
+            if made["status"] != 1:
+                return self.send(409, {"message": "Only pending requests can be modified."})
+            made["profileId"] = body.get("profileId")
+            return self.send(200, made)
         if method == "GET" and path == "/api/v1/request":
             query = parse_qs(urlparse(self.path).query)
             by = (query.get("requestedBy") or [""])[0]
@@ -230,6 +250,7 @@ class Handler(BaseHTTPRequestHandler):
             out = {"id": tmdb, ("name" if kind == "tv" else "title"): TITLES.get(tmdb, f"Title {tmdb}")}
             if kind == "tv":
                 out["seasons"] = SEERR_TV_SEASONS[tmdb]
+                out["keywords"] = [{"id": 210024, "name": "anime"}] if tmdb in SEERR_ANIME else []
             if (kind, tmdb) in SEERR_MEDIA:
                 out["mediaInfo"] = SEERR_MEDIA[(kind, tmdb)]
             return self.send(200, out)
@@ -252,6 +273,12 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if url.path.startswith("/api/v1/"):
             return self.seerr("GET", url.path, {})
+        if url.path in ("/api/v3/series", "/api/v3/qualityprofile"):
+            if self.headers.get("X-Api-Key") != SONARR_KEY:
+                return self.send(401, None)
+            return self.send(200, SONARR_SERIES if url.path.endswith("series") else PROFILES)
+        if url.path == "/test/searched":   # for the smoke test only
+            return self.send(200, SEARCHED)
         if url.path in ("/api/v3/queue", "/api/v3/history"):
             return self.arr_activity(url.path)
         if url.path.startswith(("/Items", "/UserItems/", "/Shows/", "/api/v3/")):
@@ -275,6 +302,9 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self.send(400, {})
             return self.seerr("POST", urlparse(self.path).path, body if isinstance(body, dict) else {})
+        if self.path == "/api/v3/command" and self.headers.get("X-Api-Key") == SONARR_KEY:
+            SEARCHED.append(json.loads(raw)["seriesId"])
+            return self.send(201, {})
         if self.path == "/Users/AuthenticateByName":
             try:
                 body = json.loads(raw or b"{}")
@@ -297,6 +327,21 @@ class Handler(BaseHTTPRequestHandler):
                          "DateCreated": f"2026-12-20T00:00:{len(KEYS):02d}Z"})
             return self.send(204, None)
         self.send(404, {})
+
+    def do_PUT(self):
+        try:
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        except ValueError:
+            return self.send(400, {})
+        path = urlparse(self.path).path
+        if path.startswith("/api/v1/"):
+            return self.seerr("PUT", path, body)
+        if path == "/api/v3/series/editor" and self.headers.get("X-Api-Key") == SONARR_KEY:
+            for s in SONARR_SERIES:
+                if s["id"] in body.get("seriesIds", []):
+                    s["qualityProfileId"] = body["qualityProfileId"]
+            return self.send(202, SONARR_SERIES)
+        return self.send(404, {})
 
     def log_message(self, *args):
         pass

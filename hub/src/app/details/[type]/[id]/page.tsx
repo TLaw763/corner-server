@@ -5,9 +5,10 @@
  * (a show's seasons as checkboxes; a plain form, no JavaScript needed).
  */
 import { notFound, redirect } from "next/navigation";
+import { AUDIO_LABEL, audioSettings, requestChoices, showAudio, type Audio, type ShowAudio } from "../../../../core/audio";
 import { buildDock } from "../../../../core/deck";
 import { hubState } from "../../../../core/hub";
-import { details, explain, KIND_OF, kindsOn, librariesOn, mediaEnv, type MediaDetails, type MediaType } from "../../../../core/media";
+import { details, explain, KIND_OF, kindsOn, librariesOn, mediaEnv, MediaError, type MediaDetails, type MediaType } from "../../../../core/media";
 import { currentUser } from "../../../../core/session";
 import { Dock } from "../../../dock";
 import { TopBar } from "../../../topbar";
@@ -42,6 +43,18 @@ function SeasonList({ seasons }: { seasons: SeasonChoice[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Radio buttons for the audio, inside a form (T-039). */
+function AudioChoice({ choices, current, legend = "Audio" }: { choices: Audio[]; current: Audio | null; legend?: string }) {
+  return (
+    <fieldset className="audio-choice" data-testid="audio-choice">
+      <legend>{legend}</legend>
+      {choices.map((a) => (
+        <label key={a}><input type="radio" name="audio" value={a} defaultChecked={a === current} required />{AUDIO_LABEL[a]}</label>
+      ))}
+    </fieldset>
   );
 }
 
@@ -84,6 +97,20 @@ export default async function Details({ params, searchParams }: {
       requestProblem = explain(err);
     }
   }
+  // Anime audio (T-039). Sonarr failing only hides it.
+  const audio = item && type === "tv" ? audioSettings(state.config) : null;
+  let show: ShowAudio | null = null;
+  let sonarrKnows = false;
+  if (audio) {
+    try {
+      show = await showAudio(mediaEnv(), Number(id), audio);
+      sonarrKnows = true;
+    } catch (err) {
+      if (!(err instanceof MediaError)) throw err;
+    }
+  }
+  // A show Sonarr has keeps its audio, whatever a later request says.
+  const pickAudio = audio && info?.anime && sonarrKnows && !show;
   const outcome = one(query.req);
   const open = info?.seasons.filter((s) => !s.status) ?? [];
   const here = `/details/${type}/${id}`;
@@ -129,12 +156,31 @@ export default async function Details({ params, searchParams }: {
                   {open.length > 0 ? (
                     <RequestForm type="tv" tmdbId={item.tmdbId!} back={here} label="Request ticked seasons">
                       <SeasonList seasons={info.seasons} />
+                      {pickAudio && <AudioChoice choices={requestChoices(audio.usual)} current={audio.usual} />}
                     </RequestForm>
                   ) : (
                     <>
                       <SeasonList seasons={info.seasons} />
                       <p className="muted" data-testid="seasons-all-asked">Every season is in the library or asked for.</p>
                     </>
+                  )}
+                </section>
+              )}
+              {show?.anime && (
+                <section className="seasons" data-testid="show-audio" data-audio={show.audio ?? "custom"}>
+                  <h3>Audio</h3>
+                  <p className="muted">{show.audio ? AUDIO_LABEL[show.audio] : "Set by hand in Sonarr"}, for the whole show.</p>
+                  {user.isAdmin && (
+                    <details>
+                      <summary>Change audio</summary>
+                      <form method="post" action="/api/audio" className="request-form" data-testid="audio-form">
+                        <input type="hidden" name="id" value={id} />
+                        <AudioChoice choices={["japanese", "dub", "dual", "any"]} current={show.audio} legend="Change to" />
+                        <label><input type="checkbox" name="search" value="1" />Look now for episodes to replace the ones here</label>
+                        <p className="muted">Replaced episodes are deleted. Without the tick, episodes already here can still be replaced when a better match comes out.</p>
+                        <button type="submit" data-testid="audio-button">Change audio</button>
+                      </form>
+                    </details>
                   )}
                 </section>
               )}

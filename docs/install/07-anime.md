@@ -26,5 +26,6 @@ setup anime/jellyfin: Jellyfin: 'Anime' library
 
 ## 3. Look
 - `http://brook.local`: **Anime** in the dock. Search one, **Request…**, pick seasons.
+- **Audio** under the seasons (Original, English dub, Both in one file) needs the hub release after `v0.1.0-rc.9` (T-039).
 - Sonarr (`:8989`): the show has the tag `anime` and sits under `/data/media/anime`; qBittorrent (`:8080`) shows its downloads under **anime**.
 - Shows you already had stay in `tv/` until you move them (module README, Notes).

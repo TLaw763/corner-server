@@ -165,7 +165,7 @@ describe("requestInfo and statusIndex", () => {
 
   it("details: a title Seerr has never seen has no status; the queue failing doesn't matter", async () => {
     const { env } = fakeEnv({ "GET seerr/api/v1/movie/5": () => Response.json({ message: "nope" }, { status: 404 }) });
-    expect(await requestInfo(env, "movie", 5)).toEqual({ status: null, seasons: [] });
+    expect(await requestInfo(env, "movie", 5)).toEqual({ status: null, seasons: [], anime: false });
   });
 
   it("search cards: one status per title Seerr knows", async () => {

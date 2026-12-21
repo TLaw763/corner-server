@@ -235,7 +235,12 @@ button:disabled, input:disabled { opacity: .5; cursor: not-allowed; }
 .seasons h3 { margin: 1rem 0 .4rem; font-size: 1.05rem; }
 .season-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
 .season-list label, .season-done { display: inline-flex; gap: .45rem; align-items: center; min-height: 2rem; }
-.season-list input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: var(--corner-accent); }
+.audio-choice { border: 0; margin: .4rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; }
+.audio-choice legend { font-weight: 600; padding: 0; }
+.audio-choice label, .request-form > label { display: inline-flex; gap: .45rem; align-items: center; min-height: 2rem; }
+.request-form > .muted { margin: 0; }
+[data-testid="show-audio"] summary { cursor: pointer; min-height: 2rem; }
+.audio-choice input, .request-form > label input, .season-list input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: var(--corner-accent); }
 .downloads, .arrivals { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .8rem; }
 .download { display: grid; gap: .3rem; }
 .download-title { font-weight: 600; overflow-wrap: anywhere; }

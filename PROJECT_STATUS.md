@@ -14,12 +14,12 @@
 | **Repo** | https://github.com/TLaw763/corner-server (public since 2026-12-19, no licence) |
 
 ## In flight
-- No open PRs. T-035 in `owner-test`: #29 merged `f48b844`, rc.8 on brook 2026-12-20; waiting for the owner's checklist.
+- Open: #31 (Seerr step fix) and T-039's PR. T-035 in `owner-test`: #29 merged `f48b844`, rc.8 on brook 2026-12-20; waiting for the owner's checklist.
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
 1. Owner: #29's checklist on brook; then T-035 is done
 2. T-036 indexer picker in the hub (slice plan first; D-027 amended)
-3. T-026 `anime` + `jellyfin-theme`
+3. T-039 anime audio choice in the hub (PR open; T-026 `anime` is on brook, rc.9), then T-038 `jellyfin-theme`
 
 ## Waiting on the owner (at home)
 - T-012: Wi-Fi → NetworkManager on brook once a network cable is there

@@ -270,6 +270,10 @@ check "… Seerr has it, from ci" python3 -I -c 'import json,sys,urllib.request 
 r=json.load(u.urlopen(u.Request(f"http://127.0.0.1:{sys.argv[1]}/api/v1/request?take=50", headers={"X-Api-Key": sys.argv[2]})))
 sys.exit(0 if any(x["media"]["tmdbId"]==95396 and [s["seasonNumber"] for s in x["seasons"]]==[2] and x["requestedBy"]["jellyfinUsername"]=="ci" for x in r["results"]) else 1)' "$seerr_port" "$(sed -n "s/^CORNER_DOWNLOADS__SEERR_API_KEY='\(.*\)'$/\1/p" "$data/.env")"
 
+echo "== anime audio through the hub (T-039)"
+# ci-check-anime.py left Frieren in Sonarr on the English dub (the site's usual).
+python3 -I scripts/ci-check-audio.py "$data/.env" "$hub" "$seerr_port" "$sonarr_port" || fail=1
+
 hub_json=$(docker compose -p "$project" exec -T hub cat /data/hub.json)
 check "no key is in hub.json" bash -c 'for v in CORNER_CORE__JELLYFIN_API_KEY CORNER_SERIES__API_KEY CORNER_MOVIES__API_KEY CORNER_DOWNLOADS__QBIT_PASSWORD CORNER_DOWNLOADS__PROWLARR_API_KEY CORNER_DOWNLOADS__SEERR_API_KEY; do k=$(sed -n "s/^$v='"'"'\(.*\)'"'"'$/\1/p" "$1"); [ -n "$k" ] && ! grep -qF "$k" <<<"$2" || exit 1; done' _ "$data/.env" "$hub_json"
 
