@@ -22,7 +22,11 @@ With the [`downloads`](../downloads/README.md) module on, its steps also give an
 | `japanese` | `Anime - Japanese` | no dubs, no dual audio |
 | `dual` | `Anime - Dual Audio` | only releases with both |
 
-All three profiles are always made, so **one show** can be switched in Sonarr (the show → Edit → Quality Profile), then searched again. Changing `audio` only affects later requests. The profiles go by release names: a name that says nothing about a dub counts as Japanese, and some shows never get a dub. Picking the audio per request in the hub isn't built yet.
+All three profiles are always made, so the choice can be made per show, in the hub:
+- **When requesting:** pick the audio under the seasons; the setting above is the one already ticked. Anyone who can request can pick.
+- **Later:** the show's page → **Change audio** (Jellyfin admins). Tick **Look now** to replace the episodes already there; replaced files are deleted.
+
+The choice is for the whole show, and a show has one version of each episode: for both languages pick *Both in one file*. In Sonarr it is the show → Edit → Quality Profile. Changing `audio` only affects later requests. The profiles go by release names: a name that says nothing about a dub counts as Japanese, and some shows never get a dub. Nothing checks that a release has English subtitles.
 
 ## In the hub
 **Anime** in the dock: a search that shows only anime (by TheTVDB's genre), and the anime folder's library. **Series** then leaves that folder out of its library, but its search still finds every show, for anime that isn't marked as such. Anime films stay under Movies.

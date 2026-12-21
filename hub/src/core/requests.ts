@@ -69,13 +69,18 @@ export const OUTCOMES: Record<string, { text: string; ok: boolean }> = {
   account: { text: "Seerr doesn't know your account yet. Ask the admin to run corner up.", ok: false },
   refused: { text: "Seerr refused the request. An admin can see why in Seerr.", ok: false },
   unavailable: { text: "Requests aren't working right now. An admin can check Seerr.", ok: false },
+  "audio-usual": { text: "Requested, but with the usual audio: Seerr didn't take the choice. An admin can change it here once the show is added.", ok: false },
+  "audio-changed": { text: "Audio changed. New episodes follow it.", ok: true },
+  "audio-searching": { text: "Audio changed. Sonarr is looking for episodes to replace the ones here.", ok: true },
+  "audio-missing": { text: "Sonarr doesn't have this show as anime, so its audio wasn't changed.", ok: false },
+  "audio-failed": { text: "The audio wasn't changed: Sonarr isn't answering, or its anime profile is gone. On the server: corner up.", ok: false },
   setup: { text: "Requests aren't set up yet. On the server: corner logins set seerr, then corner up.", ok: false },
 };
 
 interface SeerrAnswer { status: number; data: unknown }
 
 /** Seerr's API, optionally as one of its users. Throws MediaError for no key / unreachable. */
-async function seerr(env: MediaEnv, method: "GET" | "POST", path: string, body?: unknown, asUser?: number): Promise<SeerrAnswer> {
+export async function seerr(env: MediaEnv, method: "GET" | "POST" | "PUT", path: string, body?: unknown, asUser?: number): Promise<SeerrAnswer> {
   if (!env.seerr.key) throw new MediaError("no_key", "Seerr");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), env.timeoutMs ?? MEDIA_TIMEOUT_MS);
@@ -153,18 +158,22 @@ export async function seerrUserId(env: MediaEnv, user: User): Promise<number> {
 export interface RequestResult {
   /** Seerr's answer: approved now, or waiting for an admin. */
   status: MediaStatus;
+  /** Seerr's own answer: the request it made. */
+  made: unknown;
 }
 
 /**
  * Ask Seerr for a movie, or for some seasons of a show ("all" or a list),
- * as this person. Seerr decides the rest (server, profile, folder).
+ * as this person. Seerr decides the rest (server, folder, and the profile
+ * unless `profileId` says; it takes that from its admins only, T-039).
  */
-export async function requestMedia(env: MediaEnv, user: User, type: MediaType, tmdbId: number, seasons?: number[] | "all"): Promise<RequestResult> {
+export async function requestMedia(env: MediaEnv, user: User, type: MediaType, tmdbId: number, seasons?: number[] | "all", profileId?: number): Promise<RequestResult> {
   const as = await seerrUserId(env, user);
   const body: Record<string, unknown> = { mediaType: type, mediaId: tmdbId };
   if (type === "tv") {
     if (seasons !== "all" && (!seasons || !seasons.length)) throw new RequestRefused("Pick at least one season.", 400, "seasons");
     body.seasons = seasons;
+    if (profileId !== undefined) body.profileId = profileId;
   }
   const answer = await seerr(env, "POST", "/request", body, as);
   if (answer.status !== 200 && answer.status !== 201) {
@@ -176,6 +185,7 @@ export async function requestMedia(env: MediaEnv, user: User, type: MediaType, t
     status: status === REQUEST.PENDING
       ? { kind: "waiting", label: "Waiting for approval" }
       : { kind: "requested", label: "Requested" },
+    made: answer.data,
   };
 }
 
@@ -191,7 +201,12 @@ export interface RequestInfo {
   status: MediaStatus | null;
   /** Shows: each season (no specials), with what's become of it. */
   seasons: SeasonChoice[];
+  /** Seerr treats it as anime (TMDB's keyword), so its audio can be chosen (T-039). */
+  anime: boolean;
 }
+
+/** TMDB's "anime" keyword, the one Seerr goes by. */
+const ANIME_KEYWORD = 210024;
 
 interface SeerrSeason { seasonNumber?: unknown; name?: unknown; episodeCount?: unknown; status?: unknown }
 interface SeerrRequest { status?: unknown; seasons?: SeerrSeason[] }
@@ -237,14 +252,15 @@ export async function requestInfo(env: MediaEnv, type: MediaType, tmdbId: number
     seerr(env, "GET", `/${type}/${tmdbId}`),
     queuePercents(env, KIND_OF[type]).catch(() => new Map<number, number>()),
   ]);
-  if (answer.status === 404) return { status: null, seasons: [] };
+  if (answer.status === 404) return { status: null, seasons: [], anime: false };
   if (answer.status === 403) throw new MediaError("no_key", "Seerr");
   if (answer.status !== 200) throw new MediaError("bad_response", "Seerr");
-  const data = answer.data as { mediaInfo?: SeerrMediaInfo; seasons?: SeerrSeason[] } | null;
+  const data = answer.data as { mediaInfo?: SeerrMediaInfo; seasons?: SeerrSeason[]; keywords?: { id?: unknown }[] } | null;
   const info = data?.mediaInfo;
   return {
     status: statusFrom(int(info?.status), percents.get(tmdbId)),
     seasons: type === "tv" ? seasonChoices(data?.seasons, info) : [],
+    anime: type === "tv" && Array.isArray(data?.keywords) && data.keywords.some((k) => k?.id === ANIME_KEYWORD),
   };
 }
 
@@ -424,7 +440,10 @@ interface ArrRecord {
   movie?: { title?: unknown; tmdbId?: unknown };
 }
 
-async function arrGet(env: MediaEnv, kind: ArrKind, path: string): Promise<unknown> {
+export const arrGet = (env: MediaEnv, kind: ArrKind, path: string) => arrCall(env, kind, "GET", path);
+export const arrSend = (env: MediaEnv, kind: ArrKind, method: "PUT" | "POST", path: string, body: unknown) => arrCall(env, kind, method, path, body);
+
+async function arrCall(env: MediaEnv, kind: ArrKind, method: "GET" | "PUT" | "POST", path: string, body?: unknown): Promise<unknown> {
   const [service, conf] = kind === "series" ? (["Sonarr", env.sonarr] as const) : (["Radarr", env.radarr] as const);
   if (!conf.key) throw new MediaError("no_key", service);
   const controller = new AbortController();
@@ -432,7 +451,9 @@ async function arrGet(env: MediaEnv, kind: ArrKind, path: string): Promise<unkno
   try {
     let res: Response;
     try {
-      res = await env.fetchImpl(`${conf.base}${path}`, { headers: { accept: "application/json", "x-api-key": conf.key }, cache: "no-store", redirect: "manual", signal: controller.signal });
+      res = await env.fetchImpl(`${conf.base}${path}`, {
+        method, body: body === undefined ? undefined : JSON.stringify(body),
+        headers: { accept: "application/json", "x-api-key": conf.key, ...(body === undefined ? {} : { "content-type": "application/json" }) }, cache: "no-store", redirect: "manual", signal: controller.signal });
     } catch {
       throw new MediaError("unreachable", service);
     }

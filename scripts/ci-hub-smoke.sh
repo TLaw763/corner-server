@@ -352,6 +352,31 @@ nokeys_home=$(body /)
 check "no keys: Home says what's wrong once, and Downloading now says which key" bash -c '[[ $(grep -o "corner logins set jellyfin" <<<"${1%%"<script>(self.__next_f"*}" | wc -l) == 1 ]] && grep -q "no working Sonarr key" <<<"$1" && ! grep -q "data-testid=\"home-empty\"" <<<"$1"' _ "$nokeys_home"
 start "$tmp/two-modules/hub/hub.json"
 
+echo "== anime audio (T-039)"
+mkdir -p "$tmp/audio-site"
+printf '[site]\nname = "Audio test"\n\n[modules.series]\n\n[modules.anime]\naudio = "japanese"\n\n[modules.downloads]\n' >"$tmp/audio-site/site.toml"
+cli/bin/corner render --site "$tmp/audio-site/site.toml" --out "$tmp/audio" >/dev/null
+sign_in ci ci-pass >/dev/null; start "$tmp/audio/hub/hub.json"; sign_in ci ci-pass >/dev/null
+sign_in viewer viewer-pass "$tmp/audio-viewer" >/dev/null
+fake() { curl -s -H 'X-Api-Key: fake-sonarr-key' "http://127.0.0.1:$jf_port$1"; }
+last_profile() { curl -s -H 'X-Api-Key: fake-seerr-key' "http://127.0.0.1:$jf_port/api/v1/request?take=1" | python3 -c 'import json,sys;print(json.load(sys.stdin)["results"][0]["profileId"])'; }
+new=$(body /details/tv/207564)
+check "a new anime: pick its audio, original ticked, no 'whatever'" bash -c 'grep -q "data-testid=\"audio-choice\"" <<<"$1" && grep -qE "<input type=\"radio\"[^>]*(checked=\"\"[^>]*value=\"japanese\"|value=\"japanese\"[^>]*checked=\"\")" <<<"$1" && grep -q "value=\"dub\"" <<<"$1" && ! grep -q "value=\"any\"" <<<"$1"' _ "$new"
+check "a show that isn't anime has no audio choice" bash -c '! grep -q "audio-choice" <<<"$1"' _ "$(body /details/tv/95396)"
+check "an admin asks for the English dub: Seerr gets that profile" bash -c '[[ $1 == "303 "*"req=requested" ]] && [ "$2" = 7 ]' _ "$(ask "$jar" -d type=tv -d id=207564 -d season=1 -d audio=dub)" "$(last_profile)"
+check "someone else asks for both: it waits, and still has the profile" bash -c '[[ $1 == "303 "*"req=waiting" ]] && [ "$2" = 9 ]' _ "$(ask "$tmp/audio-viewer" -d type=tv -d id=207564 -d season=2 -d audio=dual)" "$(last_profile)"
+check "a made-up audio → 400" test "$(status /api/request -X POST -H "$here" -d type=tv -d id=207564 -d season=1 -d audio=klingon)" = 400
+have=$(body /details/tv/209867)
+check "an anime Sonarr has shows its audio, and an admin can change it" bash -c 'grep -q "data-audio=\"dub\"" <<<"$1" && grep -q "data-testid=\"audio-form\"" <<<"$1"' _ "$have"
+check "… others see it but can't change it" bash -c 'grep -q "data-audio=\"dub\"" <<<"$1" && ! grep -q "audio-form" <<<"$1"' _ "$(curl -s -b "$tmp/audio-viewer" "http://127.0.0.1:$port/details/tv/209867")"
+audio() { curl -s -b "$1" -o /dev/null -w '%{http_code} %{redirect_url}' -H "${here2:-$here}" "${@:2}" "http://127.0.0.1:$port/api/audio"; }
+check "POST /api/audio by someone who isn't an admin → 403, nothing changed" bash -c '[[ $1 == "403 "* ]] && grep -q "\"qualityProfileId\": 7" <<<"$2"' _ "$(audio "$tmp/audio-viewer" -d id=209867 -d audio=japanese)" "$(fake /api/v3/series)"
+check "… from another site → 403" bash -c '[[ $1 == "403 "* ]]' _ "$(here2='Origin: http://evil.example' audio "$jar" -d id=209867 -d audio=japanese)"
+check "… without a session → 401" test "$(anon_status /api/audio -X POST -H "$here" -d id=209867 -d audio=japanese)" = 401
+check "an admin changes it: the profile only, no search" bash -c '[[ $1 == "303 "*"/details/tv/209867?req=audio-changed" ]] && grep -q "\"qualityProfileId\": 8" <<<"$2" && [ "$3" = "[]" ]' _ "$(audio "$jar" -d id=209867 -d audio=japanese)" "$(fake /api/v3/series)" "$(fake /test/searched)"
+check "… with replacements: Sonarr searches" bash -c '[[ $1 == *"req=audio-searching" ]] && [ "$2" = "[2]" ]' _ "$(audio "$jar" -d id=209867 -d audio=dub -d search=1)" "$(fake /test/searched)"
+check "… a show Sonarr doesn't have" bash -c '[[ $1 == *"req=audio-missing" ]]' _ "$(audio "$jar" -d id=207564 -d audio=dub)"
+
 echo "== Jellyfin's wizard not done"
 kill "$jf_pid"; wait "$jf_pid" 2>/dev/null || true
 FAKE_JF_WIZARD=0 PORT=$jf_port python3 -I scripts/fake-jellyfin.py &
