@@ -7,7 +7,7 @@
 import { notFound, redirect } from "next/navigation";
 import { buildDock } from "../../../../core/deck";
 import { hubState } from "../../../../core/hub";
-import { details, explain, KIND_OF, kindsOn, mediaEnv, type MediaDetails, type MediaType } from "../../../../core/media";
+import { details, explain, KIND_OF, kindsOn, librariesOn, mediaEnv, type MediaDetails, type MediaType } from "../../../../core/media";
 import { currentUser } from "../../../../core/session";
 import { Dock } from "../../../dock";
 import { TopBar } from "../../../topbar";
@@ -59,8 +59,8 @@ export default async function Details({ params, searchParams }: {
   if (!user) redirect(`/login?next=${encodeURIComponent(`/details/${type}/${id}`)}`);
   const state = hubState();
   if (!state.ok || (type !== "tv" && type !== "movie") || !/^\d{1,9}$/.test(id)) notFound();
-  const kind = KIND_OF[type as MediaType];
-  if (!kindsOn(state.config.modules.map((m) => m.id)).includes(kind)) notFound();
+  const on = state.config.modules.map((m) => m.id);
+  if (!kindsOn(on).includes(KIND_OF[type as MediaType])) notFound();
 
   let item: MediaDetails | null = null;
   let problem: string | null = null;
@@ -70,10 +70,11 @@ export default async function Details({ params, searchParams }: {
     problem = explain(err);
   }
   if (!item && !problem) notFound();
+  const kind = item?.anime && librariesOn(on).includes("anime") ? "anime" : KIND_OF[type as MediaType];
   const play = item ? playUrl(await jellyfinWeb(state.config), item.jellyfinId) : null;
 
   // Requests (T-025): only with the downloads module; Seerr failing never breaks the page.
-  const requests = state.config.modules.some((m) => m.id === "downloads");
+  const requests = on.includes("downloads");
   let info: RequestInfo | null = null;
   let requestProblem: string | null = null;
   if (item && requests) {

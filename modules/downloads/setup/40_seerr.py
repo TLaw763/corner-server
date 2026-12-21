@@ -75,7 +75,16 @@ for module in dk.media_on():
         kit.fail(f"{app.capitalize()} has no '{want}' quality profile: was it renamed or deleted?")
     saved = api("GET", f"/settings/{app}")
     existing = next((s for s in saved if s.get("hostname") == app and not s.get("is4k")), None)
-    item = dk.seerr_server(module, key, profile, existing)
+    anime = None
+    if module == "series" and dk.ANIME in dk.modules_on():
+        # Seerr knows anime by TMDB's keyword; its requests get their own folder, tag and profile (T-026).
+        name = dk.ANIME_PROFILES.get(kit.setting("audio", dk.ANIME) or "any", want)
+        anime = (next((p for p in found.get("profiles", []) if p["name"] == name), None),
+                 next((t["id"] for t in found.get("tags", []) if t["label"].lower() == dk.ANIME), None))
+        if None in anime:
+            kit.fail(f"Sonarr has no '{name}' profile or no anime tag: the anime module's sonarr step makes them; "
+                     "run corner up again")
+    item = dk.seerr_server(module, key, profile, existing, anime)
     if existing is None:
         api("POST", f"/settings/{app}", item)
         kit.say(f"Seerr sends {'shows' if module == 'series' else 'movies'} to {app.capitalize()} ({want})")

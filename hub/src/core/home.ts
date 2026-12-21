@@ -8,7 +8,7 @@
  * { Items }). The hub's key is used (JELLYFIN_API_KEY, D-024), as for the library.
  */
 import type { Panel } from "./module";
-import { jellyfinGet, isJellyfinId, MediaError, type MediaEnv, type MediaKind } from "./media";
+import { jellyfinGet, isJellyfinId, MediaError, type MediaEnv, type ArrKind } from "./media";
 
 /** Each list is small: Home is a glance, the library panels hold the rest. */
 export const HOME_LIMIT = 12;
@@ -80,7 +80,7 @@ export function episodeLine(item: JfHomeItem): string | null {
  * Jellyfin id, for episodes and seasons (they don't carry the show's). Null
  * for anything without a usable id or name, or of a kind that's off.
  */
-export function homeCard(item: JfHomeItem, kinds: MediaKind[], seriesTmdb: Map<string, number> = new Map()): HomeCard | null {
+export function homeCard(item: JfHomeItem, kinds: ArrKind[], seriesTmdb: Map<string, number> = new Map()): HomeCard | null {
   const id = jfId(item.Id);
   if (!id) return null;
   const type = item.Type;
@@ -146,7 +146,7 @@ const COMMON = {
  * fails comes back empty unless all three fail: then the error is thrown,
  * so Home says once that Jellyfin can't be reached.
  */
-export async function homeData(env: MediaEnv, userId: string, kinds: MediaKind[]): Promise<HomeData> {
+export async function homeData(env: MediaEnv, userId: string, kinds: ArrKind[]): Promise<HomeData> {
   const types = [kinds.includes("movies") ? "Movie" : null, kinds.includes("series") ? "Episode" : null].filter(Boolean).join(",");
   if (!types) return { resume: [], nextUp: [], latest: [] };
   const series = kinds.includes("series");

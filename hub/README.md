@@ -6,12 +6,12 @@ It reads `hub.json` (written by `corner render`, see `cli/README.md`) from `HUB_
 
 ## Media: series and movies (T-024)
 
-`src/core/media.ts` holds every call to Jellyfin, Sonarr and Radarr for the `series` and `movies` modules; `src/app/media.tsx` draws them. Keys come from the hub's env, set by `core/compose.yml` from the install's `.env`, and never from `hub.json`: `JELLYFIN_API_KEY` (D-024), `SONARR_API_KEY` and `RADARR_API_KEY`. `SONARR_URL` and `RADARR_URL` default to the compose services (`http://sonarr:8989`, `http://radarr:7878`). A missing or refused key makes the panel say which command to run. Everything needs a session, and only works for a module that is turned on (404 otherwise). Paths are Clarence's (D-010):
+`src/core/media.ts` holds every call to Jellyfin, Sonarr and Radarr for the `series` and `movies` modules; `src/app/media.tsx` draws them. Keys come from the hub's env, set by `core/compose.yml` from the install's `.env`, and never from `hub.json`: `JELLYFIN_API_KEY` (D-024), `SONARR_API_KEY` and `RADARR_API_KEY`. `SONARR_URL` and `RADARR_URL` default to the compose services (`http://sonarr:8989`, `http://radarr:7878`). A missing or refused key makes the panel say which command to run. Everything needs a session, and only works for a module that is turned on (404 otherwise). `anime` (T-026) is Sonarr's too: its library is what Jellyfin has under `/data/media/anime/` (Series then leaves that out), its search keeps only what `isAnime` recognises. Paths are Clarence's (D-010):
 
 | Path | What |
 |---|---|
-| `GET /api/library/<series\|movies>` | `{kind, items}`: the person's Jellyfin library of that kind (Jellyfin applies their access). 503 without a Jellyfin key, 502 if a service fails. |
-| `GET /api/search?q=…[&kind=…]` | `{q, series?, movies?, errors?}`: Sonarr's and Radarr's lookups (20 at most each), with `inLibrary` and `jellyfinId` for what's already there. Adding is a request through Seerr (below). |
+| `GET /api/library/<series\|movies\|anime>` | `{kind, items}`: the person's Jellyfin library of that kind (Jellyfin applies their access). 503 without a Jellyfin key, 502 if a service fails. |
+| `GET /api/search?q=…[&kind=…]` | `{q, series?, movies?, anime?, errors?}`: Sonarr's and Radarr's lookups (20 at most each), with `inLibrary` and `jellyfinId` for what's already there. Adding is a request through Seerr (below). |
 | `GET /api/img/jellyfin/<id>[?type=Primary\|Backdrop\|Thumb&maxWidth=…]` | An item's picture through the hub's key: only 32-hex ids, image types only, 10 MB at most, `private` cache for an hour. |
 | `/details/<tv\|movie>/<TMDB id>` | Poster, facts, overview, and either **Play in Jellyfin** (on the host the browser used, Jellyfin's port from `hub.json`) or "not in your library"; with `downloads` on, its status and a Request form (below). |
 

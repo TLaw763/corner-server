@@ -9,7 +9,7 @@ core = ">=0.1 <1.0"
 summary = "qBittorrent, Prowlarr, FlareSolverr and Seerr: requests, then downloads what Series and Movies want, seeds and tidies up."
 # Series, Movies or both (each provides media-manager); it sets up whichever is on.
 requires = ["media-manager"]
-optional = ["series", "movies"]
+optional = ["series", "movies", "anime"]   # anime (T-026): after it, so its tag and profiles exist
 
 [storage]
 media = ["downloads/tv", "downloads/movies"]   # same disk as tv/ and movies/, so imports are hard links

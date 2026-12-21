@@ -14,9 +14,11 @@ import { jellyfinUrl } from "./jellyfin";
 export type { MediaKind };
 export type MediaType = "tv" | "movie";
 
-export const KINDS: MediaKind[] = ["series", "movies"];
-export const TYPE_OF: Record<MediaKind, MediaType> = { series: "tv", movies: "movie" };
-export const KIND_OF: Record<MediaType, MediaKind> = { tv: "series", movie: "movies" };
+/** The kinds with an app of their own (Sonarr, Radarr): queues, history, requests. */
+export type ArrKind = Exclude<MediaKind, "anime">;
+export const KINDS: ArrKind[] = ["series", "movies"];
+export const TYPE_OF: Record<MediaKind, MediaType> = { series: "tv", movies: "movie", anime: "tv" };
+export const KIND_OF: Record<MediaType, ArrKind> = { tv: "series", movie: "movies" };
 
 export const MEDIA_TIMEOUT_MS = 10_000;
 /** A home library is hundreds of items; this only stops a runaway page. */
@@ -48,6 +50,8 @@ export interface MediaDetails extends MediaCard {
   by: string | null;
   genres: string[];
   status: string | null;
+  /** A show that belongs under Anime (T-026). */
+  anime: boolean;
 }
 
 export class MediaError extends Error {
@@ -82,9 +86,26 @@ export function mediaEnv(env: Record<string, string | undefined> = process.env, 
   };
 }
 
-/** The media kinds whose module is turned on in hub.json. */
-export function kindsOn(moduleIds: string[]): MediaKind[] {
+/** The kinds with their own app whose module is turned on in hub.json. */
+export function kindsOn(moduleIds: string[]): ArrKind[] {
   return KINDS.filter((k) => moduleIds.includes(k));
+}
+
+/** The libraries to show: those, and anime (T-026), which is Sonarr's too. */
+export function librariesOn(moduleIds: string[]): MediaKind[] {
+  const on: MediaKind[] = kindsOn(moduleIds);
+  return moduleIds.includes("anime") && on.includes("series") ? [...on, "anime"] : on;
+}
+
+/** The anime module's folder, as Jellyfin sees it (modules/anime). */
+const ANIME_FOLDER = "/data/media/anime/";
+const isAnimeItem = (item: JfItem) => typeof item.Path === "string" && item.Path.startsWith(ANIME_FOLDER);
+
+/** A show Sonarr's lookup (TheTVDB) calls anime, or Japanese animation. */
+export function isAnime(item: ArrItem): boolean {
+  const genres = Array.isArray(item.genres) ? item.genres : [];
+  return genres.includes("Anime")
+    || (genres.includes("Animation") && (item.originalLanguage as { name?: unknown } | undefined)?.name === "Japanese");
 }
 
 /** JSON from a service; `missingIsNull`: a 404 answers null (an id it doesn't know). */
@@ -118,6 +139,7 @@ interface JfItem {
   Id?: unknown;
   Name?: unknown;
   ProductionYear?: unknown;
+  Path?: unknown;
   ProviderIds?: Record<string, unknown>;
   ImageTags?: Record<string, unknown>;
 }
@@ -175,7 +197,7 @@ async function libraryItems(env: MediaEnv, userId: string, kind: MediaKind): Pro
     Recursive: "true",
     SortBy: "SortName",
     SortOrder: "Ascending",
-    Fields: "ProviderIds",
+    Fields: "ProviderIds,Path",
     EnableImageTypes: "Primary",
     ImageTypeLimit: "1",
     Limit: String(LIBRARY_LIMIT),
@@ -183,10 +205,15 @@ async function libraryItems(env: MediaEnv, userId: string, kind: MediaKind): Pro
   return items(data);
 }
 
-/** The person's library of one kind, by name. Jellyfin applies their access rights. */
-export async function library(env: MediaEnv, userId: string, kind: MediaKind): Promise<MediaCard[]> {
+/**
+ * The person's library of one kind, by name. Jellyfin applies their access
+ * rights. `animeApart`: the anime module is on, so Shows leaves its folder out.
+ */
+export async function library(env: MediaEnv, userId: string, kind: MediaKind, animeApart = false): Promise<MediaCard[]> {
   const type = TYPE_OF[kind];
-  return (await libraryItems(env, userId, kind)).map((i) => cardFromJellyfin(i, type)).filter((c): c is MediaCard => c !== null);
+  const found = (await libraryItems(env, userId, kind))
+    .filter((i) => (kind === "anime" ? isAnimeItem(i) : !(animeApart && kind === "series" && isAnimeItem(i))));
+  return found.map((i) => cardFromJellyfin(i, type)).filter((c): c is MediaCard => c !== null);
 }
 
 /** Where things are in the person's library: "tmdb:<id>" and "tvdb:<id>" → Jellyfin id. */
@@ -220,12 +247,13 @@ interface ArrItem {
   network?: unknown;
   studio?: unknown;
   genres?: unknown;
+  originalLanguage?: unknown;
   status?: unknown;
   seasons?: { seasonNumber?: unknown }[];
 }
 
 function arr(env: MediaEnv, kind: MediaKind, path: string, params: Record<string, string>, missingIsNull = false): Promise<unknown> {
-  const [service, conf] = kind === "series" ? (["Sonarr", env.sonarr] as const) : (["Radarr", env.radarr] as const);
+  const [service, conf] = kind !== "movies" ? (["Sonarr", env.sonarr] as const) : (["Radarr", env.radarr] as const);
   if (!conf.key) throw new MediaError("no_key", service);
   return getJson(env, service, `${conf.base}${path}?${new URLSearchParams(params)}`, { "x-api-key": conf.key }, missingIsNull);
 }
@@ -261,7 +289,7 @@ export function cardFromArr(item: ArrItem, kind: MediaKind, index: LibraryIndex)
   const title = toText(item.title);
   if (!title) return null;
   const tmdbId = toInt(item.tmdbId);
-  const tvdbId = kind === "series" ? toInt(item.tvdbId) : null;
+  const tvdbId = kind !== "movies" ? toInt(item.tvdbId) : null;
   const jellyfinId = (tmdbId ? index.get(`tmdb:${tmdbId}`) : undefined) ?? (tvdbId ? index.get(`tvdb:${tvdbId}`) : undefined) ?? null;
   const year = toInt(item.year);
   return {
@@ -278,7 +306,7 @@ export function cardFromArr(item: ArrItem, kind: MediaKind, index: LibraryIndex)
 }
 
 function lookupPath(kind: MediaKind): string {
-  return kind === "series" ? "/api/v3/series/lookup" : "/api/v3/movie/lookup";
+  return kind !== "movies" ? "/api/v3/series/lookup" : "/api/v3/movie/lookup";
 }
 
 /** Sonarr's or Radarr's lookup for a search term, marked where it's in the person's library. */
@@ -290,7 +318,7 @@ export async function search(env: MediaEnv, userId: string, kind: MediaKind, ter
     // Search still works when Jellyfin can't say what's in the library.
     libraryIndex(env, userId, kind).catch((): LibraryIndex => new Map()),
   ]);
-  const list = Array.isArray(found) ? (found as ArrItem[]) : [];
+  const list = (Array.isArray(found) ? (found as ArrItem[]) : []).filter((i) => kind !== "anime" || isAnime(i));
   const seen = new Set<string>();
   const cards: MediaCard[] = [];
   for (const item of list) {
@@ -328,6 +356,7 @@ export async function details(env: MediaEnv, userId: string, type: MediaType, tm
     by: toText(type === "tv" ? item.network : item.studio),
     genres: Array.isArray(item.genres) ? item.genres.filter((g): g is string => typeof g === "string").slice(0, 6) : [],
     status: toText(item.status),
+    anime: type === "tv" && isAnime(item),
   };
 }
 

@@ -31,6 +31,11 @@ APPS = {   # module -> (app, its address for Prowlarr, qBittorrent category)
     "movies": ("Radarr", "http://radarr:7878", "movies"),
 }
 DOWNLOADS = "/data/media/downloads"
+# Anime (T-026) is Sonarr's too, told apart by tag: its own category, so its
+# own downloads folder. The names are the anime module's (modules/anime).
+ANIME = "anime"   # module, Sonarr tag and qBittorrent category
+ANIME_FOLDER = "/data/media/anime"
+ANIME_PROFILES = {"dub": "Anime - English Dub", "japanese": "Anime - Japanese", "dual": "Anime - Dual Audio"}
 FLARE_TAG = "flaresolverr"
 
 
@@ -43,6 +48,23 @@ def media_on():
     """Which of series/movies are on, in a fixed order."""
     on = modules_on()
     return [m for m in APPS if m in on]
+
+
+def categories():
+    """qBittorrent's categories: one per library folder."""
+    return [category for _, _, category in APPS.values()] + ([ANIME] if ANIME in modules_on() else [])
+
+
+def find_client(clients, host, name, category, category_field):
+    """corner's qBittorrent client for one category among an app's download
+    clients: on our qBittorrent with that category, else by its name. Sonarr
+    has two when anime is on, so neither may be taken for the other."""
+    qbit = [c for c in clients if c["implementation"] == "QBittorrent"]
+    ours = [c for c in qbit if field_values(c).get("host") == host]
+    return (next((c for c in ours if field_values(c).get(category_field) == category), None)
+            or next((c for c in qbit if c["name"] == name), None)
+            or next((c for c in ours if category != ANIME and not c.get("tags")
+                     and field_values(c).get(category_field) != ANIME), None))
 
 
 def pbkdf2_value(password, salt=None):
@@ -257,11 +279,13 @@ QUALITY_PROFILES = {"1080p": "HD-1080p", "720p": "HD-720p"}
 LIBRARY_TYPES = ("show", "movie")
 
 
-def seerr_server(module, api_key, profile, existing=None):
+def seerr_server(module, api_key, profile, existing=None, anime=None):
     """Seerr's settings for Sonarr or Radarr (Clarence's): the default server,
     corner's quality profile and root folder, search on add. Seerr keeps
     whatever it's sent, so every field its requests read is set. Fields corner
-    doesn't manage (tags, the owner's renames) are kept from `existing`."""
+    doesn't manage (tags, the owner's renames) are kept from `existing`.
+    anime: (its profile, its Sonarr tag id) when the anime module is on (T-026);
+    without it, anime goes where other shows go."""
     app = SEERR_URL_FOR[module]
     item = dict(existing or {})
     item.update({
@@ -286,11 +310,10 @@ def seerr_server(module, api_key, profile, existing=None):
         item.update({
             "seriesType": "standard",
             "animeSeriesType": "anime",
-            # Anime gets its own folder and profile with the anime module (T-026).
-            "activeAnimeProfileId": profile["id"],
-            "activeAnimeProfileName": profile["name"],
-            "activeAnimeDirectory": "/data/media/tv",
-            "animeTags": item.get("animeTags", []),
+            "activeAnimeProfileId": (anime[0] if anime else profile)["id"],
+            "activeAnimeProfileName": (anime[0] if anime else profile)["name"],
+            "activeAnimeDirectory": ANIME_FOLDER if anime else "/data/media/tv",
+            "animeTags": sorted({*(item.get("animeTags") or []), *([anime[1]] if anime else [])}),
             "enableSeasonFolders": True,
             "monitorNewItems": "all",    # new seasons of a requested show are grabbed too
         })
@@ -302,7 +325,8 @@ def seerr_server(module, api_key, profile, existing=None):
 def server_differs(have, want):
     """Whether Seerr's saved server lacks something corner sets."""
     keys = [k for k in want if k not in ("name", "tags", "animeTags", "externalUrl", "syncEnabled", "tagRequests", "id")]
-    return any(have.get(k) != want[k] for k in keys)
+    return any(have.get(k) != want[k] for k in keys) \
+        or not set(want.get("animeTags") or []) <= set(have.get("animeTags") or [])
 
 
 def libraries_to_enable(libraries):

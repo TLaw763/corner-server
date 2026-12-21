@@ -67,3 +67,5 @@ ssh brook 'sed -i "s/^hub_tag = .*/hub_tag = \"0.1.0-rc.7\"/" /srv/corner/site.t
 ssh brook .local/bin/corner up
 ```
 Success: the status table lists `hub` as healthy (the new `core/compose.yml` hands it Seerr's key, so `corner up` restarts it). Then at `http://brook.local`: the dock has **Downloads**, and Movies → search a film shows **Request** on films you don't have. If a details page says `Requests aren't set up yet`, step 6's `corner logins set seerr` hasn't been done: do it, then `corner up` again.
+
+Next: [07-anime](07-anime.md).

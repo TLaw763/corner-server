@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  cardFromJellyfin, details, explain, kindsOn, library, MediaError, mediaEnv, posterUrl, search, SEARCH_LIMIT, type MediaEnv,
+  cardFromJellyfin, details, explain, isAnime, kindsOn, librariesOn, library, MediaError, mediaEnv, posterUrl, search, SEARCH_LIMIT, type MediaEnv,
 } from "./media";
 
 const JF = "0123456789abcdef0123456789abcdef";
@@ -104,6 +104,40 @@ describe("library", () => {
     await expect(library(fakeEnv({ "jf/Items": () => new Response(null, { status: 401 }) }).env, "u", "series")).rejects.toMatchObject({ code: "no_key" });
     await expect(library(fakeEnv({}).env, "u", "series")).rejects.toMatchObject({ code: "unreachable" });
     await expect(library(fakeEnv({ "jf/Items": () => new Response("<html>") }).env, "u", "series")).rejects.toMatchObject({ code: "bad_response" });
+  });
+});
+
+describe("anime (T-026)", () => {
+  const shows = jfItems(
+    { Id: JF, Name: "Severance", Path: "/data/media/tv/Severance" },
+    { Id: JF2, Name: "Frieren", Path: "/data/media/anime/Frieren" },
+  );
+  const titles = async (kind: "series" | "anime", apart?: boolean) =>
+    (await library(fakeEnv({ "jf/Items": shows }).env, "u", kind, apart)).map((c) => c.title);
+  it("is a library only with series on", () => {
+    expect(librariesOn(["series", "anime"])).toEqual(["series", "anime"]);
+    expect(librariesOn(["anime", "movies"])).toEqual(["movies"]);
+    expect(kindsOn(["series", "anime"])).toEqual(["series"]);
+  });
+  it("shows its own folder; Shows leaves that out only when anime is on", async () => {
+    expect(await titles("anime")).toEqual(["Frieren"]);
+    expect(await titles("series", true)).toEqual(["Severance"]);
+    expect(await titles("series")).toEqual(["Severance", "Frieren"]);
+  });
+  it("goes by TheTVDB's genre, or Japanese animation", () => {
+    expect(isAnime({ genres: ["Anime"] })).toBe(true);
+    expect(isAnime({ genres: ["Animation"], originalLanguage: { name: "Japanese" } })).toBe(true);
+    expect(isAnime({ genres: ["Animation"], originalLanguage: { name: "English" } })).toBe(false);
+    expect(isAnime({ genres: ["Drama"], originalLanguage: { name: "Japanese" } })).toBe(false);
+    expect(isAnime({})).toBe(false);
+  });
+  it("searches Sonarr and keeps only anime", async () => {
+    const { env, calls } = fakeEnv({
+      "sonarr/api/v3/series/lookup": () => Response.json([severance, { title: "Frieren", tmdbId: 209867, tvdbId: 424536, genres: ["Anime"] }]),
+      "jf/Items": shows,
+    });
+    expect((await search(env, "u", "anime", "x")).map((c) => c.key)).toEqual(["tv:209867"]);
+    expect(calls.find((c) => c.url.host === "sonarr")!.headers["x-api-key"]).toBe("sk");
   });
 });
 

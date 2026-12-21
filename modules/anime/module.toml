@@ -1,0 +1,38 @@
+# Anime: its own folder, Jellyfin library and dock item, on top of Sonarr
+# (T-026, ported from Clarence). No app of its own: Sonarr keeps anime apart by
+# root folder and tag, and the downloads module, when on, gives it its own
+# qBittorrent category and tells Seerr where anime requests go.
+id = "anime"
+name = "Anime"
+version = "0.1.0"
+core = ">=0.1 <1.0"
+summary = "Anime apart from other shows: its own folder, Jellyfin library, audio choice and place in the hub."
+requires = ["series"]
+
+[storage]
+media = ["anime", "downloads/anime"]   # same disk, so imports are hard links
+
+# Which Sonarr profile requested anime gets. All three audio profiles are made
+# whatever this says, so one show can be switched in Sonarr. Only new requests
+# follow a change here.
+[[settings]]
+key = "audio"
+type = "enum"
+label = "Audio for new anime (any: whatever comes first; or only English dubs, only Japanese, or only dual audio)"
+default = "any"
+validate = { choices = ["any", "dub", "japanese", "dual"] }
+step = "Anime"
+
+# Sonarr: the anime folder, tag and audio profiles (needs Sonarr's key).
+[[setup]]
+id = "sonarr"
+run = "setup/10_sonarr.py"
+uses = ["series"]
+
+# Needs corner's Jellyfin key (`corner logins set jellyfin`); skipped until then.
+[[setup]]
+id = "jellyfin"
+run = "setup/20_jellyfin.py"
+
+[hub]
+entry = "hub/index.tsx"

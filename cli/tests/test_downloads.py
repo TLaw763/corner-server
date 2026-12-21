@@ -222,6 +222,32 @@ class SeerrHelperTests(unittest.TestCase):
         self.assertEqual((item["activeProfileId"], item["activeProfileName"], item["seriesType"]), (4, "HD-1080p", "standard"))
         self.assertNotIn("minimumAvailability", item)
 
+    def test_anime_gets_its_own_folder_profile_and_tag(self):
+        anime = ({"id": 7, "name": "Anime - English Dub"}, 1)
+        item = dk.seerr_server("series", "k", self.PROFILE, {"animeTags": [5]}, anime)
+        self.assertEqual((item["activeAnimeDirectory"], item["activeAnimeProfileId"], item["animeTags"]),
+                         ("/data/media/anime", 7, [1, 5]))
+        self.assertEqual((item["activeDirectory"], item["activeProfileId"]), ("/data/media/tv", 4))
+        self.assertTrue(dk.server_differs({**item, "animeTags": [5]}, item))
+        self.assertFalse(dk.server_differs({**item, "animeTags": [1, 5, 9]}, item))
+        without = dk.seerr_server("series", "k", self.PROFILE)
+        self.assertEqual((without["activeAnimeDirectory"], without["animeTags"]), ("/data/media/tv", []))
+
+    def test_sonarrs_two_qbittorrent_clients_are_told_apart(self):
+        def client(name, category, tags=(), host="qbittorrent"):
+            return {"name": name, "implementation": "QBittorrent", "tags": list(tags),
+                    "fields": [{"name": "host", "value": host}, {"name": "tvCategory", "value": category}]}
+        tv, anime = client("qBittorrent", "tv"), client("qBittorrent (anime)", "anime", [1])
+        def find(clients, name, category):
+            return dk.find_client(clients, "qbittorrent", name, category, "tvCategory")
+        self.assertIs(find([anime, tv], "qBittorrent", "tv"), tv)
+        self.assertIs(find([tv, anime], "qBittorrent (anime)", "anime"), anime)
+        self.assertIsNone(find([tv], "qBittorrent (anime)", "anime"))
+        self.assertIsNone(find([anime], "qBittorrent", "tv"))
+        renamed = client("My client", "shows")   # renamed and moved by hand: still corner's to set back
+        self.assertIs(find([anime, renamed], "qBittorrent", "tv"), renamed)
+        self.assertIsNone(find([client("Seedbox", "tv", host="elsewhere")], "qBittorrent", "tv"))
+
     def test_radarr_server_and_what_the_owner_set_is_kept(self):
         existing = {"id": 0, "name": "Movies box", "tags": [3], "externalUrl": "http://x", "activeProfileId": 9}
         item = dk.seerr_server("movies", "k", self.PROFILE, existing)

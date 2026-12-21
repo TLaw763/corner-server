@@ -124,8 +124,10 @@ for app, port, key, category in (("Sonarr", sonarr_port, "SERIES", "tv"), ("Rada
         return get(f"http://127.0.0.1:{port}/api/v3/{path}", headers, method, body)
 
     def client_ok(arr=arr, category=category):
-        client = next(c for c in arr("downloadclient") if c["implementation"] == "QBittorrent")
-        fields = {f["name"]: f.get("value") for f in client["fields"]}
+        # Sonarr has a second one for anime (T-026, ci-check-anime.py).
+        client, fields = next((c, f) for c in arr("downloadclient") if c["implementation"] == "QBittorrent"
+                              for f in [{x["name"]: x.get("value") for x in c["fields"]}]
+                              if category in (f.get("tvCategory"), f.get("movieCategory")))
         arr("downloadclient/test", "POST", client)   # raises on a failed test
         return (fields["host"], fields.get("tvCategory") or fields.get("movieCategory")) == ("qbittorrent", category) \
             and client["removeCompletedDownloads"]

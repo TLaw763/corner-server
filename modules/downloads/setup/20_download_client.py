@@ -22,32 +22,40 @@ for module in dk.media_on():
 
     kit.wait_until(lambda: api("GET", "/system/status"), app)
     cat_field = "tvCategory" if module == "series" else "movieCategory"
-    ours = {"host": host, "port": port, "useSsl": False, "username": dk.USERNAME, cat_field: category}
+    wanted = [(NAME, category, [])]
+    if module == "series" and dk.ANIME in dk.modules_on():
+        # Sonarr uses a tagged client for shows with that tag, and only those.
+        tag = next((t["id"] for t in api("GET", "/tag") if t["label"].lower() == dk.ANIME), None)
+        if tag is None:
+            kit.fail("Sonarr has no anime tag: the anime module's sonarr step makes it; run corner up again")
+        wanted.append((f"{NAME} (anime)", dk.ANIME, [tag]))
 
-    existing = next((c for c in api("GET", "/downloadclient")
-                     if c["implementation"] == "QBittorrent"
-                     and (c["name"] == NAME or dk.field_values(c).get("host") == host)), None)
-    if existing is None:
-        client = next(s for s in api("GET", "/downloadclient/schema") if s["implementation"] == "QBittorrent")
-        client.update(name=NAME, enable=True, removeCompletedDownloads=True, removeFailedDownloads=True)
-        dk.set_fields(client, {**ours, "password": password})
-        api("POST", "/downloadclient", client)   # the app tests it before saving
-        kit.say(f"{app} downloads through qBittorrent (category {category})")
-    else:
+    for name, cat, tags in wanted:
+        ours = {"host": host, "port": port, "useSsl": False, "username": dk.USERNAME, cat_field: cat}
+        existing = dk.find_client(api("GET", "/downloadclient"), host, name, cat, cat_field)
+        if existing is None:
+            client = next(s for s in api("GET", "/downloadclient/schema") if s["implementation"] == "QBittorrent")
+            client.update(name=name, enable=True, removeCompletedDownloads=True, removeFailedDownloads=True, tags=tags)
+            dk.set_fields(client, {**ours, "password": password})
+            api("POST", "/downloadclient", client)   # the app tests it before saving
+            kit.say(f"{app} downloads through qBittorrent (category {cat})")
+            continue
         # The saved password comes back as ********: test the saved client
         # instead, and rewrite it if it points elsewhere or fails.
         fields = dk.field_values(existing)
-        works = all(fields.get(k) == v for k, v in ours.items()) and existing.get("removeCompletedDownloads")
+        tagged = set(tags) <= set(existing.get("tags") or [])
+        works = tagged and all(fields.get(k) == v for k, v in ours.items()) and existing.get("removeCompletedDownloads")
         if works:
             try:
                 api("POST", "/downloadclient/test", existing)
             except kit.HttpError:
                 works = False
         if not works:
-            existing.update(enable=True, removeCompletedDownloads=True, removeFailedDownloads=True)
+            existing.update(enable=True, removeCompletedDownloads=True, removeFailedDownloads=True,
+                            tags=sorted({*(existing.get("tags") or []), *tags}))
             dk.set_fields(existing, {**ours, "password": password})
             api("PUT", f"/downloadclient/{existing['id']}", existing)
-            kit.say(f"{app}'s qBittorrent client updated to corner's settings")
+            kit.say(f"{app}'s qBittorrent client (category {cat}) updated to corner's settings")
 
     # Imports as hard links (one copy on disk while it seeds), and finished
     # downloads handled by the app, which removes them once seeding stops.

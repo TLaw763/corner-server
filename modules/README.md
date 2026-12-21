@@ -15,5 +15,6 @@ modules/<id>/
 | Module | What it is |
 |---|---|
 | [series](series/README.md) | Sonarr: TV shows into `<media_dir>/tv`, a Jellyfin Shows library (T-024) |
+| [anime](anime/README.md) | On top of series: anime in `<media_dir>/anime`, a Jellyfin Anime library, audio profiles (T-026) |
 
 Working examples (test-only): `sites/examples/modules/`. Check a module with `cli/bin/corner modules`.
