@@ -51,6 +51,9 @@ Format: **symptom** → cause → fix or how to avoid. Add the date and versions
 - `X-Api-User: <seerr user id>` with the API key acts as that user: requests get that user's auto-approve or wait; approving is `POST /api/v1/request/<id>/approve` as an admin. Permission bits: ADMIN 2, REQUEST 32, AUTO_APPROVE 128 (movie 256, TV 512); Seerr's default for new users is 32.
 - **Seerr refuses a repeat request in its own words** (`409 "Request for this media already exists."` for a movie, `"No seasons available to request"` for seasons already asked), so the hub shows `message` as is. Its user list has `jellyfinUserId` without dashes; `POST /user/import-from-jellyfin` returns the created users (201).
 
+- **Updating a server needs the id in the address only** (2026-12-21): `PUT /settings/sonarr/<id>` with `id` in the body answers 400 `request/body/id is read-only`. Making one works either way, so fresh-install tests miss it.
+- **`POST /settings/sonarr/test` answers profiles and tags from Seerr's cache**: ones made moments ago are missing. Ask Sonarr itself.
+
 ## Hub pages (2026-12-20, T-025 C)
 - **React puts `<!-- -->` between adjacent text pieces** in server HTML (`{a} · {b}` renders `a<!-- --> · <!-- -->b`), so smoke checks on such text never match. Render one template string (``{`${a} · ${b}`}``) when a check reads the text; apostrophes come out as `&#x27;`.
 - **bash 5.2: `&` in a `${var//pattern/replacement}` replacement means the matched text** (`patsub_replacement`), so `${p//%26/&}` leaves `%26`. Write URLs with `&` literally in single quotes.
