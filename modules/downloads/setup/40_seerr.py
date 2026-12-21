@@ -68,9 +68,14 @@ for module in dk.media_on():
         kit.fail(f"no {app.capitalize()} API key: run corner up again (it makes one)")
     probe = {"hostname": app, "port": 8989 if module == "series" else 7878, "apiKey": key,
              "useSsl": False, "baseUrl": ""}
-    found = api("POST", f"/settings/{app}/test", probe)   # Seerr asks the app for its profiles
+    api("POST", f"/settings/{app}/test", probe)   # Seerr reaches the app
     want = dk.QUALITY_PROFILES[kit.setting("quality", module) or "1080p"]
-    profile = next((p for p in found.get("profiles", []) if p["name"] == want), None)
+    # Profiles and tags from the app itself: Seerr answers from a cache, which
+    # misses what the steps before this one just made.
+    def arr(path):
+        return kit.request("GET", f"{kit.local_url(kit.setting('port', module))}/api/v3/{path}", headers={"X-Api-Key": key})
+    profiles = arr("qualityprofile")
+    profile = next((p for p in profiles if p["name"] == want), None)
     if profile is None:
         kit.fail(f"{app.capitalize()} has no '{want}' quality profile: was it renamed or deleted?")
     saved = api("GET", f"/settings/{app}")
@@ -79,8 +84,8 @@ for module in dk.media_on():
     if module == "series" and dk.ANIME in dk.modules_on():
         # Seerr knows anime by TMDB's keyword; its requests get their own folder, tag and profile (T-026).
         name = dk.ANIME_PROFILES.get(kit.setting("audio", dk.ANIME) or "any", want)
-        anime = (next((p for p in found.get("profiles", []) if p["name"] == name), None),
-                 next((t["id"] for t in found.get("tags", []) if t["label"].lower() == dk.ANIME), None))
+        anime = (next((p for p in profiles if p["name"] == name), None),
+                 next((t["id"] for t in arr("tag") if t["label"].lower() == dk.ANIME), None))
         if None in anime:
             kit.fail(f"Sonarr has no '{name}' profile or no anime tag: the anime module's sonarr step makes them; "
                      "run corner up again")
@@ -89,7 +94,8 @@ for module in dk.media_on():
         api("POST", f"/settings/{app}", item)
         kit.say(f"Seerr sends {'shows' if module == 'series' else 'movies'} to {app.capitalize()} ({want})")
     elif dk.server_differs(existing, item):
-        api("PUT", f"/settings/{app}/{existing['id']}", item)
+        # The id goes in the address only: Seerr refuses it in the body.
+        api("PUT", f"/settings/{app}/{existing['id']}", {k: v for k, v in item.items() if k != "id"})
         kit.say(f"Seerr's {app.capitalize()} server set back to corner's settings")
     servers.append(app.capitalize())
 

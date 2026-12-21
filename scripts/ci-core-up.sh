@@ -226,6 +226,14 @@ check "qBittorrent's settings hold no plain password" bash -c 'pw=$(sed -n "s/^C
 python3 -I scripts/ci-check-downloads.py "$data/.env" "$qbit_port" "$prowlarr_port" "$sonarr_port" "$radarr_port" || fail=1
 check "second corner up: Seerr set up" grep -q "setup downloads/seerr: Seerr ready: requests go to Sonarr and Radarr; 2 users" <<<"$up2_out"
 check "second corner up: ci-kid imported, requests wait for an admin" grep -q "Seerr user ci-kid (requests wait for an admin)" <<<"$up2_out"
+# An existing Seerr server that differs is updated, not only made (brook, 2026-12-21).
+python3 -I -c 'import json,sys,urllib.request as u
+base, key = f"http://127.0.0.1:{sys.argv[1]}/api/v1/settings/sonarr", {"X-Api-Key": sys.argv[2], "Content-Type": "application/json"}
+s = json.load(u.urlopen(u.Request(base, headers=key)))[0]
+sid = s.pop("id"); s.update(activeAnimeDirectory="/data/media/tv", animeTags=[])
+u.urlopen(u.Request(f"{base}/{sid}", method="PUT", headers=key, data=json.dumps(s).encode()))' "$seerr_port" "$(sed -n "s/^CORNER_DOWNLOADS__SEERR_API_KEY='\(.*\)'$/\1/p" "$data/.env")"
+upfix_out=$(cli/bin/corner up --site "$data/site.toml" --timeout 120) || { echo "$upfix_out"; fail=1; }
+check "Seerr's Sonarr server changed by hand: corner up sets it back" grep -q "Seerr's Sonarr server set back to corner's settings" <<<"$upfix_out"
 up3_out=$(cli/bin/corner up --site "$data/site.toml" --timeout 120) || { echo "$up3_out"; fail=1; }
 check "third corner up: Seerr unchanged" bash -c 'grep -q "setup downloads/seerr: Seerr ready" <<<"$1" && ! grep -qE "^  (Seerr(.s | links| uses| sends| user)|new Seerr)" <<<"$1"' _ "$up3_out"
 python3 -I scripts/ci-check-seerr.py "$data/.env" "$seerr_port" "$sonarr_port" "$radarr_port" || fail=1
