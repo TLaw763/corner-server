@@ -43,7 +43,7 @@ VERSION                core version; modules declare `core = ">=0.1 <1.0"` again
 |---|---|---|
 | `series` | Sonarr, Series panel | core |
 | `movies` | Radarr, Movies panel | core |
-| `anime` | Sonarr anime profiles + client, Anime panel | `series` |
+| `anime` | Sonarr anime folder, tag, audio profiles + client; Jellyfin Anime library; Anime panel. No containers | `series` |
 | `downloads` | qBittorrent, Prowlarr, FlareSolverr, Seerr, requests + activity | one of series/movies |
 | `games-search` | Gamarr, game search + queue | `downloads` |
 | `games-wii` | Wii/GameCube library, drive prep | core |

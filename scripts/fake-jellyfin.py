@@ -36,7 +36,10 @@ JF_KEY, SONARR_KEY, RADARR_KEY = "fake-jf-key", "fake-sonarr-key", "fake-radarr-
 SEVERANCE_ID = "0123456789abcdef0123456789abcdef"
 ITEMS = {
     "Series": [{"Id": SEVERANCE_ID, "Name": "Severance", "ProductionYear": 2022,
-                "ProviderIds": {"Tmdb": "95396"}, "ImageTags": {"Primary": "t1"}}],
+                "ProviderIds": {"Tmdb": "95396"}, "ImageTags": {"Primary": "t1"}, "Path": "/data/media/tv/Severance"},
+               # In the anime folder (T-026): under Anime when that module is on.
+               {"Id": "33333333333333333333333333333333", "Name": "Frieren", "ProductionYear": 2023,
+                "ProviderIds": {"Tmdb": "209867"}, "Path": "/data/media/anime/Frieren"}],
     "Movie": [{"Id": "fedcba9876543210fedcba9876543210", "Name": "Home video", "ProductionYear": 2019}],
 }
 # Home (T-035): ci is halfway through Severance S1E1, S1E2 is next; the
@@ -54,6 +57,7 @@ SEVERANCE = {"title": "Severance", "year": 2022, "tmdbId": 95396, "network": "Ap
              "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}, {"seasonNumber": 2}],
              "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/371980/posters/a.jpg"}
 PLURIBUS = {"title": "Pluribus", "year": 2025, "tmdbId": 225171, "network": "Apple TV", "seasons": [{"seasonNumber": 1}]}
+FRIEREN = {"title": "Frieren", "year": 2023, "tmdbId": 209867, "genres": ["Animation", "Anime"], "seasons": [{"seasonNumber": 1}]}
 DUNE = {"title": "Dune", "year": 2021, "tmdbId": 438631, "studio": "Legendary Pictures", "runtime": 155,
         "status": "released", "overview": "Paul Atreides goes to Arrakis.",
         "images": [{"coverType": "poster", "remoteUrl": "https://image.tmdb.org/t/p/original/d5.jpg"}]}
@@ -149,7 +153,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/v3/series/lookup":
                 if term == "tmdb:95396":
                     return self.send(200, [SEVERANCE])
-                return self.send(200, [s for s in (SEVERANCE, PLURIBUS) if term and term in s["title"].lower()])
+                if term == "tmdb:209867":
+                    return self.send(200, [FRIEREN])
+                return self.send(200, [s for s in (SEVERANCE, PLURIBUS, FRIEREN) if term and term in s["title"].lower()])
             return self.send(404, {})
         if path.startswith("/api/v3/movie/"):
             if self.headers.get("X-Api-Key") != RADARR_KEY:

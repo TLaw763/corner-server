@@ -14,7 +14,7 @@ import type { ReactNode } from "react";
 export type Settings = Record<string, unknown>;
 
 /** A media library the hub knows how to show (T-024; Clarence's /api/library/[kind]). */
-export type MediaKind = "series" | "movies";
+export type MediaKind = "series" | "movies" | "anime";
 
 /**
  * Media views the hub draws for a panel, for the signed-in person (T-024).
@@ -24,7 +24,7 @@ export type MediaKind = "series" | "movies";
 export interface MediaViews {
   /** Everything in the person's Jellyfin library of this kind, as posters. */
   library(kind: MediaKind): Promise<ReactNode>;
-  /** A search box; with a query (`?q=`), Sonarr's or Radarr's lookup results. */
+  /** A search box; with a query (`?q=`), Sonarr's or Radarr's lookup results (anime: Sonarr's, anime only). */
   search(kind: MediaKind): Promise<ReactNode>;
   /** What Sonarr and Radarr are downloading now (T-025). */
   downloads(): Promise<ReactNode>;

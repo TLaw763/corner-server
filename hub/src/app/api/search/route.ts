@@ -1,10 +1,10 @@
 /**
- * GET /api/search?q=…[&kind=series|movies] (T-024, Clarence's path, D-010):
+ * GET /api/search?q=…[&kind=series|movies|anime] (T-024, Clarence's path, D-010):
  * Sonarr's and Radarr's lookups for the libraries turned on, each result
  * marked when it's already in the person's Jellyfin library. No adding yet (D-025).
  */
 import { hubState } from "../../../core/hub";
-import { explain, kindsOn, mediaEnv, search, type MediaCard, type MediaKind } from "../../../core/media";
+import { explain, librariesOn, mediaEnv, search, type MediaCard, type MediaKind } from "../../../core/media";
 import { unauthorized, userFromRequest } from "../../../core/session";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   const q = (url.searchParams.get("q") ?? "").trim();
   const only = url.searchParams.get("kind");
   const state = hubState();
-  let kinds = state.ok ? kindsOn(state.config.modules.map((m) => m.id)) : [];
+  let kinds = state.ok ? librariesOn(state.config.modules.map((m) => m.id)) : [];
   if (only) kinds = kinds.filter((k) => k === only);
   const env = mediaEnv();
   const results: Partial<Record<MediaKind, MediaCard[]>> = {};

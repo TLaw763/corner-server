@@ -222,6 +222,9 @@ start "$tmp/media/hub/hub.json"
 sev=0123456789abcdef0123456789abcdef
 series=$(body '/?m=series')
 check "the dock is the fixed bottom bar, with each module's icon (Clarence's layout)" bash -c 'grep -q "class=\"dock-bar\"" <<<"$1" && grep -qE "data-dock=\"series\"><span class=\"dock-icon\" aria-hidden=\"true\"><svg" <<<"$1"' _ "$series"
+mkdir -p "$tmp/anime-site"
+printf '[site]\nname = "Anime test"\n\n[modules.series]\n\n[modules.anime]\n\n[modules.movies]\n' >"$tmp/anime-site/site.toml"
+cli/bin/corner render --site "$tmp/anime-site/site.toml" --out "$tmp/anime" >/dev/null
 check "the dock has Series and Movies" bash -c 'grep -q "href=\"/?m=series\"" <<<"$1" && grep -q "href=\"/?m=movies\"" <<<"$1"' _ "$series"
 check "Series shows the Shows library from Jellyfin" grep -q 'data-testid="library-series"' <<<"$series"
 check "… with Severance linking to its details" grep -q '<a href="/details/tv/95396">' <<<"$series"
@@ -268,6 +271,19 @@ check "details: a movie not in the library says adding comes later" grep -q 'dat
 check "details: an unknown movie → 404" test "$(status /details/movie/5)" = 404
 check "details: a bad type or id → 404" bash -c '[ "$1" = 404 ] && [ "$2" = 404 ]' _ "$(status /details/book/1)" "$(status /details/tv/abc)"
 check "details without a session → sign-in, coming back after" grep -qiE '^location: /login\?next=(%2F|/)details' <<<"$(curl -s -o /dev/null -D - "http://127.0.0.1:$port/details/tv/95396" | tr -d '\r')"
+echo "== anime (T-026)"
+check "anime off: Shows still has what's in the anime folder" grep -q 'data-key="tv:209867"' <<<"$series"
+start "$tmp/anime/hub/hub.json"
+anime=$(body '/?m=anime')
+check "the dock has Anime, with its icon" grep -qE 'data-dock="anime"><span class="dock-icon" aria-hidden="true"><svg|data-dock="anime"[^>]*><span class="dock-icon"' <<<"$anime"
+check "Anime shows the anime folder only" bash -c 'grep -q "data-testid=\"library-anime\"" <<<"$1" && grep -q "data-key=\"tv:209867\"" <<<"$1" && ! grep -q "data-key=\"tv:95396\"" <<<"$1"' _ "$anime"
+check "Series leaves it out" bash -c 'grep -q "data-key=\"tv:95396\"" <<<"$1" && ! grep -q "data-key=\"tv:209867\"" <<<"$1"' _ "$(body '/?m=series')"
+check "anime search: only anime" bash -c 'grep -q "data-key=\"tv:209867\"" <<<"$1" && ! grep -q "Severance" <<<"$1"' _ "$(body '/?m=anime&q=e')"
+check "anime search: nothing found points to all shows" grep -q 'href="/?m=series&amp;q=severance"' <<<"$(body '/?m=anime&q=severance')"
+check "GET /api/library/anime → Frieren; /api/search?kind=anime too" bash -c 'grep -q "\"title\":\"Frieren\"" <<<"$1" && grep -q "\"anime\":\[{" <<<"$2"' _ "$(body /api/library/anime)" "$(body '/api/search?kind=anime&q=frieren')"
+fdet=$(body /details/tv/209867)
+check "an anime's details page goes back to Anime" bash -c 'grep -q "<a href=\"/?m=anime\">" <<<"$1" && grep -q "href=\"/?m=anime\"[^>]*aria-current=\"page\"" <<<"$1"' _ "$fdet"
+check "… another show's still goes back to Series" grep -q '<a href="/?m=series">' <<<"$(body /details/tv/95396)"
 keys=no start "$tmp/media/hub/hub.json"
 check "no keys: the panel says what to run" grep -q 'corner logins set jellyfin' <<<"$(body '/?m=series')"
 check "no keys: /api/library/series → 503" test "$(status /api/library/series)" = 503

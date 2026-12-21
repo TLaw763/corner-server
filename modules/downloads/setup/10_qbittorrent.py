@@ -34,10 +34,9 @@ if diff:
     qbit.post("/app/setPreferences", {"json": json.dumps(diff)})
     kit.say("qBittorrent settings set: " + ", ".join(sorted(diff)))
 
-# One category per library: Sonarr files under tv, Radarr under movies.
+# One category per library: Sonarr files under tv (and anime), Radarr under movies.
 categories = qbit.json("/torrents/categories") or {}
-for module in dk.APPS:
-    name = dk.APPS[module][2]
+for name in dk.categories():
     path = f"{dk.DOWNLOADS}/{name}"
     have = categories.get(name)
     if have is None:

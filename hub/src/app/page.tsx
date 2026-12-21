@@ -49,7 +49,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
   const on = config.modules.map((m) => m.id);
   const media = mediaViews({
     user, module: current?.id ?? "", query, web: await jellyfinWeb(config),
-    requests: on.includes("downloads"), kinds: kindsOn(on),
+    requests: on.includes("downloads"), kinds: kindsOn(on), animeApart: on.includes("anime"),
     outcome: (Array.isArray(params.req) ? params.req[0] : params.req) ?? "",
   });
   // Rendered before the page so that on Home a section answering null (it

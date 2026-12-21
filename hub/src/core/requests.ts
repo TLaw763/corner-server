@@ -10,7 +10,7 @@
  * anyone else's waits for an admin (D-030).
  */
 import type { User } from "./auth";
-import { KIND_OF, MediaError, MEDIA_TIMEOUT_MS, type MediaEnv, type MediaKind, type MediaType } from "./media";
+import { KIND_OF, MediaError, MEDIA_TIMEOUT_MS, type MediaEnv, type ArrKind, type MediaType } from "./media";
 
 // ---------- statuses ----------
 
@@ -424,7 +424,7 @@ interface ArrRecord {
   movie?: { title?: unknown; tmdbId?: unknown };
 }
 
-async function arrGet(env: MediaEnv, kind: MediaKind, path: string): Promise<unknown> {
+async function arrGet(env: MediaEnv, kind: ArrKind, path: string): Promise<unknown> {
   const [service, conf] = kind === "series" ? (["Sonarr", env.sonarr] as const) : (["Radarr", env.radarr] as const);
   if (!conf.key) throw new MediaError("no_key", service);
   const controller = new AbortController();
@@ -475,7 +475,7 @@ export function timeLeft(v: unknown): string | null {
 }
 
 /** One queue entry as the Downloads view shows it. Pure. */
-export function downloadFrom(r: ArrRecord, kind: MediaKind): Download | null {
+export function downloadFrom(r: ArrRecord, kind: ArrKind): Download | null {
   const type: MediaType = kind === "series" ? "tv" : "movie";
   const owner = kind === "series" ? r.series : r.movie;
   const title = text(owner?.title) ?? text(r.title);
@@ -503,22 +503,22 @@ export function downloadFrom(r: ArrRecord, kind: MediaKind): Download | null {
   };
 }
 
-const QUEUE_PATH: Record<MediaKind, string> = {
+const QUEUE_PATH: Record<ArrKind, string> = {
   series: "/api/v3/queue?page=1&pageSize=100&includeSeries=true&includeEpisode=true",
   movies: "/api/v3/queue?page=1&pageSize=100&includeMovie=true",
 };
 // eventType 3: imported into the library (DownloadFolderImported, in both apps).
-const HISTORY_PATH: Record<MediaKind, string> = {
+const HISTORY_PATH: Record<ArrKind, string> = {
   series: "/api/v3/history?page=1&pageSize=12&sortKey=date&sortDirection=descending&eventType=3&includeSeries=true&includeEpisode=true",
   movies: "/api/v3/history?page=1&pageSize=12&sortKey=date&sortDirection=descending&eventType=3&includeMovie=true",
 };
 
-export async function queue(env: MediaEnv, kind: MediaKind): Promise<Download[]> {
+export async function queue(env: MediaEnv, kind: ArrKind): Promise<Download[]> {
   return records(await arrGet(env, kind, QUEUE_PATH[kind])).map((r) => downloadFrom(r, kind)).filter((d): d is Download => d !== null);
 }
 
 /** Per TMDB id, how far along its downloads are (a show: the average of its episodes). */
-export async function queuePercents(env: MediaEnv, kind: MediaKind): Promise<Map<number, number>> {
+export async function queuePercents(env: MediaEnv, kind: ArrKind): Promise<Map<number, number>> {
   const sums = new Map<number, { total: number; n: number }>();
   for (const d of await queue(env, kind)) {
     if (d.tmdbId === null) continue;
@@ -530,7 +530,7 @@ export async function queuePercents(env: MediaEnv, kind: MediaKind): Promise<Map
   return new Map([...sums].map(([id, s]) => [id, s.total / s.n]));
 }
 
-export function arrivalFrom(r: ArrRecord, kind: MediaKind): Arrival | null {
+export function arrivalFrom(r: ArrRecord, kind: ArrKind): Arrival | null {
   const type: MediaType = kind === "series" ? "tv" : "movie";
   const owner = kind === "series" ? r.series : r.movie;
   const title = text(owner?.title) ?? text(r.sourceTitle);
@@ -546,7 +546,7 @@ export function arrivalFrom(r: ArrRecord, kind: MediaKind): Arrival | null {
   };
 }
 
-export async function arrivals(env: MediaEnv, kind: MediaKind): Promise<Arrival[]> {
+export async function arrivals(env: MediaEnv, kind: ArrKind): Promise<Arrival[]> {
   return records(await arrGet(env, kind, HISTORY_PATH[kind])).map((r) => arrivalFrom(r, kind)).filter((a): a is Arrival => a !== null);
 }
 
@@ -558,7 +558,7 @@ export interface Activity {
 }
 
 /** What's downloading now and what came in lately, across the media kinds that are on. */
-export async function activity(env: MediaEnv, kinds: MediaKind[], explain: (err: unknown) => string): Promise<Activity> {
+export async function activity(env: MediaEnv, kinds: ArrKind[], explain: (err: unknown) => string): Promise<Activity> {
   const out: Activity = { downloading: [], arrived: [], problems: [] };
   await Promise.all(kinds.map(async (kind) => {
     try {

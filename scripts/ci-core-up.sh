@@ -68,6 +68,9 @@ port = $sonarr_port
 [modules.movies]        # Radarr (T-024), the same way
 port = $radarr_port
 
+[modules.anime]         # anime apart from other shows (T-026)
+audio = "dub"
+
 [modules.downloads]     # qBittorrent, Prowlarr, FlareSolverr (T-025)
 qbit_port = $qbit_port
 peer_port = $peer_port
@@ -227,10 +230,18 @@ up3_out=$(cli/bin/corner up --site "$data/site.toml" --timeout 120) || { echo "$
 check "third corner up: Seerr unchanged" bash -c 'grep -q "setup downloads/seerr: Seerr ready" <<<"$1" && ! grep -qE "^  (Seerr(.s | links| uses| sends| user)|new Seerr)" <<<"$1"' _ "$up3_out"
 python3 -I scripts/ci-check-seerr.py "$data/.env" "$seerr_port" "$sonarr_port" "$radarr_port" || fail=1
 
+echo "== anime: set up on Sonarr, Jellyfin and Seerr (T-026)"
+check "first corner up: Sonarr ready for anime" grep -q "setup anime/sonarr: Sonarr ready for anime: /data/media/anime, new requests use Anime - English Dub" <<<"$up_out"
+check "second corner up: Jellyfin part done" grep -q "setup anime/jellyfin: Jellyfin: 'Anime' library" <<<"$up2_out"
+check "second corner up: nothing added in Sonarr again" bash -c '! grep -qE "^  (root folder|tag anime|custom format|quality profile)" <<<"$1"' _ "$up2_out"
+check "corner up made anime and downloads/anime, as this user" test "$(stat -c %u "$tmp/media/downloads/anime")" = "$(id -u)" -a -d "$tmp/media/anime"
+python3 -I scripts/ci-check-anime.py "$data/.env" "$sonarr_port" "$jellyfin_port" "$seerr_port" || fail=1
+
 echo "== series and movies in the hub (T-024 D)"
 # The second corner up gave the hub its Jellyfin key (made in between), so
 # these go hub → jellyfin / sonarr / radarr by service name with real keys.
 check "the Shows library answers (empty)" grep -q '"kind":"series","items":\[\]' <<<"$(curl -s -b "$jar" "$hub/api/library/series")"
+check "the Anime library answers (empty)" grep -q '"kind":"anime","items":\[\]' <<<"$(curl -s -b "$jar" "$hub/api/library/anime")"
 check "the Movies library answers (empty)" grep -q '"kind":"movies","items":\[\]' <<<"$(curl -s -b "$jar" "$hub/api/library/movies")"
 series_page=$(curl -s -b "$jar" "$hub/?m=series")
 check "the Series panel: an empty library and a search box" bash -c 'grep -q "data-testid=\"library-empty\"" <<<"$1" && grep -q "data-testid=\"search-series\"" <<<"$1"' _ "$series_page"

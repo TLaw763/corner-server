@@ -6,14 +6,16 @@ import { headers } from "next/headers";
 import type { User } from "../core/auth";
 import type { HomeList, MediaViews } from "../core/module";
 import type { HubJson } from "../core/config";
-import { explain, library, mediaEnv, search, type MediaCard, type MediaEnv, type MediaKind } from "../core/media";
+import { explain, library, mediaEnv, search, type ArrKind, type MediaCard, type MediaEnv, type MediaKind } from "../core/media";
 import { activity, myRequests, OUTCOMES, statusIndex, type Activity, type MediaStatus } from "../core/requests";
 import { homeData, type HomeCard, type HomeData } from "../core/home";
 
 const NOUN: Record<MediaKind, { one: string; many: string }> = {
   series: { one: "show", many: "shows" },
   movies: { one: "movie", many: "movies" },
+  anime: { one: "anime", many: "anime" },
 };
+const FIND: Record<MediaKind, string> = { series: "Find a show", movies: "Find a movie", anime: "Find an anime" };
 
 /**
  * Jellyfin's own page for an item, on the address the browser used for the
@@ -112,10 +114,10 @@ function Problem({ err }: { err: unknown }) {
   return <p className="notice" data-testid="media-error">{explain(err)}</p>;
 }
 
-export async function LibraryGrid({ env, user, kind, web }: { env: MediaEnv; user: User; kind: MediaKind; web: string | null }) {
+export async function LibraryGrid({ env, user, kind, web, animeApart }: { env: MediaEnv; user: User; kind: MediaKind; web: string | null; animeApart?: boolean }) {
   let cards: MediaCard[];
   try {
-    cards = await library(env, user.id, kind);
+    cards = await library(env, user.id, kind, animeApart);
   } catch (err) {
     return <Problem err={err} />;
   }
@@ -144,7 +146,7 @@ export async function SearchBox({ env, user, kind, module, query, web, requests,
   const form = (
     <form method="get" action="/" className="search-form" role="search" data-testid={`search-${kind}`}>
       <input type="hidden" name="m" value={module} />
-      <input type="search" name="q" defaultValue={query} maxLength={100} placeholder={`Find a ${NOUN[kind].one}`} aria-label={`Find a ${NOUN[kind].one}`} />
+      <input type="search" name="q" defaultValue={query} maxLength={100} placeholder={FIND[kind]} aria-label={FIND[kind]} />
       <button type="submit">Search</button>
     </form>
   );
@@ -174,7 +176,10 @@ export async function SearchBox({ env, user, kind, module, query, web, requests,
           ))}
         </ul>
       ) : (
-        <p className="muted" data-testid="search-empty">Nothing found for &ldquo;{query}&rdquo;.</p>
+        <p className="muted" data-testid="search-empty">
+          Nothing found for &ldquo;{query}&rdquo;.
+          {kind === "anime" && <>{" "}Not every anime is marked as one: <a href={`/?${new URLSearchParams({ m: "series", q: query })}`}>search all shows</a>.</>}
+        </p>
       )}
       {!requests && <p className="muted">Adding new {NOUN[kind].many} comes with the downloads module.</p>}
     </>
@@ -341,14 +346,16 @@ export async function yourRequests(env: MediaEnv, user: User): Promise<React.Rea
 }
 
 /** The views a module's panels get, for this person and this page. */
-export function mediaViews({ user, module, query, web, requests, kinds, outcome = "", env = mediaEnv() }: {
+export function mediaViews({ user, module, query, web, requests, kinds, animeApart = false, outcome = "", env = mediaEnv() }: {
   user: User; module: string; query: string; web: string | null;
   /** ?req= after a Request from a search card (T-025). */
   outcome?: string;
   /** The downloads module is on: requests through Seerr (T-025). */
   requests: boolean;
   /** The media kinds that are on (series, movies). */
-  kinds: MediaKind[];
+  kinds: ArrKind[];
+  /** The anime module is on: Shows leaves its folder out (T-026). */
+  animeApart?: boolean;
   env?: MediaEnv;
 }): MediaViews {
   // One look at the queues and history per page, however many panels show them.
@@ -358,7 +365,7 @@ export function mediaViews({ user, module, query, web, requests, kinds, outcome 
   let home: Promise<HomeData> | null = null;
   const loadHome = () => (home ??= homeData(env, user.id, kinds));
   return {
-    library: async (kind) => <LibraryGrid env={env} user={user} kind={kind} web={web} />,
+    library: async (kind) => <LibraryGrid env={env} user={user} kind={kind} web={web} animeApart={animeApart} />,
     search: async (kind) => <SearchBox env={env} user={user} kind={kind} module={module} query={query} web={web} requests={requests} outcome={outcome} />,
     downloads: async () => <DownloadsList load={load} />,
     arrivals: async () => <ArrivalsList load={load} />,
