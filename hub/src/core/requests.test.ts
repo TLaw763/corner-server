@@ -225,6 +225,15 @@ describe("downloads and arrivals", () => {
     expect(arrivalFrom({ movie: { title: "Dune" }, date: "yesterday" }, "movies")?.date).toBeNull();
   });
 
+  it("says why a download needs a look, in the app's own words (T-040)", () => {
+    const stuck = { series: { title: "Aoashi" }, status: "completed", trackedDownloadState: "importPending", trackedDownloadStatus: "warning",
+      statusMessages: [{ title: "x.mkv", messages: ["Episode 1x04 was not found in the grabbed release"] }, null, { messages: ["Episode 1x04 was not found in the grabbed release"] }] };
+    expect(downloadFrom(stuck, "series")).toMatchObject({ state: "attention", why: "Episode 1x04 was not found in the grabbed release" });
+    expect(downloadFrom({ movie: { title: "Dune" }, status: "failed", errorMessage: "Disk full" }, "movies")?.why).toBe("Disk full");
+    expect(downloadFrom({ movie: { title: "Dune" }, status: "failed" }, "movies")?.why).toBe("The app doesn't say why.");
+    expect(downloadFrom({ movie: { title: "Dune" }, status: "downloading" }, "movies")?.why).toBeNull();
+  });
+
   it("activity: both apps, newest first; one app failing is said, not fatal", async () => {
     const { env } = fakeEnv({
       "GET sonarr/api/v3/queue": () => Response.json({ records: [{ id: 1, series: { title: "A" }, size: 10, sizeleft: 9 }] }),

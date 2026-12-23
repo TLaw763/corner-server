@@ -7,7 +7,8 @@ import type { User } from "../core/auth";
 import type { HomeList, MediaViews } from "../core/module";
 import type { HubJson } from "../core/config";
 import { explain, library, mediaEnv, search, type ArrKind, type MediaCard, type MediaEnv, type MediaKind } from "../core/media";
-import { activity, myRequests, OUTCOMES, statusIndex, type Activity, type MediaStatus } from "../core/requests";
+import { activity, myRequests, OUTCOMES, statusIndex, type Activity, type Download, type MediaStatus } from "../core/requests";
+import { allLooking, lookingLine, NO_SOURCES, type Looking } from "../core/looking";
 import { homeData, type HomeCard, type HomeData } from "../core/home";
 
 const NOUN: Record<MediaKind, { one: string; many: string }> = {
@@ -22,8 +23,18 @@ const FIND: Record<MediaKind, string> = { series: "Find a show", movies: "Find a
  * hub (brook.local, a Tailscale name, an IP) and Jellyfin's port from hub.json.
  */
 export async function jellyfinWeb(config: HubJson): Promise<string | null> {
-  const core = config.modules.find((m) => m.id === "core");
-  const port = Number(core?.settings?.jellyfin_port ?? 8096);
+  return appWeb(config, "core", "jellyfin_port", 8096);
+}
+
+/** Sonarr's and Radarr's own queue pages, for admins: where a stuck download is sorted out (T-040). */
+export async function queuePages(config: HubJson): Promise<QueuePages> {
+  const [tv, movie] = await Promise.all([appWeb(config, "series", "port", 8989), appWeb(config, "movies", "port", 7878)]);
+  return { tv: tv && `${tv}/activity/queue`, movie: movie && `${movie}/activity/queue` };
+}
+export interface QueuePages { tv: string | null; movie: string | null }
+
+async function appWeb(config: HubJson, module: string, key: string, usual: number): Promise<string | null> {
+  const port = Number(config.modules.find((m) => m.id === module)?.settings?.[key] ?? usual);
   const host = (await headers()).get("host") ?? "";
   const name = host.replace(/:\d+$/, "");
   if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
@@ -192,8 +203,21 @@ const when = (iso: string | null) => {
   return d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 };
 
+/** Why a download is stuck, and for an admin where to sort it out (T-040). */
+function Trouble({ d, pages }: { d: Download; pages: QueuePages | null }) {
+  if (!d.why) return null;
+  const app = d.type === "tv" ? "Sonarr" : "Radarr";
+  const href = pages?.[d.type];
+  return (
+    <span className="download-why" data-testid="download-why">
+      {`${app} says: ${d.why} `}
+      {href ? <a href={href} data-testid="download-fix">{`Sort it out in ${app}`}</a> : "An admin can sort it out."}
+    </span>
+  );
+}
+
 /** What Sonarr and Radarr are downloading now (T-025). */
-export async function DownloadsList({ load }: { load: () => Promise<Activity> }) {
+export async function DownloadsList({ load, pages }: { load: () => Promise<Activity>; pages: QueuePages | null }) {
   const a = await load();
   return (
     <>
@@ -210,12 +234,46 @@ export async function DownloadsList({ load }: { load: () => Promise<Activity> })
                 <span style={{ width: `${d.percent}%` }} />
               </span>
               <span className="muted download-state">{`${d.label} · ${d.percent}%${d.left ? ` · ${d.left}` : ""}`}</span>
+              <Trouble d={d} pages={pages} />
             </li>
           ))}
         </ul>
       ) : (
         !a.problems.length && <p className="muted" data-testid="downloads-empty">Nothing downloading right now.</p>
       )}
+    </>
+  );
+}
+
+/** What was asked for but not found yet (T-040). */
+async function LookingList({ env, kinds }: { env: MediaEnv; kinds: ArrKind[] }) {
+  const l = await allLooking(env, kinds, explain);
+  return (
+    <>
+      {l.problems.map((p) => <p key={p} className="notice" data-testid="media-error">{p}</p>)}
+      {l.noSources && <p className="notice" data-testid="no-sources">{NO_SOURCES}</p>}
+      {l.items.length ? (
+        <ul className="arrivals" data-testid="looking">
+          {l.items.map((x) => (
+            <li key={x.key}>
+              {x.tmdbId ? <a href={`/details/${x.type}/${x.tmdbId}`}>{x.title}</a> : x.title}
+              <span className="muted">{`${x.detail ? ` · ${x.detail}` : ""} · ${lookingLine(x)}`}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        !l.problems.length && <p className="muted" data-testid="looking-empty">Nothing is waiting to be found.</p>
+      )}
+    </>
+  );
+}
+
+/** A title's own page: what's still missing, and why it may stay that way (T-040). */
+export function LookingNote({ item, noSources }: { item: Looking; noSources: boolean }) {
+  return (
+    <>
+      <p className="muted" data-testid="looking-note">{`${item.detail ? `Still looking for ${item.detail}` : "Still looking"} · ${lookingLine(item)}`}</p>
+      {noSources && !item.unreleased && <p className="notice" data-testid="no-sources">{NO_SOURCES}</p>}
     </>
   );
 }
@@ -292,7 +350,7 @@ export async function homeRow(load: () => Promise<HomeData>, list: HomeList, web
 }
 
 /** Home: the first few downloads and a link to the Downloads view; null when nothing downloads and nothing is wrong. */
-export async function downloadsNow(load: () => Promise<Activity>): Promise<React.ReactNode | null> {
+export async function downloadsNow(load: () => Promise<Activity>, pages: QueuePages | null): Promise<React.ReactNode | null> {
   const a = await load();
   const problems = a.problems.map((p) => <p key={p} className="notice" data-testid="media-error">{p}</p>);
   if (!a.downloading.length) return problems.length ? <>{problems}</> : null;
@@ -311,6 +369,7 @@ export async function downloadsNow(load: () => Promise<Activity>): Promise<React
               <span style={{ width: `${d.percent}%` }} />
             </span>
             <span className="muted download-state">{`${d.label} · ${d.percent}%${d.left ? ` · ${d.left}` : ""}`}</span>
+            <Trouble d={d} pages={pages} />
           </li>
         ))}
       </ul>
@@ -346,7 +405,9 @@ export async function yourRequests(env: MediaEnv, user: User): Promise<React.Rea
 }
 
 /** The views a module's panels get, for this person and this page. */
-export function mediaViews({ user, module, query, web, requests, kinds, animeApart = false, outcome = "", env = mediaEnv() }: {
+export function mediaViews({ pages = null, user, module, query, web, requests, kinds, animeApart = false, outcome = "", env = mediaEnv() }: {
+  /** Sonarr's and Radarr's queue pages; null for anyone but an admin. */
+  pages?: QueuePages | null;
   user: User; module: string; query: string; web: string | null;
   /** ?req= after a Request from a search card (T-025). */
   outcome?: string;
@@ -367,10 +428,11 @@ export function mediaViews({ user, module, query, web, requests, kinds, animeApa
   return {
     library: async (kind) => <LibraryGrid env={env} user={user} kind={kind} web={web} animeApart={animeApart} />,
     search: async (kind) => <SearchBox env={env} user={user} kind={kind} module={module} query={query} web={web} requests={requests} outcome={outcome} />,
-    downloads: async () => <DownloadsList load={load} />,
+    downloads: async () => <DownloadsList load={load} pages={pages} />,
+    looking: async () => <LookingList env={env} kinds={kinds} />,
     arrivals: async () => <ArrivalsList load={load} />,
     home: (list) => homeRow(loadHome, list, web),
-    downloadsNow: () => downloadsNow(load),
+    downloadsNow: () => downloadsNow(load, pages),
     yourRequests: async () => (requests ? yourRequests(env, user) : null),
   };
 }

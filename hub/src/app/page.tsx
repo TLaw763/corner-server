@@ -6,7 +6,7 @@ import { HOME_ID } from "../core/home";
 import type { MediaViews, Settings } from "../core/module";
 import { Dock } from "./dock";
 import { PluginFrame } from "./frame";
-import { jellyfinWeb, mediaViews } from "./media";
+import { jellyfinWeb, mediaViews, queuePages } from "./media";
 import { kindsOn } from "../core/media";
 import { TopBar } from "./topbar";
 
@@ -48,6 +48,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
   // Lazy: nothing calls Jellyfin or the *arrs unless a panel asks.
   const on = config.modules.map((m) => m.id);
   const media = mediaViews({
+    pages: user.isAdmin ? await queuePages(config) : null,
     user, module: current?.id ?? "", query, web: await jellyfinWeb(config),
     requests: on.includes("downloads"), kinds: kindsOn(on), animeApart: on.includes("anime"),
     outcome: (Array.isArray(params.req) ? params.req[0] : params.req) ?? "",
