@@ -12,7 +12,8 @@ import { details, explain, KIND_OF, kindsOn, librariesOn, mediaEnv, MediaError, 
 import { currentUser } from "../../../../core/session";
 import { Dock } from "../../../dock";
 import { TopBar } from "../../../topbar";
-import { jellyfinWeb, playUrl, RequestForm, RequestOutcome, StatusTag } from "../../../media";
+import { jellyfinWeb, LookingNote, playUrl, RequestForm, RequestOutcome, StatusTag } from "../../../media";
+import { looking, type LookingList } from "../../../../core/looking";
 import { requestInfo, type RequestInfo, type SeasonChoice } from "../../../../core/requests";
 
 export const dynamic = "force-dynamic";
@@ -97,6 +98,16 @@ export default async function Details({ params, searchParams }: {
       requestProblem = explain(err);
     }
   }
+  // What's still missing (T-040). Sonarr or Radarr failing only hides it.
+  let wanted: LookingList | null = null;
+  if (item && requests) {
+    try {
+      wanted = await looking(mediaEnv(), KIND_OF[type as MediaType]);
+    } catch (err) {
+      if (!(err instanceof MediaError)) throw err;
+    }
+  }
+  const missing = wanted?.items.find((x) => x.tmdbId === Number(id));
   // Anime audio (T-039). Sonarr failing only hides it.
   const audio = item && type === "tv" ? audioSettings(state.config) : null;
   let show: ShowAudio | null = null;
@@ -146,6 +157,7 @@ export default async function Details({ params, searchParams }: {
               ) : info?.status ? (
                 <p className="row"><StatusTag status={info.status} /></p>
               ) : null}
+              {missing && <LookingNote item={missing} noSources={wanted!.noSources} />}
               {requestProblem && <p className="muted" data-testid="request-problem">{requestProblem}</p>}
               {info && item.type === "movie" && !item.inLibrary && !info.status && (
                 <RequestForm type="movie" tmdbId={item.tmdbId!} back={here} />

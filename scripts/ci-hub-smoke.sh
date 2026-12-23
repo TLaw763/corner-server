@@ -304,6 +304,11 @@ check "the dock has Downloads, with its icon" grep -qE 'data-dock="downloads"><s
 check "Downloads: Pluribus S01E03 at 40%, 12 min left" bash -c 'grep -q "data-testid=\"downloads\"" <<<"$1" && grep -q "Pluribus" <<<"$1" && grep -q "S01E03 · Grenade" <<<"$1" && grep -q "Downloading · 40% · 12 min left" <<<"$1"' _ "$dock"
 check "… linking to its details" grep -q '<a href="/details/tv/225171">Pluribus</a>' <<<"$dock"
 check "Arrived lately: Severance S01E01" bash -c 'grep -q "data-testid=\"arrivals\"" <<<"$1" && grep -q "S01E01 · Good News About Hell" <<<"$1"' _ "$dock"
+check "Still looking: two Pluribus episodes, not searched for yet (T-040)" bash -c 'grep -q "data-testid=\"looking\"" <<<"$1" && grep -q "2 episodes · Not searched for yet" <<<"$1"' _ "$dock"
+check "a stuck download says why, and links an admin to Sonarr's queue" bash -c 'grep -q "Sonarr says: Episode 1x04 was not found" <<<"$1" && grep -q "href=\"http://127.0.0.1:8989/activity/queue\"" <<<"$1"' _ "$dock"
+check "… and says every search source is paused" grep -q 'data-testid="no-sources"' <<<"$dock"
+pdet=$(body /details/tv/225171)
+check "details: Pluribus says what it's still looking for, and why" bash -c 'grep -q "Still looking for 2 episodes" <<<"$1" && grep -q "data-testid=\"no-sources\"" <<<"$1"' _ "$pdet"
 act=$(body /api/activity)
 check "GET /api/activity → the queue and history" bash -c 'grep -q "\"downloading\":\[{" <<<"$1" && grep -q "\"percent\":40" <<<"$1" && grep -q "\"title\":\"Severance\"" <<<"$1"' _ "$act"
 check "… without a session → 401" test "$(anon_status /api/activity)" = 401

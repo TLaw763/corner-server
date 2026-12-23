@@ -412,6 +412,8 @@ export interface Download {
   left: string | null;
   state: "downloading" | "queued" | "paused" | "importing" | "attention";
   label: string;
+  /** What the app says is wrong, when it needs a look (T-040). */
+  why: string | null;
 }
 
 export interface Arrival {
@@ -434,6 +436,8 @@ interface ArrRecord {
   status?: unknown;
   trackedDownloadState?: unknown;
   trackedDownloadStatus?: unknown;
+  statusMessages?: unknown;
+  errorMessage?: unknown;
   date?: unknown;
   series?: { title?: unknown; tmdbId?: unknown };
   episode?: { seasonNumber?: unknown; episodeNumber?: unknown; title?: unknown };
@@ -495,6 +499,14 @@ export function timeLeft(v: unknown): string | null {
   return hours ? `${hours} h ${mins} min left` : `${mins} min left`;
 }
 
+/** The app's own words for what's wrong with a queue entry, the first few. */
+function trouble(r: ArrRecord): string {
+  const listed = (Array.isArray(r.statusMessages) ? r.statusMessages : []) as ({ messages?: unknown } | null)[];
+  const said = listed.flatMap((m) => (Array.isArray(m?.messages) ? m.messages : [])).map(text);
+  const all = [...new Set([text(r.errorMessage), ...said])].filter((m): m is string => m !== null);
+  return all.slice(0, 3).join(" ").slice(0, 400) || "The app doesn't say why.";
+}
+
 /** One queue entry as the Downloads view shows it. Pure. */
 export function downloadFrom(r: ArrRecord, kind: ArrKind): Download | null {
   const type: MediaType = kind === "series" ? "tv" : "movie";
@@ -521,6 +533,7 @@ export function downloadFrom(r: ArrRecord, kind: ArrKind): Download | null {
     left: state === "downloading" ? timeLeft(r.timeleft) : null,
     state,
     label: labels[state],
+    why: state === "attention" ? trouble(r) : null,
   };
 }
 

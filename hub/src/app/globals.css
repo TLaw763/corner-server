@@ -247,7 +247,7 @@ button:disabled, input:disabled { opacity: .5; cursor: not-allowed; }
 .download-title .muted { font-weight: 400; }
 .download .bar { height: .5rem; }
 .download-attention .bar > span { background: var(--corner-warn); }
-.download-state { font-size: .85rem; }
+.download-state, .download-why { font-size: .85rem; overflow-wrap: anywhere; }
 .arrivals { gap: .45rem; }
 .request-outcome { margin: .5rem 0; }
 p.request-outcome:not(.notice) { color: var(--corner-accent); font-weight: 600; }

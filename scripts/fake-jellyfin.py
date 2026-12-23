@@ -62,7 +62,8 @@ VENDING = {"title": "Reborn as a Vending Machine, I Now Wander the Dungeon", "ye
 # Sonarr's own list and profiles (T-039): Frieren is there, on the English dub.
 PROFILES = [{"id": 4, "name": "HD-1080p"}, {"id": 7, "name": "Anime - English Dub"}, {"id": 8, "name": "Anime - Japanese"},
             {"id": 9, "name": "Anime - Dual Audio"}]
-SONARR_SERIES = [{"id": 2, "tmdbId": 209867, "qualityProfileId": 7, "path": "/data/media/anime/Frieren"}]
+SONARR_SERIES = [{"id": 2, "tmdbId": 209867, "qualityProfileId": 7, "path": "/data/media/anime/Frieren", "title": "Frieren"},
+                 {"id": 3, "tmdbId": 225171, "qualityProfileId": 4, "path": "/data/media/tv/Pluribus", "title": "Pluribus"}]
 SEARCHED = []   # series ids Sonarr was told to search
 DUNE = {"title": "Dune", "year": 2021, "tmdbId": 438631, "studio": "Legendary Pictures", "runtime": 155,
         "status": "released", "overview": "Paul Atreides goes to Arrakis.",
@@ -87,7 +88,11 @@ SEERR_MOVIES = {438631}
 SONARR_QUEUE = [{"id": 11, "series": {"title": "Pluribus", "tmdbId": 225171},
                  "episode": {"seasonNumber": 1, "episodeNumber": 3, "title": "Grenade"},
                  "size": 1000, "sizeleft": 600, "timeleft": "00:12:00", "status": "downloading",
-                 "trackedDownloadState": "downloading", "trackedDownloadStatus": "ok"}]
+                 "trackedDownloadState": "downloading", "trackedDownloadStatus": "ok"},
+                {"id": 12, "series": {"title": "Severance", "tmdbId": 95396},
+                 "episode": {"seasonNumber": 2, "episodeNumber": 4, "title": "Woe's Hollow"},
+                 "size": 1000, "sizeleft": 0, "status": "completed", "trackedDownloadState": "importPending", "trackedDownloadStatus": "warning",
+                 "statusMessages": [{"title": "x.mkv", "messages": ["Episode 1x04 was not found in the grabbed release"]}]}]
 SONARR_HISTORY = [{"id": 21, "series": {"title": "Severance", "tmdbId": 95396},
                    "episode": {"seasonNumber": 1, "episodeNumber": 1, "title": "Good News About Hell"},
                    "date": "2026-12-19T18:00:00Z", "eventType": "downloadFolderImported"}]
@@ -162,6 +167,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/v3/series/lookup":
                 if term == "tmdb:95396":
                     return self.send(200, [SEVERANCE])
+                if term == "tmdb:225171":
+                    return self.send(200, [PLURIBUS])
                 if term == "tmdb:209867":
                     return self.send(200, [FRIEREN])
                 if term == "tmdb:207564":
@@ -268,6 +275,18 @@ class Handler(BaseHTTPRequestHandler):
             records = SONARR_HISTORY if sonarr else []
         return self.send(200, {"page": 1, "pageSize": 100, "totalRecords": len(records), "records": records})
 
+    def arr_wanted(self, path):
+        """What Sonarr and Radarr haven't found (T-040): two Pluribus episodes; Radarr nothing. Sonarr's indexers are all paused."""
+        key = self.headers.get("X-Api-Key")
+        if key not in (SONARR_KEY, RADARR_KEY):
+            return self.send(401, None)
+        sonarr = key == SONARR_KEY
+        if path == "/api/v3/health":
+            return self.send(200, [{"source": "IndexerStatusCheck", "type": "error", "message": "All indexers are unavailable due to failures"}] if sonarr else [])
+        show = next(s for s in SONARR_SERIES if s.get("tmdbId") == 225171) if sonarr else None
+        records = [{"id": 9000 + n, "seriesId": show["id"], "seasonNumber": 1, "episodeNumber": n} for n in (4, 5)] if sonarr else []
+        return self.send(200, {"page": 1, "pageSize": 1000, "totalRecords": len(records), "records": records})
+
     def do_GET(self):
         token = token_of(self)
         url = urlparse(self.path)
@@ -281,6 +300,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, SEARCHED)
         if url.path in ("/api/v3/queue", "/api/v3/history"):
             return self.arr_activity(url.path)
+        if url.path in ("/api/v3/wanted/missing", "/api/v3/health"):
+            return self.arr_wanted(url.path)
         if url.path.startswith(("/Items", "/UserItems/", "/Shows/", "/api/v3/")):
             return self.media(url.path, parse_qs(url.query))
         if self.path == "/System/Info/Public":

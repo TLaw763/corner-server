@@ -28,6 +28,8 @@ export interface MediaViews {
   search(kind: MediaKind): Promise<ReactNode>;
   /** What Sonarr and Radarr are downloading now (T-025). */
   downloads(): Promise<ReactNode>;
+  /** What was asked for but not found yet, and whether searching works (T-040). */
+  looking(): Promise<ReactNode>;
   /** What came into the library lately (T-025). */
   arrivals(): Promise<ReactNode>;
   /**
