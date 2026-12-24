@@ -14,7 +14,7 @@
 | **Repo** | https://github.com/TLaw763/corner-server (public since 2026-12-19, no licence) |
 
 ## In flight
-- **T-042 backups** (`corner backup` / `restore`): plan approved 2026-12-24, being built.
+- **T-042 backups** (`corner backup` / `restore`): built and unit-tested on `feat/T-042-backup` (local on imac-server, no PR); the test against the real apps in CI is still to come.
 - brook runs rc.10. T-040 (requests still looking) is merged (#33 `46dc29e`) but not in a release yet.
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
