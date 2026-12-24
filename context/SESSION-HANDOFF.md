@@ -10,8 +10,8 @@
 
 ## First thing next session
 
-1. **T-042 (backups): check whether the owner merged PR [#34](https://github.com/TLaw763/corner-server/pull/34)** (`gh pr view 34`). If merged: record the SHA in the tracker, and offer a release so brook gets it. Then the owner runs `docs/install/08-backups.md` §1 and §2 on brook; note the backup's size, check the next day's `corner backup --list`, and do one restore before T-027 starts.
-2. **T-046, sign-in on all download apps:** write a slice plan for the owner's OK. Nothing is designed yet.
+1. **Put `v0.1.0-rc.11` on brook** (backups, T-042; requests still looking, T-040). brook answers from imac-server since 2026-12-24, and its host key is the same over the home network and Tailscale. Before signing in: the owner confirms the fingerprint and adds `~/.ssh/id_ed25519_brook.pub` on brook. Then as for rc.10 (previous code to `~/corner-server.rc10`, a copy of `site.toml`, `corner up`), and `docs/install/08-backups.md` §1 (owner, sudo) and §2. Note the backup's size; one restore before T-027 starts.
+2. **T-046, sign-in on all download apps:** the plan is `docs/phases/T-046-sign-in-plan.md`. It waits for the owner's OK and D-034 (one password per app recommended). Then build it on `fix/T-046-app-sign-in`.
 3. **T-037, first downloads in Jellyfin:** slice plan, then the code fix (three causes are in the tracker row and `context/gotchas.md`).
 4. **T-027, update and rollback:** after T-042 and T-048.
 
@@ -23,7 +23,7 @@
 
 **Later:** 1337x still times out through FlareSolverr (drop it from `cloudflare_indexers` if it keeps failing); T-036 indexer picker; T-038 `jellyfin-theme`; T-018; T-012 and T-029 when hardware allows.
 
-**Working on imac-server:** `dev` has no containers, and the firewall refuses most local ports on purpose. brook can't be reached until the owner adds `~/.ssh/id_ed25519_brook` there and confirms its host key.
+**Working on imac-server:** `dev` has no containers, and the firewall refuses most local ports on purpose. brook answers, but don't sign in until the owner has confirmed its host key and added `~/.ssh/id_ed25519_brook.pub` there.
 
 ## Sessions
 
@@ -31,7 +31,7 @@
 
 **Shipped**
 - `f9245a8` and `29fde26` on `main`: T-042 plan approved, T-034 reading plan approved, fetcher back in (D-033), audit items T-046 to T-053 and ideas I-01 to I-04.
-- PR [#34](https://github.com/TLaw763/corner-server/pull/34) (**not merged**): `corner backup`, `corner restore`, `--undo`, the nightly timer, doctor lines, Backups on `/admin`, `docs/install/08-backups.md`, and the CI drill `scripts/ci-backup-drill.py`.
+- PR [#34](https://github.com/TLaw763/corner-server/pull/34), merged by the owner as `8517680`, in `v0.1.0-rc.11`: `corner backup`, `corner restore`, `--undo`, the nightly timer, doctor lines, Backups on `/admin`, `docs/install/08-backups.md`, and the CI drill `scripts/ci-backup-drill.py`.
 
 **Verified**
 - imac-server: 251 CLI tests, 264 hub tests, typecheck, build, smoke test 210/210, plugin proxy 42/42. `/code-review`: 8 findings, all fixed.

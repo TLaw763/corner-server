@@ -14,16 +14,17 @@
 | **Repo** | https://github.com/TLaw763/corner-server (public since 2026-12-19, no licence) |
 
 ## In flight
-- **T-042 backups** (`corner backup` / `restore`): PR [#34](https://github.com/TLaw763/corner-server/pull/34) waits for the owner's merge. Backup, nightly run, restore, undo and a restore onto a new disk pass against the real apps in CI; not tried on brook yet.
-- brook runs rc.10. T-040 (requests still looking) is merged (#33 `46dc29e`) but not in a release yet.
+- **T-042 backups** (`corner backup` / `restore`): merged (#34 `8517680`), in `v0.1.0-rc.11`. Proven against the real apps in CI, not tried on brook yet.
+- brook runs rc.10; rc.11 (T-042 backups, T-040 requests still looking) waits to go on it.
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. T-046 (sign-in on all download apps): slice plan first
+1. T-046 (sign-in on all download apps): [plan](docs/phases/T-046-sign-in-plan.md) and D-034 wait for the owner
 2. T-037 (first downloads show in Jellyfin): code fix
 3. T-027 update, rollback and the Update button (needs T-042 and T-048)
 
 ## Waiting on the owner
-- Merge PR #34 (T-042); after a release, turn backups on on brook (`docs/install/08-backups.md`)
+- T-046: the plan's OK and D-034 (one password per app, or one for all)
+- brook from imac-server: confirm its host key and add the key; then rc.11 can go on it
 - On brook: #29's Home checklist (T-035), the anime audio choice (T-039, T-026)
 - T-012: Wi-Fi → NetworkManager on brook once a network cable is there
 - Kuma password: change it, then `corner logins set kuma` again
