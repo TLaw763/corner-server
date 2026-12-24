@@ -1,9 +1,9 @@
 # Slice plan: T-034 `reading` module, with our own reader
 
-> Draft 2026-12-24, waits for the owner's OK. Phase 2, first module after Phase 1's gate. Versions and endpoints below were read from the projects' releases and source on 2026-12-24; nothing has been run yet.
+> Approved 2026-12-24 (owner: "reading plan looks good"). Phase 2, first module after Phase 1's gate. Versions and endpoints below were read from the projects' releases and source on 2026-12-24; nothing has been run yet.
 
-- **Tracker items / phase:** T-034 (library), T-043 (reader) · Phase 2
-- **Decisions it depends on:** D-026 (amended 2026-12-24), D-010, D-022
+- **Tracker items / phase:** T-034 (library), T-043 (reader), T-044 (optional fetcher) · Phase 2
+- **Decisions it depends on:** D-026 (amended 2026-12-24), D-033 (fetcher), D-010, D-022
 - **Branches:** `feat/T-034-reading`, `feat/T-043-reader`
 
 ## Behaviour
@@ -55,12 +55,21 @@ It has to be a **built-in** module: a plugin can't see the media folder and can'
 - Turning it off **deletes nothing**: files and reading progress are there if it's turned on again.
 
 ## Where files come from
-Through the `media` share only, as D-026 has it. No automatic fetching (D-033, not going ahead).
+Through the `media` share (D-026), and from the optional fetcher if it's turned on.
+
+## T-044: optional fetcher (D-033)
+Follows a series and downloads new chapters by itself, much as Sonarr does for shows.
+- A **separate module** with its own switch, off by default. `reading` works fully without it, and turning it off never touches the library.
+- Kept **outside this repo** and loaded with `[site] module_paths`. This public repo carries no source lists and no extension addresses; the install's owner picks the sources.
+- Based on Suwayomi (see the table above). It saves CBZ files into the reading folders, which Kavita then picks up.
+- As private as `reading`: same `owner` setting, no address of its own on the home network.
+- **To prove first, before building the rest:** its file names and series details come through properly in Kavita, and its memory use on brook (9.7 GB in total) beside everything else.
 
 ## Order
 1. **T-034 A:** Kavita, setup, settings, visibility, on/off.
 2. **T-034 B:** Reading panel, series page, search.
 3. **T-043:** the reader, manhwa strip first, then paged manga, then Home.
+4. **T-044:** the fetcher, last.
 
 ## Checks
 - **Security:** page images go through the hub with a session and the visibility check; ids are numbers only; archives are opened by Kavita, never by the hub.
@@ -80,4 +89,4 @@ Through the `media` share only, as D-026 has it. No automatic fetching (D-033, n
 `enabled = false`, `corner up`. Files stay.
 
 ## Out of scope
-Fetching chapters automatically (D-033), reading offline, translation, sharing outside the household, paid Kavita+ features.
+Reading offline, translation, sharing outside the household, paid Kavita+ features.

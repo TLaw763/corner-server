@@ -11,16 +11,11 @@
 ## First thing next session
 
 1. **Finish T-042 (backups).** The code is commit `f741d03` on `feat/T-042-backup`, **only on imac-server: not pushed, no PR**. Stay on that branch. What's left, step by step: "What's left" in `docs/phases/T-042-backup-plan.md` on that branch.
-   - **Ask the owner first:** OK to add the CI drill (real apps on GitHub's runner, one `sudo loginctl enable-linger` there)? The command that added it was declined on 2026-12-24 and the question is still open.
+   - The CI drill (real apps on GitHub's runner) has the owner's OK since 2026-12-24: "if its free we can proceed, just be aware of usage". It is free: public repo, standard runners.
    - Then: the drill, the `ci-core-up.sh` fix, `/code-review`, push, PR, CI green, and only then the merge command.
 2. **T-046, sign-in on all download apps:** write a slice plan for the owner's OK. Nothing is designed yet.
 3. **T-037, first downloads in Jellyfin:** slice plan, then the code fix (three causes are in the tracker row and `context/gotchas.md`).
 4. **T-027, update and rollback:** after T-042 and T-048.
-
-**Owner's answers needed**
-- T-042: the CI drill (above).
-- [T-034 reading](../docs/phases/T-034-reading-plan.md): OK the plan? Phase 2, not urgent.
-- D-033: the chapter fetcher was explained on 2026-12-24. It stays out unless the owner says they want it.
 
 **Owner's checks on brook** (the owner will say when they're ready)
 - PR #29's 5 steps (T-035): Home in the middle of the dock; Continue watching with Resume; Next up; Recently added, Downloading now, Your requests; phone width.
@@ -50,7 +45,7 @@
 - The CI drill, the `ci-core-up.sh` fix (its "/data holds only hub.json" check fails on this branch), push, PR, `/code-review`. brook wasn't touched.
 
 **Owner decisions**
-- "You can proceed with t-042"; backups on brook confirmed (D-032); reading: "only having one owner who has access" (D-026); fetcher: "you can ignore that instruction" (D-033); audit findings: "Yes you can add the findings"; laptops have no unpushed work: "there should not be any work there".
+- "You can proceed with t-042"; backups on brook confirmed (D-032); reading: "only having one owner who has access" (D-026); reading plan approved and fetcher in: "Add the fetcher back in, reading plan looks good" (D-033, T-044); audit findings: "Yes you can add the findings"; laptops have no unpushed work: "there should not be any work there".
 
 ### 2026-12-21: anime on brook, rc.9, audio choice in the hub (fedora)
 
