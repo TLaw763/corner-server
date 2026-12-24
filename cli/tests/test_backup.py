@@ -158,9 +158,10 @@ class MakeTests(Base):
         self.assertTrue(self.make().is_file())
 
     def test_harmless_rows_dont_hide_damage_behind_them(self):
-        """integrity_check stops at 100 rows by default."""
+        """integrity_check stops at 100 rows by default. The index keeps the right
+        number of entries: newer SQLite counts those first, before any row."""
         self.db.execute("CREATE TABLE a(x TEXT)")
-        self.db.executemany("INSERT INTO a VALUES (?)", [(None,)] * 150)
+        self.db.executemany("INSERT INTO a VALUES (?)", [(None,)] * 170)
         self.db.execute("CREATE INDEX a_x ON a(x)")
         self.db.commit()
         self.db.execute("PRAGMA writable_schema=ON")
@@ -170,8 +171,8 @@ class MakeTests(Base):
         self.db.commit()
         self.close_apps()
         path = self.data / "apps/web/web.db"
-        with contextlib.closing(sqlite3.connect(path)) as conn:   # rows the index never hears about
-            conn.executemany("INSERT INTO a VALUES (?)", [(str(n),) for n in range(20)])
+        with contextlib.closing(sqlite3.connect(path)) as conn:   # changes the index never hears about
+            conn.execute("UPDATE a SET x = 'new' WHERE rowid > 150")
             conn.commit()
             conn.execute("PRAGMA writable_schema=ON")
             conn.execute("INSERT INTO sqlite_master VALUES ('index', 'a_x', 'a', ?, ?)", (index[1], index[0]))

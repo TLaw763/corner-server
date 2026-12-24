@@ -7,6 +7,9 @@ from corner import setupkit as kit
 NAME = "qBittorrent"
 host, port = dk.QBIT_HOST, int(kit.setting("qbit_port"))
 password = kit.setting("qbit_password")
+qbit = dk.Qbit(kit.local_url(port), password)
+if not qbit.login():
+    kit.fail("qBittorrent refused corner's password: run corner up again")
 done = []
 
 for module in dk.media_on():
@@ -37,7 +40,7 @@ for module in dk.media_on():
             client = next(s for s in api("GET", "/downloadclient/schema") if s["implementation"] == "QBittorrent")
             client.update(name=name, enable=True, removeCompletedDownloads=True, removeFailedDownloads=True, tags=tags)
             dk.set_fields(client, {**ours, "password": password})
-            api("POST", "/downloadclient", client)   # the app tests it before saving
+            dk.save_client(lambda: api("POST", "/downloadclient", client), qbit)   # the app tests it before saving
             kit.say(f"{app} downloads through qBittorrent (category {cat})")
             continue
         # The saved password comes back as ********: test the saved client
@@ -54,7 +57,7 @@ for module in dk.media_on():
             existing.update(enable=True, removeCompletedDownloads=True, removeFailedDownloads=True,
                             tags=sorted({*(existing.get("tags") or []), *tags}))
             dk.set_fields(existing, {**ours, "password": password})
-            api("PUT", f"/downloadclient/{existing['id']}", existing)
+            dk.save_client(lambda: api("PUT", f"/downloadclient/{existing['id']}", existing), qbit)
             kit.say(f"{app}'s qBittorrent client (category {cat}) updated to corner's settings")
 
     # Imports as hard links (one copy on disk while it seeds), and finished

@@ -250,7 +250,13 @@ def run():
     data.rename(tmp / "lost")
     data.mkdir()
     site_file.write_text(SITE_TOML)
-    print(corner("restore", str(copy), "--yes"))
+    out = corner("restore", str(copy), "--yes", must=False)   # what comes after says more than stopping here
+    print(out)
+    check("corner restore finished", lambda: "problem" not in out and "Radarr download through qBittorrent" in out)
+    print("  sign-ins qBittorrent refused (Sonarr and Radarr start with the old password):")
+    for log in data.glob("apps/downloads/qbittorrent/qBittorrent/logs/*.log"):
+        lines = [line for line in log.read_text(errors="replace").splitlines() if "login failure" in line]
+        print("\n".join(f"    {line}" for line in lines[-15:]))
     check("new secrets were made", lambda: env("CORNER_SERIES__API_KEY") and (data / ".env").read_bytes() != secrets)
     cookie = sign_in()
     check_as_backed_up()

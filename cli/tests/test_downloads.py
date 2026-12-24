@@ -2,7 +2,9 @@
 series and/or movies, and its pure helpers (qBittorrent's password, the
 indexer list of D-027) do what the steps rely on. The steps themselves run
 against real apps in CI (scripts/ci-core-up.sh, ci-check-downloads.py)."""
+import contextlib
 import importlib
+import io
 import subprocess
 import sys
 import unittest
@@ -136,6 +138,58 @@ class PasswordTests(unittest.TestCase):
         self.assertIn("Port=8080", text)
         self.assertNotIn("WebUI\\Password_PBKDF2", text)
         self.assertTrue(dk.pbkdf2_matches(dk.conf_password(text), "pw"))
+
+
+class LockedOutTests(unittest.TestCase):
+    """Sonarr with an old password gets itself banned from qBittorrent, which
+    then refuses the right password too (seen in CI's restore onto a new disk)."""
+    REFUSED = HttpError(400, '[{"propertyName": "Username", "errorMessage": "Authentication Failure"}]')
+
+    class FakeQbit(dk.Qbit):
+        """Answers in order; an answer that's an exception is raised."""
+        def __init__(self, *answers):
+            super().__init__("http://x", "pw")
+            self.answers, self.asked = list(answers), []
+
+        def call(self, path, form=None):
+            self.asked.append(path)
+            answer = self.answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+    def save(self, *results):
+        results, restarts = list(results), []
+
+        def once():
+            result = results.pop(0)
+            if isinstance(result, Exception):
+                raise result
+            return result
+        qbit = type("Q", (), {"restart": lambda self: restarts.append(1)})()
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                return dk.save_client(once, qbit), len(restarts)
+        except HttpError as err:
+            return err, len(restarts)
+
+    def test_restarts_only_when_the_sign_in_was_refused_and_only_once(self):
+        self.assertEqual(self.save("saved"), ("saved", 0))
+        self.assertEqual(self.save(self.REFUSED, "saved"), ("saved", 1))
+        self.assertEqual(self.save(self.REFUSED, self.REFUSED), (self.REFUSED, 1))
+        for other in (HttpError(400, '[{"propertyName": "TvCategory", "errorMessage": "no"}]'), HttpError(401, "Username")):
+            self.assertEqual(self.save(other), (other, 0))
+
+    def test_restart_waits_for_it_to_go_and_come_back(self):
+        gone = ConnectionRefusedError()
+        for went in (gone, (403, "Forbidden")):   # seen while it's away, or only once it's back
+            qbit = self.FakeQbit((200, ""), (200, "v5"), went, gone, (204, ""))
+            qbit.restart(sleep=lambda s: None)
+            self.assertEqual(qbit.asked, ["/app/shutdown", "/app/version", "/app/version", "/auth/login", "/auth/login"])
+
+    def test_restart_refused_is_an_error(self):
+        with self.assertRaises(HttpError):
+            self.FakeQbit((403, "Forbidden")).restart(sleep=lambda s: None)
 
 
 class IndexerListTests(unittest.TestCase):
