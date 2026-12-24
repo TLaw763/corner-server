@@ -30,5 +30,5 @@
 ## Known risks
 - Hub parity: Clarence's hub can only switch once every feature it uses is ported; its assistant keeps adding features meanwhile.
 - Clarence's owner is not technical at all: from Phase 2, no terminal or dev tools for them (D-009, T-030); D-018's root commands conflict.
-- GitHub Actions free minutes (2,000/month private) and GHCR storage for hub images.
+- GitHub Actions is free only while the repo is public and uses standard runners (checked 2026-12-24; about 140 minutes in the 30 days before). If the repo goes private, the monthly free minutes apply again.
 - Slow, lossy internet at the installs: image pulls must resume and builds must not fetch at build time.
