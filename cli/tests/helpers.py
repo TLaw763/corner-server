@@ -3,6 +3,9 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
+
+from corner import nightly
 
 
 class TempTree(unittest.TestCase):
@@ -11,6 +14,15 @@ class TempTree(unittest.TestCase):
         self.root = Path(self._tmp.name)
         self.mods = self.root / "modules"
         self.mods.mkdir()
+        # corner up writes a systemd user timer: never into the account running the
+        # tests (it did once, on a machine with lingering on). Lingering is off here
+        # unless a test makes the file.
+        self.linger, self.units = self.root / "linger", self.root / "units"
+        self.linger.mkdir()
+        for name, value in (("LINGER", self.linger), ("user_units", lambda: self.units)):
+            patch = mock.patch.object(nightly, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
 
     def tearDown(self):
         self._tmp.cleanup()

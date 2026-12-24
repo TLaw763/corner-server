@@ -70,5 +70,5 @@ Next: [04-storage](04-storage.md) to copy media in over the network.
 | `/srv/corner/corner.env`, `compose.generated.yml` | written by `corner render`; don't edit |
 | `/srv/corner/hub/hub.json` | what the hub shows; the only folder the hub container can see (T-017) |
 | `/srv/corner/homepage/` | Homepage's config (tiles written by `corner render`) |
-| `/srv/corner/apps/jellyfin`, `apps/uptime-kuma` | the apps' own data (backed up from T-027) |
+| `/srv/corner/apps/jellyfin`, `apps/uptime-kuma` | the apps' own data (saved by `corner backup`, [08-backups](08-backups.md)) |
 | `/srv/corner/modules/` | installed plugins (`corner module install`) |

@@ -390,7 +390,7 @@ class StorageUpTests(UpBase):
         self.site_path.write_text(self.site_path.read_text() + "min_free_gb = 1\nwarn_free_gb = 2\n")
         self.site = load_site(self.site_path)
         self.up(FakeDocker(self.config, [[], [ps_row("hub"), ps_row("jellyfin")]]), free_gb=3)
-        self.assertFalse(any(line.startswith("warn:") for line in self.said))
+        self.assertFalse(any(line.startswith("warn:") and "free" in line for line in self.said))
 
 
 class DoctorTests(UpBase):
@@ -403,12 +403,15 @@ class DoctorTests(UpBase):
                              usage=fake_usage(free_gb))
 
     def test_all_good(self):
-        self.assertEqual(self.doctor(), "ok")
-        self.assertIn("all good", self.said[-1])
+        # A fresh install: only the backup lines (T-042) are warnings.
+        self.assertEqual(self.doctor(), "warn")
+        warned = [line for line in self.said if line.startswith("warn:")]
+        self.assertEqual(len(warned), 2, warned)
+        self.assertTrue(all("backup" in line for line in warned), warned)
         self.assertTrue(any("Docker 29.1.0" in line for line in self.said))
 
     def test_no_registry_login_needed(self):
-        self.assertEqual(self.doctor(), "ok")
+        self.assertNotEqual(self.doctor(), "fail")
         self.assertFalse(any("ghcr.io" in line for line in self.said))
 
     def test_failures(self):

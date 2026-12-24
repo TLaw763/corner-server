@@ -4,7 +4,7 @@
 # linuxserver's front for it), not Docker Hub.
 #
 # Folders: ${CORNER_DATA}/apps/<app> holds each app's own state (backed up,
-# T-027); ${CORNER_RENDERED} is where corner render writes (hub.json,
+# T-042); ${CORNER_RENDERED} is where corner render writes (hub.json,
 # Homepage's config). The hub only ever sees its own folder (T-017).
 services:
   hub:

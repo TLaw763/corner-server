@@ -16,7 +16,7 @@ KINDS = ("module", "hardware", "core")
 _TOP_KEYS = {
     "id", "name", "version", "kind", "core", "summary",
     "requires", "optional", "provides", "conflicts",
-    "compose", "settings", "detect", "setup", "hub", "db", "host", "storage",
+    "compose", "settings", "detect", "setup", "hub", "db", "host", "storage", "backup",
 }
 _TABLE_KEYS = {
     "compose": {"file", "ports"},
@@ -24,10 +24,14 @@ _TABLE_KEYS = {
     "db": {"migrations"},
     "host": {"units"},
     "storage": {"media"},
+    "backup": {"folders", "skip", "stays"},
 }
 # A media folder a module needs, relative to the install's media_dir (T-021):
 # plain names joined by "/", no "." or "..".
 _MEDIA_FOLDER = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9._ -]*(/[A-Za-z0-9_-][A-Za-z0-9._ -]*)*$")
+# A path under the install's data folder that corner backup saves (T-042):
+# always in apps/, where modules keep their own state.
+_BACKUP_PATH = re.compile(r"^apps(/[A-Za-z0-9._ -]+)+$")
 _SETUP_KEYS = {"id", "run", "interactive", "root", "before_start", "uses"}
 _DETECT_METHODS = {"mdns", "ssdp", "http", "tcp", "mac-vendor"}
 # A service module's address inside the compose network (D-019): plain http to
@@ -59,6 +63,9 @@ class Module:
     db: dict = field(default_factory=dict)
     host: dict = field(default_factory=dict)
     media: list = field(default_factory=list)      # [storage] media: folders under media_dir
+    # [backup] (T-042): folders to save; in them, `skip` is left out (the app makes
+    # it again) and `stays` is left out too, but a restore here keeps what's there.
+    backup: dict = field(default_factory=dict)
 
     @property
     def schema(self):
@@ -151,6 +158,8 @@ def load_module(folder: Path) -> Module:
         if not _MEDIA_FOLDER.match(item) or any(part in (".", "..") or part != part.strip() for part in item.split("/")):
             p.add(where, f"[storage] media folder '{item}' must be a plain relative path like \"downloads/tv\" "
                          "(no leading /, no . or .., no spaces at either end of a name)")
+
+    backup = _check_backup(data.get("backup", {}), where, p)
 
     settings = data.get("settings", [])
     if not isinstance(settings, list):
@@ -257,8 +266,29 @@ def load_module(folder: Path) -> Module:
         id=mid, name=data["name"], version=data["version"], kind=kind, core=core,
         summary=data["summary"], path=folder.resolve(), compose_file=compose_file,
         ports=ports, settings=settings, detect=detect, setup=setup,
-        hub=hub, db=data.get("db", {}), host=data.get("host", {}), media=media, **lists,
+        hub=hub, db=data.get("db", {}), host=data.get("host", {}), media=media, backup=backup, **lists,
     )
+
+
+def _check_backup(table, where, p):
+    """[backup] (T-042): lists of paths under the data folder, `skip` and `stays` inside `folders`."""
+    out = {"folders": [], "skip": [], "stays": []}
+    if not isinstance(table, dict):
+        return out   # already reported as "must be a table"
+    for key in out:
+        value = table.get(key, [])
+        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+            p.add(where, f"[backup] '{key}' must be a list of paths like [\"apps/series\"]")
+            continue
+        for item in value:
+            if not _BACKUP_PATH.match(item) or any(part in (".", "..") for part in item.split("/")):
+                p.add(where, f"[backup] '{item}' must be a path in the data folder like \"apps/series\" "
+                             "(no leading /, no . or ..)")
+            elif key != "folders" and not any(item.startswith(f + "/") for f in out["folders"]):
+                p.add(where, f"[backup] {key} '{item}' isn't inside one of its 'folders'")
+            else:
+                out[key].append(item)
+    return out
 
 
 def _check_service_hub(hub, data, known_keys, types, where, p):

@@ -10,6 +10,12 @@ provides = ["series-manager", "media-manager"]
 [storage]
 media = ["tv"]   # <media_dir>/tv, the Shows library
 
+# What corner backup saves (T-042); see core/module.toml for skip and stays.
+[backup]
+folders = ["apps/series"]
+skip = ["apps/series/logs", "apps/series/logs.db", "apps/series/Backups", "apps/series/Sentry", "apps/series/sonarr.pid"]
+stays = ["apps/series/MediaCover"]   # posters
+
 [compose]
 file = "compose.yml"
 ports = ["{port}"]

@@ -10,6 +10,19 @@ summary = "The hub, Jellyfin, Homepage and Uptime Kuma."
 [storage]
 media = []   # the core reads media_dir as a whole; modules add their folders
 
+# What corner backup saves (T-042), under the data folder.
+#   skip:  made again by the app, so never saved.
+#   stays: not saved either, but a restore on this machine keeps what's there
+#          (artwork Jellyfin fetched; the hub's session key, a secret).
+[backup]
+folders = ["apps/hub", "apps/jellyfin", "apps/uptime-kuma"]
+skip = [
+  "apps/jellyfin/cache", "apps/jellyfin/log", "apps/jellyfin/data/transcodes",
+  "apps/jellyfin/data/data/SQLiteBackups",
+  "apps/uptime-kuma/screenshots",
+]
+stays = ["apps/hub/session.key", "apps/jellyfin/data/metadata", "apps/jellyfin/data/data/trickplay"]
+
 [compose]
 file = "compose.yml"
 ports = ["{hub_port}", "{jellyfin_port}", "{homepage_port}", "{kuma_port}"]
@@ -63,6 +76,29 @@ type = "int"
 label = "corner up refuses to start below this much free space (GB); the OS needs room too"
 default = 10
 validate = { min = 1, max = 100000 }
+step = "Core"
+
+[[settings]]
+key = "backup_nightly"
+type = "bool"
+label = "Save settings and app databases every night"
+default = true
+step = "Core"
+
+[[settings]]
+key = "backup_daily"
+type = "int"
+label = "Nightly backups to keep: one a day, for this many days"
+default = 7
+validate = { min = 1, max = 90 }
+step = "Core"
+
+[[settings]]
+key = "backup_weekly"
+type = "int"
+label = "…and one a week, for this many weeks"
+default = 4
+validate = { min = 0, max = 52 }
 step = "Core"
 
 [[settings]]

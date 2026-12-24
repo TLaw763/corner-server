@@ -17,7 +17,7 @@ runner=${PLUGIN_RUNNER:-$(command -v docker >/dev/null && echo docker || echo py
 
 tmp=$(mktemp -d)
 hub_pid="" plugin_pid="" container="" jf_pid=""
-port=3098 plugin_port=18080 jf_port=18197
+port=${SMOKE_PORT:-3098} plugin_port=${PLUGIN_PORT:-18080} jf_port=${SMOKE_JF_PORT:-18197}
 jar=$tmp/cookies
 # Plain ifs: under set -e a false `[[ … ]] &&` at the end of a function makes
 # it fail, which would end the exit trap before the hub is stopped.

@@ -88,6 +88,8 @@ EOF
   install -d -m 0755 "$CORNER_DATA"
   if [[ -n "$ADMIN_USER" ]]; then
     chown "$ADMIN_USER:" "$CORNER_DATA"
+    # Their own timers run with nobody logged in: the nightly backup (T-042).
+    loginctl enable-linger "$ADMIN_USER"
   fi
   echo "data folder: $CORNER_DATA"
 }

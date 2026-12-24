@@ -8,6 +8,7 @@ import http.cookiejar
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -268,6 +269,48 @@ class Qbit:
         status, text = self.call(path, form)
         if status != 200:
             raise kit.HttpError(status, text.strip() or path)
+
+    def restart(self, sleep=time.sleep, down_within=30):
+        """Stop qBittorrent cleanly (it saves its torrents first); its container
+        starts it again. Its sign-in bans are gone then: it only keeps them in memory."""
+        status, text = self.call("/app/shutdown", {})
+        if status not in (200, 204):
+            raise kit.HttpError(status, text.strip() or "qBittorrent didn't restart")
+        for _ in range(down_within * 2):   # until it's gone, or a new one no longer knows our session
+            try:
+                if self.call("/app/version")[0] != 200:
+                    break
+            except OSError:
+                break
+            sleep(0.5)
+
+        def back():
+            try:
+                return self.login()
+            except OSError:
+                return False
+        kit.wait_until(back, "qBittorrent", sleep=sleep)
+
+
+def sign_in_refused(err):
+    """Whether Sonarr or Radarr says qBittorrent refused the login it was given:
+    their check blames the user name field, whatever language they speak."""
+    return err.status == 400 and re.search(r'"propertyName"\s*:\s*"(username|password)"', str(err), re.I) is not None
+
+
+def save_client(save, qbit):
+    """Save corner's login in Sonarr or Radarr, which try it first. After a
+    restore onto a new disk they start with the old password, and qBittorrent
+    bans an address for an hour after five wrong ones, so then it refuses the
+    right one too: restart it once and save again."""
+    try:
+        return save()
+    except kit.HttpError as err:
+        if not sign_in_refused(err):
+            raise
+    kit.say("qBittorrent refused the sign-in (locked out after old passwords?): restarting it once")
+    qbit.restart()
+    return save()
 
 
 # Seerr (T-025 B). Its permission bits, from Seerr's lib/permissions.

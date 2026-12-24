@@ -22,6 +22,7 @@ Facts the assistant needs to build, test and run things on each machine. **No se
 |---|---|---|
 | Use | Development only, as user `dev`, in `~/code/corner-server`. Never an install of corner-server: other things run on this machine | 2026-12-24 |
 | Tools | Node v24.22.2 (CI uses 22), Python 3.11.2, git, gh signed in as `TLaw763` | 2026-12-24 |
+| Local ports | The firewall refuses `dev` on most loopback ports, on purpose. 3150, 3151 and 8199 work. Hub smoke test: `SMOKE_PORT=3150 SMOKE_JF_PORT=3151 bash scripts/ci-hub-smoke.sh`; plugin proxy: the same plus `PLUGIN_PORT=8199 PLUGIN_RUNNER=python`. One at a time: they share ports | 2026-12-24 |
 | Containers | None for `dev`: Docker is installed but not for this user, no Podman. Checks that need containers run in CI | 2026-12-24 |
 | Access to brook | Key `~/.ssh/id_ed25519_brook`; works once the owner has added it on brook | 2026-12-24 |
 

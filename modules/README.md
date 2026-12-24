@@ -11,6 +11,16 @@ modules/<id>/
   README.md        what it does and what the household needs
 ```
 
+## Backups
+A module with a folder under `${CORNER_DATA}/apps/` needs a `[backup]` table (T-042; a unit test fails without it):
+```toml
+[backup]
+folders = ["apps/series"]            # saved by corner backup
+skip = ["apps/series/logs"]          # inside them, not saved: the app makes it again
+stays = ["apps/series/MediaCover"]   # not saved, but a restore on the same machine keeps it (artwork, secrets)
+```
+Skipping a database also skips its `-wal` and `-shm`. Plugins can't have one yet: their containers write as other users, so their own data isn't saved.
+
 ## In this checkout
 | Module | What it is |
 |---|---|

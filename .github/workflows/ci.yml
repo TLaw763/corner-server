@@ -91,3 +91,23 @@ jobs:
           done
           exit 1
       - run: bash scripts/ci-core-up.sh corner-hub:ci
+
+  backup:
+    name: Backup and restore (real apps on a throwaway install)
+    runs-on: ubuntu-latest   # standard runner: free while the repo is public
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build hub image   # as in the core job
+        run: |
+          for try in 1 2 3; do
+            docker build -f hub/Dockerfile --build-arg VERSION=0.0.0-ci \
+              --build-arg NODE_IMAGE=public.ecr.aws/docker/library/node:22-slim -t corner-hub:ci . && exit 0
+            echo "build failed (try $try); waiting 60 s"; sleep 60
+          done
+          exit 1
+      - run: sudo loginctl enable-linger "$USER"   # as host setup does: the nightly timer needs it
+      - run: python3 scripts/ci-backup-drill.py corner-hub:ci

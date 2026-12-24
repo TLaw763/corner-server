@@ -10,6 +10,12 @@ provides = ["movies-manager", "media-manager"]
 [storage]
 media = ["movies"]   # <media_dir>/movies, the Movies library
 
+# What corner backup saves (T-042); see core/module.toml for skip and stays.
+[backup]
+folders = ["apps/movies"]
+skip = ["apps/movies/logs", "apps/movies/logs.db", "apps/movies/Backups", "apps/movies/Sentry", "apps/movies/radarr.pid"]
+stays = ["apps/movies/MediaCover"]   # posters
+
 [compose]
 file = "compose.yml"
 ports = ["{port}"]

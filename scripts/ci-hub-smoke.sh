@@ -20,7 +20,7 @@ cleanup() {
 }
 trap cleanup EXIT
 fail=0
-port=3099 jf_port=18196
+port=${SMOKE_PORT:-3099} jf_port=${SMOKE_JF_PORT:-18196}   # override where other ports are closed (imac-server: 3150, 3151)
 jar=$tmp/cookies
 
 check() {  # check <message> <command…>
@@ -133,6 +133,10 @@ check "admin shows the hub image (dev outside an image)" grep -q 'data-testid="a
 check "admin shows the server's name from hub.json" grep -q "data-testid=\"admin-hostname\"><code>$(hostname -s)<!-- -->.local</code>" <<<"$admin"
 check "example-web is built in" grep -q 'data-module="example-web" data-state="builtin"' <<<"$admin"
 check "example-worker is on, with no hub part" grep -q 'data-module="example-worker" data-state="on"' <<<"$admin"
+check "no backups.json (an older corner): no Backups section" bash -c '! grep -q "data-testid=\"admin-backups\"" <<<"$1"' _ "$admin"
+echo '{"schema":1,"count":2,"nightly":true,"elsewhere":false,"last":{"made":"2020-01-01T02:15:00+00:00","bytes":52428800,"notes":0}}' > "$tmp/two-modules/hub/backups.json"
+admin=$(body /admin)
+check "admin shows the last backup and that it is old (T-042)" bash -c 'grep -qi "dateTime=\"2020-01-01T02:15:00.000Z\"" <<<"$1" && grep -q "more than 48 hours old" <<<"$1" && grep -q "only on this server" <<<"$1"' _ "$admin"
 check "the Admin link is marked as the current page" grep -q 'href="/admin"[^>]*aria-current="page"' <<<"$admin"
 
 echo "== two-modules: themes in admin (T-023 step 3)"
