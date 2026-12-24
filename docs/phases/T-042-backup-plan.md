@@ -31,6 +31,14 @@ brook has one disk (D-020). Until T-045 runs, this is an undo button, not disast
 
 **Media is not backed up:** it doesn't fit, and it can be downloaded again. **`.env` is not in the backup:** secrets stay only where the apps read them. The archive still holds app databases, and those contain password hashes and app keys, so the folder is owner-only (`700`, files `600`) and is never put on the Samba share.
 
+## As built (2026-12-24), where it differs
+- `[backup]` has three lists: `folders`, `skip`, and `stays` (not saved, but kept by a restore on the same machine: posters, the hub's session key).
+- **A plugin's own data isn't saved**, only the plugin itself: its container writes as another user, so corner couldn't put the files back properly.
+- Backups made by hand are never removed automatically; only nightly ones are thinned out.
+- `corner restore --undo` puts back what a restore replaced, and `restore` runs `corner up` itself.
+- `corner up` turns the timer on once lingering is on; host setup turns lingering on for new installs.
+- Skip lists come from the apps' known layouts. Sizes on brook aren't measured yet.
+
 ## Checks
 - **Data:** `restore` stops the affected services and moves the current folders aside (`backups/.before-restore-<time>/`) before putting anything back, so a restore can itself be undone.
 - **Restoring on the same machine:** `.env` is still there, so everything signs in as before.

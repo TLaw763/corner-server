@@ -1,10 +1,11 @@
 /**
  * /admin (T-023 step 2): for Jellyfin admins only. Which core and hub image
- * this is, the server's name, every module with its state (step 2), and the
- * install's themes (step 3). Updates come with T-027.
+ * this is, the server's name, its backups (T-042), every module with its state
+ * (step 2), and the install's themes (step 3). Updates come with T-027.
  */
 import { notFound, redirect } from "next/navigation";
 import { adminView, imageVersion, STATE_LABELS } from "../../core/admin";
+import { loadBackups } from "../../core/backups";
 import { hubState } from "../../core/hub";
 import { currentUser } from "../../core/session";
 import { getDb } from "../../core/db";
@@ -38,6 +39,7 @@ export default async function Admin() {
     );
   }
   const view = adminView(state.config, registry, image);
+  const backups = loadBackups();
   const db = getDb();
   const themes = listThemes(db).map((e) => ({ builtin: e.builtin, theme: e.theme }));
   const active = activeThemeId(db);
@@ -57,6 +59,22 @@ export default async function Admin() {
           </dl>
           <p className="muted">Updates come later: for now, update with <code>corner up</code> on the server.</p>
         </section>
+        {backups && (
+          <section className="panel" data-testid="admin-backups">
+            <h3>Backups</h3>
+            {backups.made && (
+              <dl className="facts">
+                <dt>Last backup</dt>
+                <dd><time dateTime={backups.made}>{new Date(backups.made).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</time> ({backups.size})</dd>
+                <dt>Kept</dt><dd>{backups.count}</dd>
+              </dl>
+            )}
+            {backups.warnings.length > 0 && (
+              <div className="notice">{backups.warnings.map((w) => <p key={w}>{w}</p>)}</div>
+            )}
+            <p className="muted">Settings, watch history and requests are saved. Films, shows and passwords in the server&apos;s <code>.env</code> file aren&apos;t.</p>
+          </section>
+        )}
         <section className="panel">
           <h3>Modules</h3>
           {view.modules.length === 0 ? (

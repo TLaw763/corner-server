@@ -184,6 +184,8 @@ def check_installable(module, site, repo_paths, loader=None):
                         "a plugin does its setup inside its own container")
     if module.host:
         problems.append(f"{where}: has [host] units, which change the server itself; plugins can't")
+    if any(module.backup.values()):
+        problems.append(f"{where}: has a [backup] table; a plugin's own data isn't part of corner's backups yet")
     if module.id in RESERVED_IDS:
         problems.append(f"{where}: '{module.id}' is a name the server uses itself; pick another id")
     if (module.path / ".env").exists():

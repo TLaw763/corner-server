@@ -11,7 +11,7 @@ from .install import check_installed, install, installed_dir, remove
 from .modules import scan
 from .render import address, host_facts, plan, render
 from .site import load_site
-from . import jellyfin, kuma, seerr
+from . import backup, jellyfin, kuma, nightly, seerr
 from . import up as up_mod
 
 DEFAULT_SITE = Path("/srv/corner/site.toml")
@@ -272,6 +272,67 @@ def cmd_status(args):
     return 0 if up_mod.status(load_site(args.site)) else 1
 
 
+def core_values(site):
+    """The [core] settings. Plugins aren't re-checked: that needs Docker, and a
+    backup must work without it."""
+    _, values = plan(site, search_paths(site), check_plugins=False)
+    if "core" not in values:
+        raise CornerError("this checkout has no core services (core/module.toml), so there's nothing to back up")
+    return values["core"]
+
+
+def cmd_backup(args):
+    site = load_site(args.site)
+    if args.list:
+        backup.print_list(site)
+        return 0
+    core = core_values(site)
+    modules, _ = scan(repo_paths(site))   # also those turned off: their data is still there
+    backup.make(site, list(modules.values()), kind="nightly" if args.nightly else "manual",
+                min_free_gb=core["min_free_gb"])
+    if args.nightly:
+        backup.prune(site, core["backup_daily"], core["backup_weekly"])
+    backup.write_status(site, core["backup_nightly"] and nightly.is_on(site))
+    return 0
+
+
+def cmd_restore(args):
+    if bool(args.name) == args.undo:
+        raise CornerError("corner restore needs a backup's name (corner backup --list shows them), or --undo")
+    site = load_site(args.site)
+    stopped = []
+
+    def stop():
+        if (site.path.parent / "compose.generated.yml").is_file():   # not on a new machine
+            up_mod.down(site)
+        stopped.append(True)
+
+    def confirm():
+        if args.yes:
+            return True
+        if not sys.stdin.isatty():
+            raise CornerError("corner restore asks before it changes anything: run it in a terminal, or add --yes")
+        return input("Go ahead? [y/N] ").strip().lower() in ("y", "yes")
+
+    try:
+        if args.undo:
+            done = backup.undo(site, stop=stop, confirm=confirm)
+        else:
+            done = backup.restore(site, backup.find(site, args.name), stop=stop, confirm=confirm,
+                                  min_free_gb=core_values(site)["min_free_gb"])
+    except CornerError as exc:
+        raise CornerError(exc.problems + (["the services are stopped: corner up starts them"] if stopped else []))
+    if done is None:
+        print("nothing changed")
+        return 1
+    site = load_site(args.site)   # the restored one
+    try:
+        up_mod.up(site, search_paths(site))
+    except CornerError as exc:
+        raise CornerError(["the backup is back in place, but corner up didn't finish:"] + exc.problems)
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="corner", description="Manage a corner-server install.")
     parser.add_argument("--version", action="version", version=f"corner {core_version()}")
@@ -314,6 +375,20 @@ def main(argv=None):
     p = sub.add_parser("status", help="each service's state and health; exit 1 if any isn't running")
     p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
     p.set_defaults(func=cmd_status)
+
+    p = sub.add_parser("backup", help="save settings and app databases into <data_dir>/backups; services keep running")
+    p.add_argument("--list", action="store_true", help="show the backups there are; makes none")
+    p.add_argument("--nightly", action="store_true",
+                   help="as the nightly timer runs it: then removes nightly backups past what's kept")
+    p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
+    p.set_defaults(func=cmd_backup)
+
+    p = sub.add_parser("restore", help="put a backup back; what it replaces is kept, and --undo puts that back")
+    p.add_argument("name", nargs="?", help="a name from corner backup --list, or the path of a copied backup file")
+    p.add_argument("--undo", action="store_true", help="put back what the latest restore replaced")
+    p.add_argument("--yes", action="store_true", help="don't ask first")
+    p.add_argument("--site", type=Path, default=DEFAULT_SITE, help=site_help)
+    p.set_defaults(func=cmd_restore)
 
     p = sub.add_parser("modules", help="list the modules this checkout has")
     p.add_argument("--site", type=Path, help="also look in the site's module_paths")

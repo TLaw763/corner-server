@@ -67,3 +67,8 @@ Format: **symptom** → cause → fix or how to avoid. Add the date and versions
 - **An unfinished Jellyfin wizard (`StartupWizardCompleted: false` in `/System/Info/Public`) still lets people sign in and the API work, but item refreshes are queued and never run** (`DateLastRefreshed` stays empty), and the `/Startup/*` pages answer without sign-in. Finishing the wizard made brook's refreshes run at once.
 - **A container keeps the DNS servers it was created with.** brook's `/etc/resolv.conf` changed on 2026-12-19 13:04 SAST (to the router, `192.168.10.1`); containers created before it (Jellyfin, Homepage) couldn't resolve any name until recreated (`docker compose … up -d --force-recreate jellyfin homepage`). Check with `docker exec <c> grep ExtServers /etc/resolv.conf`.
 - **Before those were fixed, Radarr's `POST /Library/Media/Updated` (204) didn't add the new film**; a full scan (`POST /Library/Refresh`) did. Which of the causes above was behind it isn't proven yet (T-037).
+
+## Backups (2026-12-24, T-042)
+- **A cut-off `.tar.gz` can look fine to Python's `tarfile`**: it stops at tar's end mark and never reads gzip's checksum behind it. After the last member, read `tar.fileobj` to its end (`backup.read_archive`).
+- **Unit tests of `corner up` wrote a systemd timer into the real account** on a machine where that user has lingering on. `TempTree` now points `nightly.LINGER` and `nightly.user_units` at its temp folder; a test that doesn't use `TempTree` must do the same.
+- **"hub didn't start" from the smoke scripts although its log says Ready** (imac-server): the firewall refuses that port to `dev`. Use the ports in `context/environment.md`.

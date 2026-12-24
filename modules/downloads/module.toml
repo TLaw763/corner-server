@@ -14,6 +14,18 @@ optional = ["series", "movies", "anime"]   # anime (T-026): after it, so its tag
 [storage]
 media = ["downloads/tv", "downloads/movies"]   # same disk as tv/ and movies/, so imports are hard links
 
+# What corner backup saves (T-042); see core/module.toml for skip and stays.
+# qBittorrent's BT_backup (its torrents and how far each one is) is saved.
+[backup]
+folders = ["apps/downloads/qbittorrent", "apps/downloads/prowlarr", "apps/downloads/seerr"]
+skip = [
+  "apps/downloads/qbittorrent/.cache", "apps/downloads/qbittorrent/qBittorrent/logs",
+  "apps/downloads/qbittorrent/qBittorrent/GeoDB", "apps/downloads/qbittorrent/qBittorrent/lockfile",
+  "apps/downloads/prowlarr/logs", "apps/downloads/prowlarr/logs.db", "apps/downloads/prowlarr/Backups",
+  "apps/downloads/prowlarr/Sentry", "apps/downloads/prowlarr/prowlarr.pid",
+  "apps/downloads/seerr/logs", "apps/downloads/seerr/cache",
+]
+
 [compose]
 file = "compose.yml"
 ports = ["{qbit_port}", "{peer_port}", "{prowlarr_port}", "{seerr_port}"]

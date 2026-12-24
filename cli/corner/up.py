@@ -16,8 +16,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import backup, kuma, nightly
 from . import doctor as doc
-from . import kuma
 from . import setup as setup_steps
 from .errors import CornerError
 from .render import address, host_facts, plan, render, render_plan
@@ -249,6 +249,9 @@ def up(site, search_paths, *, pull=False, timeout=HEALTH_WAIT, runner=run, probe
         say(f"{name:12} {url}")
     if kuma.SERVICE in services:
         kuma.ensure(site, stack, say=say, run_node=kuma_node)   # T-033: no setup screens
+    wanted = values.get("core", {}).get("backup_nightly", False)
+    nightly.apply(site, wanted, runner, say=say)
+    backup.write_status(site, wanted and nightly.is_on(site))
     # Modules' own setup steps (T-024), now that their apps answer.
     for mid in sorted(held):
         say(f"setup {mid}: its other steps wait: a step before start didn't finish")
@@ -285,6 +288,8 @@ def doctor(site, search_paths, *, runner=run, probe=port_in_use, say=print, usag
         findings += doc.port_checks(ordered, values, ours, probe)
     else:
         findings.append(doc.Finding("warn", "ports and plugins not checked: they need Docker"))
+    if "core" in values:
+        findings += backup.checks(site, nightly.check(site, values["core"]["backup_nightly"], runner))
     for finding in findings:
         say(finding.line())
     result = doc.worst(findings)
