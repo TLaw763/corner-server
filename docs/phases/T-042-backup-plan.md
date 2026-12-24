@@ -44,7 +44,7 @@ Code: `cli/corner/backup.py` (what goes in, archive, restore, undo, keeping), `c
 
 1. **Done:** the owner's OK for the CI drill (2026-12-24: "if its free we can proceed, just be aware of usage"; it is, while the repo is public). It starts real containers and runs `sudo loginctl enable-linger "$USER"`, on GitHub's throwaway runner only.
 2. **Done:** `scripts/ci-core-up.sh`. Its check "hub's /data holds only hub.json" fails now: `corner up` also writes `backups.json` there. Expect exactly those two files.
-3. **Written, see its CI job:** `scripts/ci-backup-drill.py HUB_IMAGE:TAG`, as its own CI job beside `core` so CI takes no longer. It must refuse to run unless `CI=true`: it changes the account's systemd timers. Site: core, `series`, `movies`, `downloads`, with the ports `ci-core-up.sh` uses.
+3. **Done:** `scripts/ci-backup-drill.py HUB_IMAGE:TAG`, as its own CI job beside `core` so CI takes no longer. It must refuse to run unless `CI=true`: it changes the account's systemd timers. Site: core, `series`, `movies`, `downloads`, with the ports `ci-core-up.sh` uses.
 
    | Step | Must hold |
    |---|---|
@@ -57,8 +57,8 @@ Code: `cli/corner/backup.py` (what goes in, archive, restore, undo, keeping), `c
    | New disk: keep only a copy of the archive, a fresh data folder and `site.toml`, `corner restore /path/to/copy --yes` | user, show and theme are back; new keys in `.env`; `corner logins set jellyfin` works again; `corner up` skips no step |
    | Reset Kuma's password in its container, then give it to corner | `node extra/reset-password.js --new-password=…` (read in Kuma 2.5.13's source) works, and corner can use the new login |
    | `backup_nightly = false`, `corner up` | the timer is gone |
-4. **Update [install 08](../install/08-backups.md) §4** with the Kuma command that worked, and drop "Not tried yet" for what the drill proved.
-5. `/code-review`, fix, push, PR, wait for CI.
+4. **Done:** the drill passes (PR #34, `e2cf847`, 2026-12-24, about 3 minutes). Its first run found a real fault on a new disk: Sonarr and Radarr start with the old qBittorrent password, get banned, and are then refused with the right one. The `download-client` step now restarts qBittorrent once and saves again. No stock app's database gave a "not fully checked" note, and nothing large needs skipping (the test backup was 1 MB).
+5. **Done:** `/code-review` (8 findings, fixed), PR #34, install 08 updated.
 6. **After the merge and a release, the owner on brook:** install 08 §1 and §2; the next day `corner backup --list` shows a nightly one; note the size; one restore before T-027 starts.
 
 **Watch for:** `integrity_check` on the real databases. One that needs the app's own sort order gives a note, not an error, and then `corner doctor` would warn every day. If that happens with a stock app, decide how to say it once.
@@ -68,7 +68,7 @@ Code: `cli/corner/backup.py` (what goes in, archive, restore, undo, keeping), `c
 ## Checks
 - **Data:** `restore` stops the affected services and moves the current folders aside (`backups/.before-restore-<time>/`) before putting anything back, so a restore can itself be undone.
 - **Restoring on the same machine:** `.env` is still there, so everything signs in as before.
-- **Restoring on a new disk:** corner makes new app keys; the owner runs `corner logins set jellyfin` once and resets Kuma's password. To be proven in the drill below, not assumed.
+- **Restoring on a new disk:** corner makes new app keys; the owner runs `corner logins set jellyfin` once and resets Kuma's password. Proven in the CI drill (2026-12-24).
 - **Effect on existing users:** none while backing up; a restore stops the services for a few minutes.
 
 ## Risks

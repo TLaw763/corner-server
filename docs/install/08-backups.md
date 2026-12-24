@@ -52,4 +52,6 @@ Set the machine up again to the end of [03-core §2](03-core.md) (no `site.toml`
 - run `ssh -t brook .local/bin/corner logins set jellyfin`, then `ssh brook .local/bin/corner up`;
 - reset Uptime Kuma's password: `ssh -t brook docker compose -p corner exec uptime-kuma node extra/reset-password.js` asks for a new one and ends with `Password reset successfully.`; then give it to corner with `ssh -t brook .local/bin/corner logins set kuma`.
 
-**Not tried yet on a real install or in CI.**
+The restore itself ends with a few `skipped: needs a Jellyfin API key` lines; those two steps clear them. If it says it's restarting qBittorrent once, that's expected: Sonarr and Radarr tried their old password too often, and the restart lets them in again.
+
+**Tried so far:** CI runs all of this against the real apps with a small test library (T-042, 2026-12-24): backup while running, the nightly timer, restore, undo, and a new data folder with only the backup file left. There Kuma's password was given on the command line (`--new-password=…`), not typed in. **Not tried yet:** a real install with a real library, so sizes and how long it takes aren't known.
