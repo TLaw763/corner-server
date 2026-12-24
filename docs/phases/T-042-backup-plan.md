@@ -42,9 +42,9 @@ brook has one disk (D-020). Until T-045 runs, this is an undo button, not disast
 ## What's left (written 2026-12-24 for the next session)
 Code: `cli/corner/backup.py` (what goes in, archive, restore, undo, keeping), `cli/corner/nightly.py` (timer), `cmd_backup` and `cmd_restore` in `cli/corner/cli.py`, `hub/src/core/backups.ts`. Tests: `cli/tests/test_backup.py`, `hub/src/core/backups.test.ts`.
 
-1. **Get the owner's OK for the CI drill.** The command that added it was declined on 2026-12-24. It starts real containers and runs `sudo loginctl enable-linger "$USER"`, on GitHub's throwaway runner only.
-2. **Fix `scripts/ci-core-up.sh`.** Its check "hub's /data holds only hub.json" fails now: `corner up` also writes `backups.json` there. Expect exactly those two files.
-3. **Write the drill**, `scripts/ci-backup-drill.py HUB_IMAGE:TAG`, as its own CI job beside `core` so CI takes no longer. It must refuse to run unless `CI=true`: it changes the account's systemd timers. Site: core, `series`, `movies`, `downloads`, with the ports `ci-core-up.sh` uses.
+1. **Done:** the owner's OK for the CI drill (2026-12-24: "if its free we can proceed, just be aware of usage"; it is, while the repo is public). It starts real containers and runs `sudo loginctl enable-linger "$USER"`, on GitHub's throwaway runner only.
+2. **Done:** `scripts/ci-core-up.sh`. Its check "hub's /data holds only hub.json" fails now: `corner up` also writes `backups.json` there. Expect exactly those two files.
+3. **Written, see its CI job:** `scripts/ci-backup-drill.py HUB_IMAGE:TAG`, as its own CI job beside `core` so CI takes no longer. It must refuse to run unless `CI=true`: it changes the account's systemd timers. Site: core, `series`, `movies`, `downloads`, with the ports `ci-core-up.sh` uses.
 
    | Step | Must hold |
    |---|---|
@@ -55,7 +55,7 @@ Code: `cli/corner/backup.py` (what goes in, archive, restore, undo, keeping), `c
    | Add another user, delete the show, change the theme, `corner restore NAME --yes` | the earlier state is back; the hub cookie from before still works; `.env` unchanged; `corner logins --check` passes |
    | `corner restore --undo --yes` | the later state is back |
    | New disk: keep only a copy of the archive, a fresh data folder and `site.toml`, `corner restore /path/to/copy --yes` | user, show and theme are back; new keys in `.env`; `corner logins set jellyfin` works again; `corner up` skips no step |
-   | Reset Kuma's password in its container, then give it to corner | **command unknown:** `node extra/reset-password.js` exists for this, but whether it runs without asking (`--new-password=…`) must be checked in Kuma 2.5.13 |
+   | Reset Kuma's password in its container, then give it to corner | `node extra/reset-password.js --new-password=…` (read in Kuma 2.5.13's source) works, and corner can use the new login |
    | `backup_nightly = false`, `corner up` | the timer is gone |
 4. **Update [install 08](../install/08-backups.md) §4** with the Kuma command that worked, and drop "Not tried yet" for what the drill proved.
 5. `/code-review`, fix, push, PR, wait for CI.

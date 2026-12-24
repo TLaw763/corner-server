@@ -5,12 +5,13 @@ import sys
 from pathlib import Path
 
 from . import REPO_ROOT, core_version
+from .doctor import FAIL_FREE_GB
 from .errors import CornerError
 from .hubregistry import write_or_check
 from .install import check_installed, install, installed_dir, remove
 from .modules import scan
 from .render import address, host_facts, plan, render
-from .site import load_site
+from .site import Site, load_site
 from . import backup, jellyfin, kuma, nightly, seerr
 from . import up as up_mod
 
@@ -287,6 +288,10 @@ def cmd_backup(args):
         backup.print_list(site)
         return 0
     core = core_values(site)
+    if args.nightly:
+        # Usually nothing: the last run did it. After lowering the numbers to make
+        # room, this is what makes the room. The newest is always kept.
+        backup.prune(site, core["backup_daily"], core["backup_weekly"])
     modules, _ = scan(repo_paths(site))   # also those turned off: their data is still there
     backup.make(site, list(modules.values()), kind="nightly" if args.nightly else "manual",
                 min_free_gb=core["min_free_gb"])
@@ -296,10 +301,24 @@ def cmd_backup(args):
     return 0
 
 
+def site_to_restore(path):
+    """The install to restore onto. Its site.toml may be the very thing that's
+    broken, or not there yet on a new disk, so only its folder is needed."""
+    path = Path(path).resolve()
+    try:
+        return load_site(path)
+    except CornerError as exc:
+        print(f"note: {exc.problems[0]}")
+        print(f"note: using the folder it is in, {path.parent}, as the data folder")
+        return Site(path=path, name="", data_dir=path.parent, compose_project="corner")
+
+
 def cmd_restore(args):
     if bool(args.name) == args.undo:
         raise CornerError("corner restore needs a backup's name (corner backup --list shows them), or --undo")
-    site = load_site(args.site)
+    site = site_to_restore(args.site)
+    free = site.core.get("min_free_gb")   # not checked against the schema: a mistake there mustn't stop a restore
+    free = free if type(free) is int and free > 0 else FAIL_FREE_GB
     stopped = []
 
     def stop():
@@ -319,14 +338,14 @@ def cmd_restore(args):
             done = backup.undo(site, stop=stop, confirm=confirm)
         else:
             done = backup.restore(site, backup.find(site, args.name), stop=stop, confirm=confirm,
-                                  min_free_gb=core_values(site)["min_free_gb"])
+                                  min_free_gb=free)
     except CornerError as exc:
         raise CornerError(exc.problems + (["the services are stopped: corner up starts them"] if stopped else []))
     if done is None:
         print("nothing changed")
         return 1
-    site = load_site(args.site)   # the restored one
     try:
+        site = load_site(args.site)   # the restored one
         up_mod.up(site, search_paths(site))
     except CornerError as exc:
         raise CornerError(["the backup is back in place, but corner up didn't finish:"] + exc.problems)

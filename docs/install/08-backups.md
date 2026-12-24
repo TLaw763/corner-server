@@ -35,8 +35,9 @@ ssh brook .local/bin/corner backup --list
 corner keeps the last nightly backup of each of 7 days and 4 weeks (`backup_daily`, `backup_weekly` in `[core]`; `backup_nightly = false` turns it off). Backups made by hand stay until you delete them.
 
 ## 3. Put one back
+Take a name from the list; this one is an example:
 ```bash
-ssh -t brook .local/bin/corner restore NAME-FROM-THE-LIST
+ssh -t brook .local/bin/corner restore nightly-2026-12-24_041500
 ```
 It checks the whole backup first, says what goes back and asks. Then it stops the services, puts the files back and starts everything again. Everything changed since that backup goes back too, for example watch history and requests.
 
@@ -47,8 +48,8 @@ ssh -t brook .local/bin/corner restore --undo
 Delete that folder once you're sure. corner never deletes it by itself.
 
 ## 4. On a new disk
-Set the machine up again to the end of [03-core §3](03-core.md) (a `site.toml` with the same data folder), copy the backup file onto it, and give `corner restore` its path, for example `corner restore /home/enigmic/manual-2026-12-24_120000.tar.gz`. corner makes new secrets, so afterwards:
-- run `corner logins set jellyfin` once, then `corner up`;
-- reset Uptime Kuma's password in its container, then run `corner logins set kuma`.
+Set the machine up again to the end of [03-core §2](03-core.md) (no `site.toml` needed: it's in the backup), copy the backup file onto it, and give `corner restore` its path, for example `corner restore /home/enigmic/manual-2026-12-24_120000.tar.gz`. corner makes new secrets, so afterwards:
+- run `ssh -t brook .local/bin/corner logins set jellyfin`, then `ssh brook .local/bin/corner up`;
+- reset Uptime Kuma's password: `ssh -t brook docker compose -p corner exec uptime-kuma node extra/reset-password.js` asks for a new one and ends with `Password reset successfully.`; then give it to corner with `ssh -t brook .local/bin/corner logins set kuma`.
 
 **Not tried yet on a real install or in CI.**

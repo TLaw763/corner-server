@@ -58,6 +58,7 @@ kuma_port = $kuma_port
 media_dir = "$tmp/media"
 min_free_gb = 1      # CI runners have little disk; the defaults (10 / 60) are for real installs
 warn_free_gb = 1
+backup_nightly = false   # no timer left behind on a test machine; ci-backup-drill.py covers it
 
 [modules.example-web]   # a built-in example module with media folders ([storage], T-021)
 web.port = 18090
@@ -184,7 +185,7 @@ check "example-web serves" test "$(code "http://127.0.0.1:18090/")" != 000
 
 echo "== what the hub container sees"
 hub_ls=$(docker compose -p "$project" exec -T hub ls -A /data)
-check "hub's /data holds only hub.json (no .env, T-017)" test "$hub_ls" = "hub.json"
+check "hub's /data holds only hub.json and backups.json (no .env, T-017)" test "$(sort <<<"$hub_ls" | xargs)" = "backups.json hub.json"
 check "hub's /state holds only its own files" test "$(docker compose -p "$project" exec -T hub ls -A /state | grep -v -E '^(hub\.db(-wal|-shm)?|session\.key)$' | wc -l)" = 0
 check "hub can't write its root filesystem" bash -c '! docker compose -p "$1" exec -T hub touch /app/x 2>/dev/null' _ "$project"
 check "hub can't write /data" bash -c '! docker compose -p "$1" exec -T hub touch /data/x 2>/dev/null' _ "$project"

@@ -73,6 +73,20 @@ def _systemctl(runner, *args):
     return runner(["env", f"XDG_RUNTIME_DIR=/run/user/{os.getuid()}", "systemctl", "--user", *args])
 
 
+def _remove(runner, folder, name):
+    _systemctl(runner, "disable", "--now", f"{name}.timer")
+    for end in (".service", ".timer"):
+        (folder / f"{name}{end}").unlink(missing_ok=True)
+    _systemctl(runner, "daemon-reload")
+
+
+def _old_names(site, folder):
+    """Timers for this same site.toml under another name: compose_project was changed."""
+    ours = f'"--site" {_quote(site.path)}'
+    return [f.stem for f in sorted(folder.glob("corner-backup*.service"))
+            if f.stem != unit_name(site) and ours in f.read_text(encoding="utf-8")]
+
+
 def is_on(site):
     return (user_units() / f"{unit_name(site)}.timer").is_file()
 
@@ -90,15 +104,11 @@ def _apply(site, wanted, runner, say):
     timer = f"{unit_name(site)}.timer"
     folder, files = user_units(), unit_files(site)
 
-    def remove():
-        _systemctl(runner, "disable", "--now", timer)
-        for name in files:
-            (folder / name).unlink(missing_ok=True)
-        _systemctl(runner, "daemon-reload")
-
+    for name in _old_names(site, folder):
+        _remove(runner, folder, name)
     if not wanted:
         if is_on(site):
-            remove()
+            _remove(runner, folder, unit_name(site))
             say("nightly backup turned off ([core] backup_nightly)")
         return
     if not lingering():
@@ -113,7 +123,7 @@ def _apply(site, wanted, runner, say):
     if _systemctl(runner, "daemon-reload")[0] == 0 and _systemctl(runner, "enable", "--now", timer)[0] == 0:
         say(f"nightly backup on, every night at {AT}")
         return
-    remove()   # no leftover that looks like it's on
+    _remove(runner, folder, unit_name(site))   # no leftover that looks like it's on
     say("warn: couldn't turn on the nightly backup: is `systemctl --user status` working for this user?")
 
 

@@ -12,6 +12,7 @@ copy. Media and .env are never in it: secrets stay where the apps read them.
     backups/.tmp-…                              work in progress; a leftover is cleared by the next run
 """
 import contextlib
+import errno
 import fcntl
 import io
 import json
@@ -177,14 +178,15 @@ def copy_database(src, dest, limit=COPY_LIMIT, clock=time.monotonic):
         target = sqlite3.connect(dest)
         source.backup(target, progress=progress)   # all pages in one read, so nothing changes halfway
         try:
-            rows = [str(row[0]) for row in target.execute("PRAGMA integrity_check")]
+            # It stops at 100 rows unless told otherwise, and those could all be the harmless kind.
+            rows = (str(row[0]) for row in target.execute("PRAGMA integrity_check(100000000)"))
+            bad = next((r for r in rows if r != "ok" and not _NOT_DAMAGE.match(r)), None)
         except sqlite3.OperationalError as exc:
             if _CANT_CHECK.search(str(exc)):
                 return f"copied but not fully checked ({exc})"
             raise
-        bad = [r for r in rows if r != "ok" and not _NOT_DAMAGE.match(r)]
         if bad:
-            raise CornerError(f"{src}: this database is damaged ({bad[0].splitlines()[0]}), so nothing was saved; "
+            raise CornerError(f"{src}: this database is damaged ({bad.splitlines()[0]}), so nothing was saved; "
                               "older backups are untouched (corner backup --list)")
         return None
     except sqlite3.Error as exc:
@@ -481,6 +483,32 @@ def _link(old, new):
         shutil.copy2(old, new, follow_symlinks=False)
 
 
+def _move(src, dst):
+    """Rename; a file (site.toml may live apart from the data folder) can also
+    go to another disk, by a copy that only takes its name once it's complete."""
+    try:
+        os.rename(src, dst)
+    except OSError as exc:
+        if exc.errno != errno.EXDEV or not Path(src).is_file():
+            raise
+        half = Path(dst).with_name(f".{Path(dst).name}.moving")
+        shutil.copy2(src, half)
+        os.replace(half, dst)
+        os.unlink(src)
+
+
+def _check_movable(site, entries, folder):
+    """Folders are swapped by renaming, which only works on one disk. Found out
+    before the services stop, not after."""
+    here = folder.stat().st_dev
+    for entry in entries:
+        live = live_path(site, entry["path"])
+        if entry["path"] == SITE_FILE or live.is_symlink() or not live.is_dir():
+            continue
+        if live.stat().st_dev != here or os.path.ismount(live):
+            raise CornerError(f"{live} is on another disk than {folder}, so corner can't swap it; nothing was changed")
+
+
 def swap(site, entries, stage, before):
     """Move what's there to `before`, and what's in `stage` into place. All or
     nothing: if a move fails, the ones already made are taken back."""
@@ -488,7 +516,7 @@ def swap(site, entries, stage, before):
 
     def move(src, dst):
         dst.parent.mkdir(parents=True, exist_ok=True)
-        os.rename(src, dst)
+        _move(src, dst)
         moves.append((src, dst))
 
     try:
@@ -504,7 +532,7 @@ def swap(site, entries, stage, before):
                     _keep_here(before / rel, live_path(site, rel))
     except OSError as exc:
         for src, dst in reversed(moves):
-            os.rename(dst, src)
+            _move(dst, src)
         (before / MANIFEST).unlink(missing_ok=True)   # nothing in it to undo
         raise CornerError(f"couldn't put the backup in place ({exc}); everything is as it was")
 
@@ -552,6 +580,7 @@ def restore(site, archive, *, stop, confirm, min_free_gb=10, now=None, usage=shu
                                   f"{min_free_gb} GB must stay free ([core] min_free_gb)")
             read_archive(archive, stage)
             _check_fits(site, stage)
+            _check_movable(site, manifest["entries"], folder)
             when = datetime.fromisoformat(manifest["made"]).astimezone()
             say(f"This puts back everything saved on {when:%a %d %b %Y at %H:%M}:")
             for entry in manifest["entries"]:
@@ -580,6 +609,7 @@ def undo(site, *, stop, confirm, now=None, say=print):
         if not aside:
             raise CornerError("no restore to undo")
         source, manifest = aside[0]
+        _check_movable(site, manifest["entries"], folder)
         say(f"This undoes the restore of {manifest['restored']}: settings and app data go back to what they were "
             "just before it. The services stop for a few minutes.")
         if not confirm():

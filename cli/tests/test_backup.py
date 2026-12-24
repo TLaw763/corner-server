@@ -157,6 +157,32 @@ class MakeTests(Base):
             self.assertIn("NULL value in", conn.execute("PRAGMA integrity_check").fetchone()[0])
         self.assertTrue(self.make().is_file())
 
+    def test_harmless_rows_dont_hide_damage_behind_them(self):
+        """integrity_check stops at 100 rows by default."""
+        self.db.execute("CREATE TABLE a(x TEXT)")
+        self.db.executemany("INSERT INTO a VALUES (?)", [(None,)] * 150)
+        self.db.execute("CREATE INDEX a_x ON a(x)")
+        self.db.commit()
+        self.db.execute("PRAGMA writable_schema=ON")
+        self.db.execute("UPDATE sqlite_master SET sql='CREATE TABLE a(x TEXT NOT NULL)' WHERE name='a'")
+        index = self.db.execute("SELECT sql, rootpage FROM sqlite_master WHERE name='a_x'").fetchone()
+        self.db.execute("DELETE FROM sqlite_master WHERE name='a_x'")
+        self.db.commit()
+        self.close_apps()
+        path = self.data / "apps/web/web.db"
+        with contextlib.closing(sqlite3.connect(path)) as conn:   # rows the index never hears about
+            conn.executemany("INSERT INTO a VALUES (?)", [(str(n),) for n in range(20)])
+            conn.commit()
+            conn.execute("PRAGMA writable_schema=ON")
+            conn.execute("INSERT INTO sqlite_master VALUES ('index', 'a_x', 'a', ?, ?)", (index[1], index[0]))
+            conn.commit()
+        with contextlib.closing(sqlite3.connect(path)) as conn:
+            first = [r[0] for r in conn.execute("PRAGMA integrity_check")]
+            self.assertTrue(len(first) == 100 and all("NULL value" in r for r in first))
+        with self.assertRaises(CornerError) as ctx:
+            self.make()
+        self.assertIn("damaged", ctx.exception.problems[0])
+
     def test_an_order_only_the_app_knows_is_a_note_not_an_error(self):
         self.db.create_collation("APPSORT", lambda a, b: (a > b) - (a < b))
         self.db.execute("CREATE INDEX i ON seen(title COLLATE APPSORT)")
@@ -307,6 +333,30 @@ class RestoreTests(Base):
         self.assertEqual(self.titles(), ["one", "later"])
         self.assertTrue((self.data / "apps/web/covers/a/2.jpg").is_file())
 
+    def test_a_site_file_on_another_disk_still_goes_both_ways(self):
+        archive = self.make()
+        self.change()
+        self.site_path.write_text(self.site_path.read_text() + "# edited later\n")
+        real = os.rename
+
+        def rename(src, dst):
+            if "site.toml" in (Path(src).name, Path(dst).name):
+                raise OSError(18, "Invalid cross-device link")
+            real(src, dst)
+        with mock.patch.object(backup.os, "rename", rename):
+            self.restore(archive)
+            self.assertNotIn("edited later", self.site_path.read_text())
+            self.undo()
+        self.assertIn("edited later", self.site_path.read_text())
+
+    def test_an_app_folder_on_another_disk_is_refused_before_anything_stops(self):
+        archive, stopped = self.make(), []
+        with mock.patch.object(backup.os.path, "ismount", lambda p: str(p).endswith("apps/web")):
+            with self.assertRaises(CornerError) as ctx:
+                self.restore(archive, stop=lambda: stopped.append(1))
+        self.assertIn("another disk", ctx.exception.problems[0])
+        self.assertEqual(stopped, [])
+
     def test_another_installs_data_folder_is_refused(self):
         archive = self.make()
         self.site_path.write_text(self.site_path.read_text().replace(str(self.data), str(self.root / "else")))
@@ -418,6 +468,16 @@ class NightlyTests(Base):
         self.assertTrue(self.said[0].startswith("warn:"))
         self.assertEqual(list(self.units.iterdir()), [])
 
+    def test_a_renamed_project_takes_its_old_timer_away(self):
+        self.allow()
+        self.run_apply()
+        other = self.units / "corner-backup-neighbour.service"
+        other.write_text('ExecStart="corner" "backup" "--site" "/elsewhere/site.toml"\n')
+        self.site_path.write_text(self.site_path.read_text().replace("[site]\n", '[site]\ncompose_project = "home"\n'))
+        self.assertIn(["disable", "--now", "corner-backup.timer"], self.run_apply())
+        self.assertEqual(sorted(p.name for p in self.units.iterdir()),
+                         ["corner-backup-home.service", "corner-backup-home.timer", other.name])
+
     def test_words_are_taken_literally_by_systemd(self):
         self.assertEqual(nightly._quote('/a b/100%/$x"'), '"/a b/100%%/$$x\\""')
 
@@ -460,6 +520,35 @@ class CommandTests(Base):
             code, out, err = self.corner("restore", name, "--yes")
             self.assertEqual((code, up.called), (0, True), err)
         self.assertEqual((self.data / "apps/web/config.xml").read_text(), "<v>1</v>\n")
+
+    def test_restore_repairs_a_broken_or_missing_site_file(self):
+        good = self.site_path.read_text()
+        name = re.search(r"(manual-\S+)\.tar\.gz", self.corner("backup")[1]).group(1)
+        self.close_apps()
+        for broken in (good.replace("min_free_gb = 1", 'min_free_gb = "lots"'), "not toml [", None):
+            self.site_path.unlink()
+            if broken:
+                self.site_path.write_text(broken)
+            with mock.patch.object(cli.up_mod, "up") as up, mock.patch.object(backup, "_begin", self.begin_later()):
+                code, _, err = self.corner("restore", name, "--yes")
+            self.assertEqual((code, up.called), (0, True), err)
+            self.assertEqual(self.site_path.read_text(), good)
+
+    def begin_later(self):
+        """Restores in the same second would want the same folder name."""
+        self.later = getattr(self, "later", 0) + 1
+        real, extra = backup._begin, timedelta(seconds=self.later)
+        return lambda folder, entries, restored, site, now: real(folder, entries, restored, site, now + extra)
+
+    def test_nightly_makes_room_first_when_fewer_are_kept(self):
+        for day in range(1, 6):
+            self.make(now=NOW - timedelta(days=day), kind="nightly")
+        self.site_path.write_text(self.site_path.read_text() + "backup_daily = 1\nbackup_weekly = 0\n")
+        with mock.patch.object(backup, "make", side_effect=CornerError("not enough room")):
+            self.assertEqual(self.corner("backup", "--nightly")[0], 1)
+        left = [b["name"] for b in backup.listing(load_site(self.site_path))]
+        self.assertEqual(len(left), 1)
+        self.assertTrue(left[0].startswith("nightly-2026-12-23"))
 
     def test_restore_needs_a_name_or_undo(self):
         self.assertEqual(self.corner("restore")[0], 1)

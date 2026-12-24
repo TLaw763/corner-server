@@ -6,9 +6,11 @@ import os
 import subprocess
 import sys
 import unittest
+from unittest import mock
 from contextlib import redirect_stdout
 
 from corner import REPO_ROOT, setupkit
+from corner import setupkit as kit
 from corner.modules import scan
 from corner.render import plan, render
 from corner.site import load_site, read_env
@@ -57,6 +59,31 @@ class SeriesModuleTests(TempTree):
         site = self.site_with_series('quality = "4k"')
         with self.assertRaisesRegex(Exception, "must be one of 1080p, 720p"):
             plan(site, PATHS)
+
+
+class JellyfinWaitTests(unittest.TestCase):
+    """Docker can call Jellyfin healthy while it still loads (T-042: right after a restore)."""
+
+    def ask(self, *answers):
+        left, asked = list(answers), []
+
+        def request(method, url, headers=None):
+            asked.append(url)
+            answer = left.pop(0)
+            if answer:
+                raise answer
+        env = {"CORNER_MODULE": "x", "CORNER_CORE__JELLYFIN_API_KEY": "k", "CORNER_CORE__JELLYFIN_PORT": "1234"}
+        real = kit.wait_until
+        with mock.patch.dict(os.environ, env), mock.patch.object(kit, "request", request), \
+                mock.patch.object(kit, "wait_until", lambda check, what: real(check, what, sleep=lambda s: None)):
+            return kit.jellyfin(), len(asked)
+
+    def test_waits_while_it_loads(self):
+        loading = kit.HttpError(503, "loading")
+        self.assertEqual(self.ask(loading, ConnectionRefusedError(), None), (("http://127.0.0.1:1234", "k"), 3))
+
+    def test_a_refused_key_is_left_to_the_step(self):
+        self.assertEqual(self.ask(kit.HttpError(401, "no"))[1], 1)
 
 
 class KitErrorTests(unittest.TestCase):

@@ -104,7 +104,19 @@ def jellyfin():
     key = setting("jellyfin_api_key", "core")
     if not key:
         skip("needs a Jellyfin API key: run once `corner logins set jellyfin`, then `corner up`")
-    return local_url(setting("jellyfin_port", "core") or 8096), key
+    base = local_url(setting("jellyfin_port", "core") or 8096)
+
+    def answers():
+        try:
+            request("GET", f"{base}/System/Info", headers=jellyfin_headers(key))
+        except HttpError as err:
+            if err.status not in (401, 403):
+                raise
+        return True   # a refused key is for the step's own call to report
+
+    # Docker can call Jellyfin healthy while it is still loading and answers 503.
+    wait_until(answers, "Jellyfin")
+    return base, key
 
 
 def jellyfin_headers(key):
