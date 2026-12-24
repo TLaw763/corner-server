@@ -10,9 +10,7 @@
 
 ## First thing next session
 
-1. **Finish T-042 (backups).** The code is commit `f741d03` on `feat/T-042-backup`, **only on imac-server: not pushed, no PR**. Stay on that branch. What's left, step by step: "What's left" in `docs/phases/T-042-backup-plan.md` on that branch.
-   - The CI drill (real apps on GitHub's runner) has the owner's OK since 2026-12-24: "if its free we can proceed, just be aware of usage". It is free: public repo, standard runners.
-   - Then: the drill, the `ci-core-up.sh` fix, `/code-review`, push, PR, CI green, and only then the merge command.
+1. **T-042 (backups): check whether the owner merged PR [#34](https://github.com/TLaw763/corner-server/pull/34)** (`gh pr view 34`). If merged: record the SHA in the tracker, and offer a release so brook gets it. Then the owner runs `docs/install/08-backups.md` §1 and §2 on brook; note the backup's size, check the next day's `corner backup --list`, and do one restore before T-027 starts.
 2. **T-046, sign-in on all download apps:** write a slice plan for the owner's OK. Nothing is designed yet.
 3. **T-037, first downloads in Jellyfin:** slice plan, then the code fix (three causes are in the tracker row and `context/gotchas.md`).
 4. **T-027, update and rollback:** after T-042 and T-048.
@@ -32,20 +30,18 @@
 ### 2026-12-24: moved to imac-server, backups built (T-042)
 
 **Shipped**
-- `f9245a8` on `main`: T-042 plan approved, T-034 reading plan, audit items T-046 to T-053 and ideas I-01 to I-04.
-- `f741d03` on `feat/T-042-backup` (**local only**): `corner backup`, `corner restore`, `--undo`, the nightly timer, doctor lines, Backups on `/admin`, `docs/install/08-backups.md`.
+- `f9245a8` and `29fde26` on `main`: T-042 plan approved, T-034 reading plan approved, fetcher back in (D-033), audit items T-046 to T-053 and ideas I-01 to I-04.
+- PR [#34](https://github.com/TLaw763/corner-server/pull/34) (**not merged**): `corner backup`, `corner restore`, `--undo`, the nightly timer, doctor lines, Backups on `/admin`, `docs/install/08-backups.md`, and the CI drill `scripts/ci-backup-drill.py`.
 
-**Verified (imac-server)**
-- 240 CLI tests (34 new, real SQLite files), 264 hub tests, typecheck, build, smoke test 210/210, plugin proxy 42/42.
+**Verified**
+- imac-server: 251 CLI tests, 264 hub tests, typecheck, build, smoke test 210/210, plugin proxy 42/42. `/code-review`: 8 findings, all fixed.
+- CI on `e2cf847`, real apps: backup while running, the nightly run under systemd, restore, undo, restore onto a new disk, Kuma's password reset, nightly off. The first run failed on the new disk: qBittorrent bans Sonarr and Radarr for trying the old password (`context/gotchas.md`); `corner up` now restarts it once and saves again.
 
 **Not verified**
-- Backup and restore against the real apps, the timer under a real systemd, a restore on a new disk, resetting Kuma's password, sizes on brook. The CI drill is meant to cover all but the last.
-
-**Not done**
-- The CI drill, the `ci-core-up.sh` fix (its "/data holds only hub.json" check fails on this branch), push, PR, `/code-review`. brook wasn't touched.
+- Anything on brook: sizes, how long a backup takes, the owner's checklist in the PR. brook wasn't touched.
 
 **Owner decisions**
-- "You can proceed with t-042"; backups on brook confirmed (D-032); reading: "only having one owner who has access" (D-026); reading plan approved and fetcher in: "Add the fetcher back in, reading plan looks good" (D-033, T-044); audit findings: "Yes you can add the findings"; laptops have no unpushed work: "there should not be any work there".
+- "You can proceed with t-042"; backups on brook confirmed (D-032); reading: "only having one owner who has access" (D-026); reading plan approved and fetcher in: "Add the fetcher back in, reading plan looks good" (D-033, T-044); the CI drill: "if its free we can proceed, just be aware of usage" (it is, while the repo is public); audit findings: "Yes you can add the findings"; laptops have no unpushed work: "there should not be any work there".
 
 ### 2026-12-21: anime on brook, rc.9, audio choice in the hub (fedora)
 
