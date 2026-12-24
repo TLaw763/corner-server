@@ -1,0 +1,59 @@
+# Slice plan: T-042 backups on the install, desktop later
+
+> Approved 2026-12-24 (owner: "You can proceed with t-042"). Split off T-027 and moved ahead of it: every release so far went onto brook with no built-in way back, and `corner update` / `rollback` need this first.
+
+- **Tracker item / phase:** T-042 · Phase 1
+- **Decisions it depends on:** D-003 (data folder), D-022 (root only at install and host updates), D-032 (where backups go)
+- **Branch:** `feat/T-042-backup`
+
+## Behaviour
+- **Before:** nothing is backed up. Losing or damaging `/srv/corner` means setting every app up again and losing watch history, requests and hub accounts' settings.
+- **After:** `corner backup` saves the install's settings and app databases to `/srv/corner/backups/`, every night and on demand. `corner restore` puts one back. When the owner's desktop is on, it fetches copies for itself (T-045).
+
+## What a copy on the same disk does and doesn't cover
+| Problem | Covered by T-042 | Covered once the desktop has copies (T-045) |
+|---|---|---|
+| A bad update or a failed migration | yes | yes |
+| A damaged app database, a setting deleted by mistake | yes | yes |
+| brook's SSD dies, or brook is lost or stolen | **no** | yes |
+
+brook has one disk (D-020). Until T-045 runs, this is an undo button, not disaster recovery, and `corner doctor` says so.
+
+## Changes
+| Area | Files or components | What changes |
+|---|---|---|
+| CLI | new `cli/corner/backup.py`, `cli/corner/cli.py` | `corner backup [--list]`, `corner restore <name>`. Python stdlib only (D-001) |
+| what goes in | module contract: `[backup]` in `module.toml` | Each module lists its state folders and what to skip (caches, logs, transcodes, artwork that is fetched again). Core lists `site.toml`, installed plugins, the hub, Jellyfin, Kuma |
+| databases | `backup.py` | SQLite files are copied with SQLite's own online backup (`sqlite3.Connection.backup`), then checked with `PRAGMA integrity_check`. Copying a live database file directly can give a damaged copy |
+| keeping | `[core] backup_daily = 7`, `backup_weekly = 4` | Older ones are removed only after a new one passes its check. Refuses to start if it would push the disk under `min_free_gb` |
+| nightly run | user-level systemd timer | Runs as the install's user. It needs lingering switched on once (`loginctl enable-linger`): one sudo command, run by the owner as a host update (D-022, R-006). T-027's host bridge needs the same |
+| health | `corner doctor`, `/admin` | Age and size of the last good backup; a warning after 48 h, and one while no other machine has a copy |
+
+**Media is not backed up:** it doesn't fit, and it can be downloaded again. **`.env` is not in the backup:** secrets stay only where the apps read them. The archive still holds app databases, and those contain password hashes and app keys, so the folder is owner-only (`700`, files `600`) and is never put on the Samba share.
+
+## Checks
+- **Data:** `restore` stops the affected services and moves the current folders aside (`backups/.before-restore-<time>/`) before putting anything back, so a restore can itself be undone.
+- **Restoring on the same machine:** `.env` is still there, so everything signs in as before.
+- **Restoring on a new disk:** corner makes new app keys; the owner runs `corner logins set jellyfin` once and resets Kuma's password. To be proven in the drill below, not assumed.
+- **Effect on existing users:** none while backing up; a restore stops the services for a few minutes.
+
+## Risks
+- **Size not known yet:** measure `/srv/corner/apps/*` on brook first (read-only) and settle each module's skip list from that.
+- **A new module forgets `[backup]`:** CI fails for a module with a data folder and no `[backup]` entry.
+
+## Verification plan
+- **Unit:** choosing files, keeping and removing, refusing on low space, a damaged database refused.
+- **CI (real apps):** `corner up`, make a Jellyfin user, a Sonarr show and a hub theme, back up **while running**, wipe the data folder, restore, `corner up`, check all three are back.
+- **Owner on brook:** `corner backup`, `corner backup --list`, next day check the nightly one ran; one restore before T-027 starts.
+
+## Rollback
+Revert the PR and disable the timer. Existing archives are plain `.tar.gz` files and stay readable without corner.
+
+## T-045: the desktop as the preferred place (later)
+- **The desktop fetches; brook doesn't send.** A timer on the desktop runs `rsync` over Tailscale whenever it's on. brook needn't know when that is, and holds no login for the desktop, so a problem on brook can't delete the desktop's copies.
+- brook keeps making its own nightly copies, so days the desktop is off are caught up at the next start.
+- The desktop gets its own SSH key on brook that can only read `backups/`.
+- Comes after T-042.
+
+## Out of scope
+`corner update`, `rollback` and the Update button (T-027, next). Backing up media. Cloud storage.

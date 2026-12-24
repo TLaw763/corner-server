@@ -36,17 +36,32 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 | T-026 | `anime` module | feat | P1 | owner-test | AI | [Phase 1 plan](phases/01-core-media-plan.md), [install 07](install/07-anime.md) | slice 7, first half (`jellyfin-theme` split off as T-038); owner 2026-12-21: "on the brook server there is no anime category, can you get that in along with the indexers"; 4 anime indexers added on brook 2026-12-21 (site.toml, no code); #30 merged `059481d`, tag `v0.1.0-rc.9`, release run 50872675861 green, image public; on brook 2026-12-21 with `audio = "japanese"`; "Scooped Up by an S-Rank Adventurer!" moved to `anime/` (12 episodes, English dubs, in Jellyfin's Anime library); Seerr update bug found there, fixed in #31 `ac7850a`, confirmed on brook |
 | T-038 | `jellyfin-theme` module | feat | P2 | planned | AI | [Phase 1 plan](phases/01-core-media-plan.md) | split from T-026 on 2026-12-21 |
 | T-039 | Anime audio per show in the hub (original / dub / both on the request and details page) | feat | P1 | owner-test | AI | [anime README](../modules/anime/README.md) | owner 2026-12-21: "I would like to original to be prefered, with english subs, but I would like to have the option to download the english dubs, as well", then "yes, build the audio choice into the hub"; checked against real Seerr v3.5.2 and Sonarr in Podman; #32 merged `9520ff3`, tag `v0.1.0-rc.10`, release run 50876859103 green, image public; on brook 2026-12-21, `corner up` without problems; waiting for the owner's look |
-| T-040 | Show requests still being looked for, and when searching is down, on Downloads and details pages | feat | P1 | review | AI | [hub README](../hub/README.md#requests-and-downloads-t-025) | owner 2026-12-23: "if its stuck finding downloads, can that be added or stated somewhere on the page?"; on brook every indexer was paused after a DNS failure, so a request found nothing and the hub only said Requested |
+| T-040 | Show requests still being looked for, and when searching is down, on Downloads and details pages | feat | P1 | owner-test | AI | [hub README](../hub/README.md#requests-and-downloads-t-025) | owner 2026-12-23: "if its stuck finding downloads, can that be added or stated somewhere on the page?"; on brook every indexer was paused after a DNS failure, so a request found nothing and the hub only said Requested; #33 merged `46dc29e` 2026-12-23; not in a release yet (rc.10 is older), so not on brook |
 | T-041 | Seerr's season numbers (TMDB) don't match Sonarr's (TheTVDB) for some shows | fix | P1 | todo | AI | T-025 | found 2026-12-23 on brook: Bleach season 2 in the hub is Thousand-Year Blood War, but Sonarr's season 2 is the 2005 one (it is season 17 there); Sonarr filed 21 right files under the wrong season. Fixed by hand (season 17 monitored, files re-imported). Needs a plan: compare season names or air dates before asking, or Seerr's TheTVDB metadata option |
-| T-027 | `corner update/rollback/backup`, host bridge, Update button | feat | P1 | planned | AI | D-013, D-018 | slice 8 |
+| T-042 | `corner backup` and `corner restore`: nightly copies of settings and app databases on the install | feat | P1 | in progress | AI | D-032, [T-042 plan](phases/T-042-backup-plan.md) | split from T-027 on 2026-12-24 and moved ahead of it; plan approved 2026-12-24 (owner: "You can proceed with t-042"), branch `feat/T-042-backup` |
+| T-045 | Desktop as the preferred place for backups: it fetches copies over Tailscale when it is on | feat | P1 | blocked | Both | D-032, [T-042 plan](phases/T-042-backup-plan.md) | after T-042 |
+| T-027 | `corner update/rollback`, host bridge, Update button | feat | P1 | planned | AI | D-013, D-018 | slice 8; backup split off as T-042, which comes first |
 | T-028 | Install from blank Debian runbook + Phase 1 gate (week of use, update, rollback) | chore | P1 | planned | Both | [roadmap](roadmap.md) | slice 9 |
-| T-034 | `reading` module: Kavita for manga, manhwa, comics and ebooks; set up by `corner up`; Reading panel; files via the `media` share | feat | P2 | planned | AI | D-026, [roadmap](roadmap.md) Phase 2 | owner asked 2026-12-20; plan it (Kavita vs Komga, version, image size on brook) before building |
+| T-034 | `reading` module: Kavita as the library for manga, manhwa, comics and ebooks; set up by `corner up`; Reading panel; private (one named person) with an off switch; files via the `media` share | feat | P2 | planned | AI | D-026, [T-034 plan](phases/T-034-reading-plan.md) | owner asked 2026-12-20, extended 2026-12-24; plan drafted 2026-12-24, waits for the owner's OK; Kavita 0.9.2 picked over Komga 1.30.3; still to measure on brook: memory and first scan |
+| T-043 | Our own reader in the hub: vertical strip for manhwa, right-to-left pages for manga, progress per person, Continue reading on Home | feat | P2 | planned | AI | D-026, [T-034 plan](phases/T-034-reading-plan.md) | owner asked 2026-12-24; after T-034 |
+| T-046 | Require sign-in on all download apps | fix | P1 | todo | AI | D-030 | audit 2026-12-24; needs a slice plan: the apps' own calls and corner's setup steps must keep working |
+| T-047 | Uptime Kuma: monitors for every service, made by `corner up`, and a way to be told when one is down | feat | P2 | planned | AI | T-033 | audit 2026-12-24: Kuma gets a login from corner, but no monitors or notifications |
+| T-048 | `/api/health` and `corner --version` say which release runs (they say 0.1.0 for every rc) | fix | P2 | todo | AI | [releases](process/releases.md) | audit 2026-12-24; T-027 needs it to say what it updates from and to |
+| T-049 | Player in the hub (today Play opens Jellyfin) | feat | P2 | planned | AI | [inventory](inventory.md) | audit 2026-12-24: had no item; needed for parity with Clarence |
+| T-050 | Skip intro | feat | P2 | planned | AI | [inventory](inventory.md) | audit 2026-12-24: had no item; goes with T-049 |
+| T-051 | New for you on Home | feat | P3 | planned | AI | D-031 | audit 2026-12-24: had no item; left out of T-035 on purpose |
+| T-052 | Setup wizard in the browser (built from the ADR-0003 design) | feat | P2 | planned | AI | T-010, D-009, [roadmap](roadmap.md) | audit 2026-12-24: designed, but building it had no item |
+| T-053 | `corner adopt`: take over an existing install, with a dry run | feat | P2 | planned | AI | [roadmap](roadmap.md) Phase 2 | audit 2026-12-24: had no item; needed before Clarence moves |
 | T-018 | GitHub Actions off Node 20 (checkout, setup-python, setup-node) | build | P3 | planned | AI | | small follow-up, any time |
 
 ## Inbox / ideas
 
 | ID | Idea | Raised (date, by) | Notes |
 |---|---|---|---|
+| I-01 | Subtitles found automatically (Bazarr) | 2026-12-24, AI | |
+| I-02 | Alerts on a phone: service down, disk filling up, drive failing | 2026-12-24, AI | builds on T-047 |
+| I-03 | Approve requests in the hub instead of Seerr | 2026-12-24, AI | D-030 mentions it |
+| I-04 | Suggest watched films and shows to clean up | 2026-12-24, AI | suggests only, never deletes by itself |
 
 ## Done
 

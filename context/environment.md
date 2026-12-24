@@ -16,6 +16,15 @@ Facts the assistant needs to build, test and run things on each machine. **No se
 | Assistant tool + version | Claude Code 2.1.346 | 2026-12-13 |
 | Where secrets live | none yet; installs keep secrets in their own `.env` (never in the repo) | 2026-12-13 |
 
+## Machine: `imac-server` (development, from 2026-12-24)
+
+| Item | Value | Checked |
+|---|---|---|
+| Use | Development only, as user `dev`, in `~/code/corner-server`. Never an install of corner-server: other things run on this machine | 2026-12-24 |
+| Tools | Node v24.22.2 (CI uses 22), Python 3.11.2, git, gh signed in as `TLaw763` | 2026-12-24 |
+| Containers | None for `dev`: Docker is installed but not for this user, no Podman. Checks that need containers run in CI | 2026-12-24 |
+| Access to brook | Key `~/.ssh/id_ed25519_brook`; works once the owner has added it on brook | 2026-12-24 |
+
 ## Machine: `brook` (owner's own install, first real install: D-011, D-014)
 
 | Item | Value | Checked |

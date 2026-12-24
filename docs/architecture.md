@@ -52,7 +52,7 @@ VERSION                core version; modules declare `core = ">=0.1 <1.0"` again
 | `tv-samsung` | Samsung LAN control, button redirect, reconnect | core |
 | `launcher-android-tv` | Android TV box launcher + relay endpoints | `tv-samsung` (for HDMI switching) |
 | `jellyfin-theme` | hub theme pushed into Jellyfin | core |
-| `reading` | Kavita: manga, manhwa, comics, ebooks; Reading panel (D-026, Phase 2) | core |
+| `reading` | Kavita as the library, our own reader in the hub: manga, manhwa, comics, ebooks; private, off by default (D-026, Phase 2) | core |
 | hardware `imac` | power-on after outage (iMac11,x/12,x); fan control only where the drive fan runs flat out | — |
 
 Settings that are household values today (HDMI numbers, console addresses, names like "Clarence Corner", TV model) become module settings in `site.toml`.

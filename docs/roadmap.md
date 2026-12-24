@@ -24,7 +24,7 @@ Phases run in order. A phase ends when its **exit gate** is met and the owner ac
 
 ## Phase 2: Remaining modules and Clarence readiness
 **Goal:** everything Clarence does exists as modules, and adopting Clarence is rehearsed.
-- Modules: `games-search`, `games-wii`, `games-ps3`, `games-switch`, `tv-samsung`, `launcher-android-tv`, `reading` (manga/manhwa, D-026)
+- Modules: `games-search`, `games-wii`, `games-ps3`, `games-switch`, `tv-samsung`, `launcher-android-tv`, `reading` (manga/manhwa with our own reader, D-026, [plan](phases/T-034-reading-plan.md))
 - `corner adopt` dry run against a copy of Clarence's config on the owner's iMac; parity checklist all green
 - D-012 decided (how Clarence sends changes)
 

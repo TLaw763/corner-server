@@ -10,6 +10,7 @@
 
 ## First thing next session
 
+0. **T-042 backups**: plan approved 2026-12-24, being built on `feat/T-042-backup`. [T-034 reading](../docs/phases/T-034-reading-plan.md) (Phase 2) still needs the owner's OK before it's built.
 0. **Owner: try the audio choice on brook** (rc.10): request an anime with Original or English dub; on "Scooped Up…", **Change audio** is there. Record on T-039 and T-026.
 1. **Owner: PR #29's 5-step checklist on brook** (rc.8 is on brook since 2026-12-20, hub healthy): Home opens in the middle of the dock; Continue watching with Resume; Next up; Recently added, Downloading now, Your requests; phone width. Record results on T-035; it's then done.
 2. **1337x** still times out through FlareSolverr (2026-12-20, twice); `corner up` retries. If it keeps failing, drop it from `cloudflare_indexers` (EZTV now reaches Sonarr: verified).

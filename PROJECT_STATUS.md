@@ -2,7 +2,7 @@
 
 > One screen. The assistant updates it whenever the state changes. Details live in the linked files.
 
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-24
 
 | | |
 |---|---|
@@ -14,14 +14,16 @@
 | **Repo** | https://github.com/TLaw763/corner-server (public since 2026-12-19, no licence) |
 
 ## In flight
-- No open PRs. T-035 in `owner-test`: #29 merged `f48b844`, rc.8 on brook 2026-12-20; waiting for the owner's checklist.
+- **T-042 backups** (`corner backup` / `restore`): plan approved 2026-12-24, being built.
+- brook runs rc.10. T-040 (requests still looking) is merged (#33 `46dc29e`) but not in a release yet.
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. Owner: #29's checklist on brook; then T-035 is done
-2. T-036 indexer picker in the hub (slice plan first; D-027 amended)
-3. T-039 anime audio choice in the hub (on brook with T-026 `anime`, rc.10; owner to try it), then T-038 `jellyfin-theme`
+1. T-042, then T-046 (sign-in on all download apps)
+2. T-037 (first downloads show in Jellyfin): code fix
+3. T-027 update, rollback and the Update button (needs T-042 and T-048)
 
-## Waiting on the owner (at home)
+## Waiting on the owner
+- On brook: #29's Home checklist (T-035), the anime audio choice (T-039, T-026)
 - T-012: Wi-Fi → NetworkManager on brook once a network cable is there
 - Kuma password: change it, then `corner logins set kuma` again
 
