@@ -1,6 +1,6 @@
 # Session handoff
 
-**Last updated:** 2026-12-25 · **Latest session:** 2026-12-24 to 25 moved to imac-server, backups built and on brook (T-042)
+**Last updated:** 2026-12-25 · **Latest session:** 2026-12-24 to 25 moved to imac-server, backups on brook (T-042), sign-in merged (T-046)
 
 > Rules for this file (assistant):
 > - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
@@ -10,8 +10,8 @@
 
 ## First thing next session
 
-1. **T-046, optional sign-in for the download apps:** PR [#35](https://github.com/TLaw763/corner-server/pull/35) (D-034). Check its CI; merging is the owner's word. Then, with their go: a release, brook, and the PR's checklist.
-2. **Finish T-042 on brook** (runs rc.11; nightly run on since 2026-12-25). After 04:15 on 2026-12-26, `ssh brook .local/bin/corner backup --list` must show a `nightly-…` one. Then one test restore, only at a time the owner picks: fresh backup, restore that same one, check, `corner restore --undo`. To go back to rc.10: `~/corner-server.rc10`, `/srv/corner/site.toml.bak-rc10`, backup `manual-2026-12-25_210447`.
+1. **Finish T-042 on brook** (runs rc.11; nightly run on since 2026-12-25). After 04:15 on 2026-12-26, `ssh brook .local/bin/corner backup --list` must show a `nightly-…` one. Then ask the owner for a time for one test restore, when nobody is watching or downloading: fresh backup, restore that same one, check services, logins, hub and libraries, `corner restore --undo`, check again. To go back to rc.10: `~/corner-server.rc10`, `/srv/corner/site.toml.bak-rc10`, backup `manual-2026-12-25_210447`.
+2. **T-046 onto brook** (merged `5079198`, in no release yet), after the test restore. With the owner's go: tag rc.12, install it on brook, then the owner runs the six-step checklist in PR [#35](https://github.com/TLaw763/corner-server/pull/35), on a phone too. Going back to an older version needs the plan's Rollback steps (`docs/phases/T-046-sign-in-plan.md`) if sign-in was changed in the hub.
 3. **T-037, first downloads in Jellyfin:** slice plan, then the code fix (three causes are in the tracker row and `context/gotchas.md`).
 4. **T-027, update and rollback:** after T-042 and T-048.
 
@@ -27,23 +27,25 @@
 
 ## Sessions
 
-### 2026-12-24 to 25: moved to imac-server, backups built and on brook (T-042)
+### 2026-12-24 to 25: moved to imac-server, backups on brook (T-042), sign-in merged (T-046)
 
 **Shipped**
 - `f9245a8` and `29fde26` on `main`: T-042 plan approved, T-034 reading plan approved, fetcher back in (D-033), audit items T-046 to T-053 and ideas I-01 to I-04.
 - PR [#34](https://github.com/TLaw763/corner-server/pull/34), merged by the owner as `8517680`, in `v0.1.0-rc.11`: `corner backup`, `corner restore`, `--undo`, the nightly timer, doctor lines, Backups on `/admin`, `docs/install/08-backups.md`, and the CI drill `scripts/ci-backup-drill.py`.
+- PR [#35](https://github.com/TLaw763/corner-server/pull/35), merged by the owner as `5079198`, not released yet: optional sign-in for Sonarr, Radarr, Prowlarr and qBittorrent, set in the hub's `/admin` (T-046).
 
 **Verified**
 - imac-server: 251 CLI tests, 264 hub tests, typecheck, build, smoke test 210/210, plugin proxy 42/42. `/code-review`: 8 findings, all fixed.
 - CI on `e2cf847`, real apps: backup while running, the nightly run under systemd, restore, undo, restore onto a new disk, Kuma's password reset, nightly off. The first run failed on the new disk: qBittorrent bans Sonarr and Radarr for trying the old password (`context/gotchas.md`); `corner up` now restarts it once and saves again.
-
-- brook, 2026-12-25: backed up on rc.10's data with rc.11's code (21 MB, 3 s, every database checked), then rc.11 with `corner up`: exit 0, 10 services healthy, only the hub restarted, `corner logins --check` passes, `corner doctor` warns only about the nightly run and copies being on one disk.
+- T-046: 257 CLI tests, 276 hub tests, typecheck; `/code-review`: 5 findings, all fixed. CI on `8b6ac47`, real apps: 206 checks, 0 failed (on, wrong and right password, kept after a restart and `corner up`, off).
+- brook, 2026-12-25: backed up on rc.10's data with rc.11's code (21 MB, 3 s, every database checked), then rc.11 with `corner up`: exit 0, 10 services healthy, only the hub restarted, `corner logins --check` passes, `corner doctor` warned only about the nightly run and copies being on one disk. Since then the owner turned lingering on, and `corner up` said the nightly backup is on (04:15).
 
 **Not verified**
-- On brook: the nightly run (needs the owner's sudo once), a restore, the Backups section on `/admin` in a browser.
+- On brook: a nightly backup having run (first due 2026-12-26 04:15), a restore, anything of T-046.
+- T-046: the admin section at phone width since its fix; the Rollback steps (read in the apps' source, not tried).
 
 **Owner decisions**
-- "You can proceed with t-042"; backups on brook confirmed (D-032); reading: "only having one owner who has access" (D-026); reading plan approved and fetcher in: "Add the fetcher back in, reading plan looks good" (D-033, T-044); the CI drill: "if its free we can proceed, just be aware of usage" (it is, while the repo is public); audit findings: "Yes you can add the findings"; laptops have no unpushed work: "there should not be any work there".
+- "You can proceed with t-042"; backups on brook confirmed (D-032); reading: "only having one owner who has access" (D-026); reading plan approved and fetcher in: "Add the fetcher back in, reading plan looks good" (D-033, T-044); the CI drill: "if its free we can proceed, just be aware of usage" (it is, while the repo is public); audit findings: "Yes you can add the findings"; laptops have no unpushed work: "there should not be any work there"; sign-in: "a feature that can be enabled and configured in the admin pannel but not a strict requirement" (D-034).
 
 ### 2026-12-21: anime on brook, rc.9, audio choice in the hub (fedora)
 

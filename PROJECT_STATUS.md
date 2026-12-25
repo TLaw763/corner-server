@@ -15,7 +15,7 @@
 
 ## In flight
 - **T-042 backups** (`corner backup` / `restore`): on brook since 2026-12-25, first backup made (21 MB, 3 s). The nightly run is on (04:15, first due 2026-12-26); no restore tried on brook yet.
-- **T-046 sign-in for the download apps**, optional, set in the hub's admin page (D-034): PR [#35](https://github.com/TLaw763/corner-server/pull/35) in review.
+- **T-046 sign-in for the download apps**, optional, set in the hub's admin page (D-034): merged `5079198` (PR [#35](https://github.com/TLaw763/corner-server/pull/35)); in no release yet, so not on brook.
 - brook runs rc.11 (T-042 backups, T-040 requests still looking).
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
@@ -24,7 +24,7 @@
 3. T-027 update, rollback and the Update button (needs T-042 and T-048)
 
 ## Waiting on the owner
-- T-046: merging PR #35, then a release for brook and the checklist in the PR
+- T-046: the go for a release and brook (after the test restore), then the checklist in PR #35
 - brook: when to do the test restore (services stop briefly)
 - On brook: #29's Home checklist (T-035), the anime audio choice (T-039, T-026)
 - T-012: Wi-Fi → NetworkManager on brook once a network cable is there
