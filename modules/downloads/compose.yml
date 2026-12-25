@@ -39,9 +39,11 @@ services:
       TZ: ${CORNER_TZ}
       # Prowlarr reads these over its config.xml, so corner always knows the key.
       PROWLARR__AUTH__APIKEY: ${CORNER_DOWNLOADS__PROWLARR_API_KEY:?run corner up, which makes the Prowlarr API key}
-      # A login for visitors from outside the home network; none needed on it.
+      # Who has to sign in is Prowlarr's own setting, so the hub can change it
+      # (T-046); setup step sign-in starts it off, for the home network.
       PROWLARR__AUTH__METHOD: Forms
-      PROWLARR__AUTH__REQUIRED: DisabledForLocalAddresses
+      # Any name or address, as before: people come by .local, IP and Tailscale.
+      PROWLARR__SERVER__ALLOWEDHOSTS: "*"
     volumes:
       - ${CORNER_DATA}/apps/downloads/prowlarr:/config
     ports:

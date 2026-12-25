@@ -35,7 +35,7 @@ setup movies/jellyfin: Jellyfin: 'Movies' library, refreshed by Radarr
 If a `jellyfin` line says `skipped: needs a Jellyfin API key`, do step 2, then run `corner up` again. The first start pulls Sonarr's and Radarr's images (about 210 MB and 230 MB).
 
 ## 4. Look (browser)
-- `http://brook.local:8989`: Sonarr, with no sign-in from home. Under Settings → Media Management you'll see the root folder `/data/media/tv`; under Settings → Connect, `Jellyfin`.
+- `http://brook.local:8989`: Sonarr, with no sign-in from home (the hub's admin page can turn that on). Under Settings → Media Management you'll see the root folder `/data/media/tv`; under Settings → Connect, `Jellyfin`.
 - `http://brook.local:7878`: Radarr, the same way: root folder `/data/media/movies`, connection `Jellyfin`; Settings → Profiles → HD-1080p has no Remux.
 - Jellyfin → Dashboard → Libraries: **Shows** on `/data/media/tv`, **Movies** on `/data/media/movies`.
 

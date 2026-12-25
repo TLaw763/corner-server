@@ -31,6 +31,14 @@ With the `downloads` module on, `src/core/requests.ts` asks Seerr for shows and 
 
 **Still looking** (T-040, `src/core/looking.ts`): Downloads lists what Sonarr and Radarr want but haven't found (`/api/v3/wanted/missing`, minus the queue): how many episodes, when it was last searched for, or that a movie isn't out yet. A title's details page says the same about itself. When every indexer is paused or switched off (the apps' own `/api/v3/health`), both say searching isn't working and what an admin can do; one paused indexer among several isn't mentioned. Read-only: it never starts a search. A download that **needs a look** says why in the app's own words; an admin also gets a link to that app's queue page, where it can be imported or removed.
 
+**Sign-in for the download apps** (T-046, `src/core/sign-in.ts`, in `/admin`): whether Sonarr, Radarr, Prowlarr and qBittorrent ask for a login at home. Each app holds its own setting and login; the hub reads and changes them through the apps' APIs and keeps nothing. Extra env from `core/compose.yml`: `PROWLARR_API_KEY`, `QBIT_URL`, `QBIT_PASSWORD`. Jellyfin admins only, changes from the hub's own pages only:
+
+| Path | What |
+|---|---|
+| `GET /api/admin/sign-in` | each app: `on` (null with a `problem` when it can't say) and `user` |
+| `PUT /api/admin/sign-in` | one app: `{"app", "on": true, "username", "password"}` or `{"app", "on": false}`; qBittorrent takes no login |
+| `POST /api/admin/sign-in/qbittorrent` | corner's qBittorrent login, to show it |
+
 **Anime audio** (T-039, `src/core/audio.ts`): with the `anime` module on, the request form of a show TMDB calls anime asks for the audio, the site's usual one ticked. It is a Sonarr quality profile, so it holds for the whole show; once Sonarr has the show, its page says which one it is on. Seerr drops a profile from anyone but its admins, so for them the hub makes the request as that person, then adds the profile with its own key while the request waits. If that fails, the request stands with the usual audio and the page says so.
 
 Statuses on search cards and the details page: **Available**, **Partly available**, **Downloading n%** (the queue's average for that title), **Requested**, **Waiting for approval**; from Seerr's media status. A card that isn't there and has no status gets **Request** (a movie: one click; a show: **Request…** opens its page, where its seasons are ticked checkboxes). Search card statuses read every page of Seerr's media list. If Seerr can't be asked, search still works without statuses or buttons, and the details page says what to run. The **Downloads** dock item (`modules/downloads/hub/index.tsx`) draws `media.downloads()`, `media.looking()` and `media.arrivals()`; one look at the queues per page. On Home it adds `media.downloadsNow()` and `media.yourRequests()` (T-035).

@@ -7,7 +7,7 @@ import { isForeign } from "./same-origin";
 import { unauthorized, userFromRequest } from "./session";
 
 export const NO_STORE = { "cache-control": "no-store" };
-/** A theme is about 1 KB; anything far bigger isn't one. */
+/** A theme is about 1 KB, the largest thing sent here. */
 export const MAX_BODY = 32 * 1024;
 
 export function answer(status: number, body: object, headers: Record<string, string> = {}): Response {
@@ -32,7 +32,7 @@ export async function requireAdminChange(request: Request): Promise<{ user: User
     return answer(415, { error: "Send it as JSON." });
   }
   const text = await request.text();
-  if (text.length > MAX_BODY) return answer(413, { error: "That's too big for a theme." });
+  if (text.length > MAX_BODY) return answer(413, { error: "That's too big." });
   try {
     return { user, body: JSON.parse(text) };
   } catch {

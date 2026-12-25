@@ -275,6 +275,17 @@ echo "== anime audio through the hub (T-039)"
 # ci-check-anime.py left Frieren in Sonarr on the English dub (the site's usual).
 python3 -I scripts/ci-check-audio.py "$data/.env" "$hub" "$seerr_port" "$sonarr_port" || fail=1
 
+echo "== the download apps' sign-in, switched in the hub (T-046)"
+sign_in_check() { python3 -I scripts/ci-check-sign-in.py "$1" "$data/.env" "$hub" "$sonarr_port" "$radarr_port" "$prowlarr_port" "$qbit_port" || fail=1; }
+sign_in_check on
+up4_out=$(cli/bin/corner up --site "$data/site.toml" --timeout 120) || { echo "$up4_out"; fail=1; }
+check "corner up leaves the sign-in as the admin set it" bash -c '! grep -q "qBittorrent settings set\|asks for no login" <<<"$1"' _ "$up4_out"
+# A restart reads the setting from the apps' own files again.
+docker compose -p "$project" restart sonarr radarr prowlarr qbittorrent >/dev/null 2>&1
+up5_out=$(cli/bin/corner up --site "$data/site.toml" --timeout 300) || { echo "$up5_out"; fail=1; }
+sign_in_check kept
+sign_in_check off
+
 hub_json=$(docker compose -p "$project" exec -T hub cat /data/hub.json)
 check "no key is in hub.json" bash -c 'for v in CORNER_CORE__JELLYFIN_API_KEY CORNER_SERIES__API_KEY CORNER_MOVIES__API_KEY CORNER_DOWNLOADS__QBIT_PASSWORD CORNER_DOWNLOADS__PROWLARR_API_KEY CORNER_DOWNLOADS__SEERR_API_KEY; do k=$(sed -n "s/^$v='"'"'\(.*\)'"'"'$/\1/p" "$1"); [ -n "$k" ] && ! grep -qF "$k" <<<"$2" || exit 1; done' _ "$data/.env" "$hub_json"
 

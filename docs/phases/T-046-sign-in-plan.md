@@ -1,71 +1,46 @@
-# Slice plan: T-046 sign-in on all download apps
+# Slice plan: T-046 sign-in for the download apps
 
-**Status:** waiting for the owner's OK (written 2026-12-24). No code yet.
+**Status:** approved in a changed form by the owner on 2026-12-25: "build this as a feature that can be enabled and configured in the admin pannel but not a strict requirement" (D-034). The first version of this plan (always on, passwords made by corner) is in git history (`95c8009`).
 
 - **Tracker item / phase:** T-046 · Phase 1
-- **Decisions it depends on:** D-034 (one password per app, or one for all): **open**, below
-- **Branch:** `fix/T-046-app-sign-in`
+- **Decisions it depends on:** D-034 (Accepted)
+- **Branch:** `feat/T-046-app-sign-in`
 
 ## Behaviour
-- **Before:** anyone on the home network, guests and smart devices included, can open Sonarr, Radarr, Prowlarr and qBittorrent without signing in. There they can delete shows and files, start any download, and read the apps' keys. Only Seerr asks for a login.
-- **After:** all four ask for a login, wherever the visitor is. corner makes the login and `corner logins` shows it. Requests, searching, downloading and the hub work as before, and nobody who only uses the hub notices anything.
+- **Before:** anyone on the home network can open Sonarr, Radarr, Prowlarr and qBittorrent without signing in, and nothing in corner can change that.
+- **After:** the same, until an admin opens the hub's admin page → **Sign-in for the download apps**. There they turn it on per app or for all at once, type the login, change it, or turn it off. It applies at once, without a restart. The hub, requests and downloads work the same either way.
 
-## Why this doesn't break the apps
-Checked in the code on 2026-12-24:
+## How it works
+- **Each app holds its own setting and login.** The hub changes them through the apps' APIs and keeps no copy, so nothing can get out of step, and `corner backup` saves them with the app.
+- **Sonarr, Radarr, Prowlarr:** `authenticationRequired` and the user in `/config/host`. It is no longer fixed in `compose.yml`. A step before the start (`sign-in`) writes "no login at home" into `config.xml` only when the app has no such setting yet: new installs, and existing ones once.
+- **qBittorrent:** the home network's bypass switch. Its login stays corner's own, because Sonarr, Radarr and corner's steps sign in with it. The admin page shows it on request.
+- **`corner up` never changes it back.**
 
-| Who calls | How it signs in today | Affected |
+| Who calls the apps | How it signs in | Affected when it's on |
 |---|---|---|
-| Hub, Seerr and Prowlarr → Sonarr, Radarr | API key | no |
-| corner's setup steps → Sonarr, Radarr, Prowlarr, Seerr | API key | no |
-| Sonarr, Radarr, corner's steps → qBittorrent | user `admin` and corner's password | no |
-| Docker health checks | `/ping`, and qBittorrent's sign-in page: open without a login | no |
-| The hub's links to Sonarr's and Radarr's queue (admins only) | the visitor's browser | yes: the app's login page comes first |
-
-## Changes
-| Area | Files or components | What changes |
-|---|---|---|
-| Sonarr, Radarr, Prowlarr | `modules/{series,movies,downloads}/compose.yml` | `…__AUTH__REQUIRED: Enabled` |
-| their login | the three `module.toml` files | a secret `web_password`, made by corner like the API keys |
-| | `cli/corner/setupkit.py`, the `sonarr`, `radarr` and `prowlarr` steps | one shared helper: try corner's login; if it's refused, set it through the app's API (`/config/host`) and try again |
-| qBittorrent | `modules/downloads/setup/downloadkit.py` | `bypass_auth_subnet_whitelist_enabled` off; it already has a password |
-| `corner logins` | `cli/corner/cli.py` | lists `sonarr`, `radarr`, `prowlarr`, `qbittorrent`; `show` prints one password; `--check` tries them |
-| tests | `cli/tests/`, `scripts/ci-check-downloads.py`, `scripts/ci-backup-drill.py` | see the verification plan |
-| docs | the three modules' READMEs, install 05, 06 and 08 | "no sign-in from home" becomes how to sign in |
-
-**Assumptions, unless the owner says otherwise**
-- The user name is `admin`, as in qBittorrent.
-- A login the owner made by hand in an app, under another name, is left alone. corner puts back only its own `admin`.
-- Passwords are shown in the terminal only. Clarence's owner must not need one, so before Clarence moves over the hub or the wizard has to show them (T-030's area).
+| Hub, Seerr and Prowlarr → Sonarr, Radarr; corner's steps | API key | no |
+| Sonarr, Radarr, corner's steps, hub → qBittorrent | user `admin` and corner's password | no |
+| Docker health checks | `/ping`, and qBittorrent's sign-in page | no |
+| The hub's links to Sonarr's and Radarr's queue (admins only) | the visitor's browser | the app's sign-in page comes first |
 
 ## Checks
-- **Data:** none migrated. The next `corner up` makes the passwords and sets the logins.
-- **Security:** passwords live in the install's `.env` only, and are never printed except by `corner logins show`. Between an app's start and its setup step nobody can sign in, so it fails closed.
-- **Restore onto a new disk:** corner makes new passwords there, and the restored app still has the old one. The same "refused, so set it again" path covers it.
-- **Effect on existing users:** the owner signs in once per app and browser.
+- **Security:** Jellyfin admins only; changes only from the hub's own pages. Passwords are never in a page, a log or an error message. The hub's container now also gets Prowlarr's key and qBittorrent's password. If the `sign-in` step didn't run, an app would ask for a login nobody has, so it fails closed, and the admin page can still set one.
+- **A forgotten login:** set a new one in the hub.
+- **Existing users:** no change until an admin turns it on.
 
 ## Risks
-- **An app update changes the login API.** `corner up` then says which app's step failed; the API key keeps working, so the hub and downloads carry on.
-- **The source read for this plan was the apps' current code, not our pinned versions.** CI proves it on the pinned ones before the PR is ready.
-- **qBittorrent bans an address for an hour after five wrong passwords.** Someone mistyping bans only their own device. corner itself comes in through Docker's address, which some home-network connections share (IPv6, for example), so they could lock corner out as well; the `qbittorrent` step says so when it happens.
+- **An app update changes the login API.** The admin page then says which app refused; the API keys keep working.
+- **qBittorrent bans an address for an hour after five wrong passwords.** Someone mistyping bans only their own device.
 
 ## Verification plan
-- **Unit:** the helper (login works: nothing changes; refused: set once, tried again; still refused: a clear error; another user name: left alone); passwords never appear in a listing.
-- **CI (real apps):** each app without a login gets the login page or a refusal, and lets corner's login in. A second `corner up` changes nothing. A request still reaches Sonarr, and Sonarr and Radarr still reach qBittorrent. The backup drill checks every login after a restore onto a new disk. From CI's address qBittorrent asked for a login before this change too, so there the setting itself is checked.
-- **Owner on brook:** open the four apps from a phone on the wifi: each asks for a login, and the one from `corner logins show` works. Request something in the hub and see it download.
+- **Unit:** the hub's reads and changes against stand-ins that refuse what the real apps refuse; the `config.xml` step; `corner up` leaving the switch alone.
+- **Smoke test (built hub):** who may see and change it, and that no password or key reaches a page.
+- **CI, real apps at our versions** (`scripts/ci-check-sign-in.py`): all four start open; turned on through the hub, each asks for a login, refuses a wrong one and takes the right one; Sonarr and Radarr still reach qBittorrent; a restart and `corner up` keep it; turned off, they open again.
+- **Owner on brook:** the checklist in the PR.
 
 ## Rollback
-Revert the PR and run `corner up`: the apps go back to no sign-in from home. The saved logins do no harm.
+Turn it off in the hub, revert the PR, run `corner up`: compose fixes "no login at home" again.
 
 ## Out of scope
-- Homepage, which has no login of its own and shows only links. Uptime Kuma and Jellyfin already have one.
-- Signing in to the apps with a Jellyfin or hub account.
-- HTTPS.
-
-## Decision needed: D-034, one password per app or one for all four
-**Why now:** it decides where the passwords are kept, and so how the steps read them.
-
-- **A. One per app (recommended).** Four passwords, shown by `corner logins show sonarr` and so on. A leaked one opens one app. It uses what corner already has: each module keeps its own secrets. Cost to reverse: low.
-- **B. One for all four.** One password to remember. A leak opens all four, and corner needs a new way to share a secret between modules, which it refuses today on purpose. Cost to reverse: low to medium.
-
-**Recommendation: A.** The browser remembers them, and everyday use goes through the hub, which needs none of them.
-**If deferred:** T-046 waits, and the apps stay open to the home network.
+- Jellyfin, Seerr and Uptime Kuma always ask for a login; Homepage has none and shows only links.
+- Signing in to the apps with a Jellyfin or hub account. HTTPS.

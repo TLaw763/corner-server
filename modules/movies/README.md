@@ -27,7 +27,7 @@ The hub gets Radarr's key and corner's Jellyfin key from the install's `.env` wh
 | `api_key` (secret) | made by corner | 32 hex characters in `.env` (`CORNER_MOVIES__API_KEY`). Given to Radarr at every start, so corner, the hub and later Seerr always know it. |
 
 ## Notes
-- **Sign-in:** none from inside the home network; visitors from outside get Radarr's login page (`Forms`, `DisabledForLocalAddresses`). Make that login in Radarr (Settings → General) if you ever open it to the internet; corner doesn't.
+- **Sign-in:** off to begin with: nobody on the home network needs a login. An admin turns it on, sets the login or turns it off in the hub (Admin → Sign-in for the download apps, T-046); it applies at once. Radarr holds the setting, and `corner up` leaves it alone (setup step `sign-in` only sets it on a Radarr that has none). Visitors from outside the home network always get the sign-in page, Tailscale included.
 - **Paths:** Radarr and Jellyfin both see the media folder at `/data/media`, so there is no path mapping. Radarr can write it; Jellyfin only reads it. Downloads (T-025) go to `<media_dir>/downloads/movies` on the same disk, so imports are hard links, not copies.
 - **Language:** Radarr's stock profiles want the movie's original language, as on Clarence; corner doesn't change that.
 - **Its own state:** `/srv/corner/apps/movies` (Radarr's database and config), backed up with the rest of `apps/`.

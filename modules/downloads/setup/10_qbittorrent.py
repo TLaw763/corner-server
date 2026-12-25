@@ -29,7 +29,8 @@ except ValueError:
 wanted = dk.seeding_prefs(ratio, int(kit.setting("seed_days")), int(kit.setting("seed_idle_hours")),
                           int(kit.setting("max_downloads")), int(kit.setting("max_uploads")),
                           int(kit.setting("max_active")), int(kit.setting("peer_port")))
-diff = dk.changed(qbit.json("/app/preferences"), wanted)
+current = qbit.json("/app/preferences")
+diff = dk.changed(current, dk.wanted_prefs(current, wanted))
 if diff:
     qbit.post("/app/setPreferences", {"json": json.dumps(diff)})
     kit.say("qBittorrent settings set: " + ", ".join(sorted(diff)))

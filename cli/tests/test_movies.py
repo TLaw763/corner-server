@@ -32,7 +32,7 @@ class MoviesModuleTests(TempTree):
         mods, broken = scan([MODULES])
         self.assertNotIn("movies", broken)
         movies = mods["movies"]
-        self.assertEqual([s["id"] for s in movies.setup], ["radarr", "jellyfin"])
+        self.assertEqual([s["id"] for s in movies.setup], ["sign-in", "radarr", "jellyfin"])
         self.assertFalse(any(s.get("root") or s.get("interactive") for s in movies.setup))
         for step in movies.setup:
             subprocess.run([sys.executable, "-m", "py_compile", str(movies.path / step["run"])], check=True)

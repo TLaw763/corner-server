@@ -145,6 +145,15 @@ button[type="submit"].primary, .login-form button[type="submit"] { background: v
 .state-builtin, .state-plugin { border-color: var(--corner-accent); }
 .state-missing { border-color: var(--corner-warn); }
 
+/* The download apps' sign-in, in admin (T-046) */
+.sign-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; justify-items: start; }
+.sign-in > .table-wrap { width: 100%; }
+.sign-in code { overflow-wrap: anywhere; }
+.sign-in p { margin: 0; }
+.sign-in-form { display: grid; gap: .7rem; width: min(26rem, 100%); }
+.sign-in-form > label { display: grid; gap: .25rem; }
+.sign-in-form fieldset { display: grid; gap: .4rem; border: 1px solid var(--corner-border); border-radius: var(--corner-radius-md); }
+
 /* Themes in admin (T-023 step 3) */
 .row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 a.button, .file-button {

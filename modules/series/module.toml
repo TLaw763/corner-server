@@ -42,6 +42,12 @@ label = "Sonarr API key (corner makes it)"
 required = true
 generate = "token"
 
+# Whether Sonarr asks for a login at home: not until an admin says so in the hub (T-046).
+[[setup]]
+id = "sign-in"
+run = "setup/05_sign_in.py"
+before_start = true
+
 # Sonarr's own settings, through its API, on every `corner up` (idempotent).
 [[setup]]
 id = "sonarr"

@@ -20,6 +20,10 @@ anyone else's waits (D-030). Sonarr's and Radarr's /api/v3/queue and
 /api/v3/history answer by key: Pluribus is downloading, Severance S01E01 came
 in on 2026-12-19.
 
+For the download apps' sign-in (T-046): Sonarr's, Radarr's and Prowlarr's
+/api/v3|v1/config/host by key, refusing what the real ones refuse, and
+qBittorrent's /api/v2 (admin / fake-qbit-pass).
+
     PORT=18196 python3 -I scripts/fake-jellyfin.py
 """
 import json
@@ -99,6 +103,13 @@ SONARR_HISTORY = [{"id": 21, "series": {"title": "Severance", "tmdbId": 95396},
 
 # A 1x1 PNG.
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cf00000301010018dd8db00000000049454e44ae426082")
+
+
+# What /api/v*/config/host says, by API key (T-046); like the real ones, "*" can't be saved.
+HOSTS = {key: {"id": 1, "authenticationMethod": "forms", "authenticationRequired": "disabledForLocalAddresses", "allowedHosts": "*",
+               "username": "", "password": "", "passwordConfirmation": "", "instanceName": name}
+         for key, name in (("fake-sonarr-key", "Sonarr"), ("fake-radarr-key", "Radarr"), ("fake-prowlarr-key", "Prowlarr"))}
+QBIT = {"bypass_auth_subnet_whitelist_enabled": True, "save_path": "/data"}
 
 
 def token_of(handler):
@@ -287,9 +298,40 @@ class Handler(BaseHTTPRequestHandler):
         records = [{"id": 9000 + n, "seriesId": show["id"], "seasonNumber": 1, "episodeNumber": n} for n in (4, 5)] if sonarr else []
         return self.send(200, {"page": 1, "pageSize": 1000, "totalRecords": len(records), "records": records})
 
+    def sign_in_host(self, body=None):
+        host = HOSTS.get(self.headers.get("X-Api-Key"))
+        if host is None:
+            return self.send(401, None)
+        if body is None:
+            return self.send(200, host)
+        same = body.get("password") == host["password"]
+        if not body.get("username") or not body.get("password") or "*" in body.get("allowedHosts", "") \
+                or not (same or body["password"] == body.get("passwordConfirmation")):
+            return self.send(400, [{"errorMessage": "refused"}])
+        host.update(body, allowedHosts="*", passwordConfirmation="", password=body["password"] if same else "hash:" + body["password"])
+        return self.send(202, 1)
+
+    def qbit(self, path, raw=b""):
+        form = {k: v[0] for k, v in parse_qs(raw.decode()).items()}
+        if path == "/api/v2/auth/login":
+            if (form.get("username"), form.get("password")) != ("admin", "fake-qbit-pass"):
+                return self.send(401, None)
+            self.send_response(204)
+            self.send_header("Set-Cookie", "SID=fake-sid; HttpOnly; path=/")
+            return self.end_headers()
+        if "SID=fake-sid" not in self.headers.get("Cookie", ""):
+            return self.send(403, None)
+        if path == "/api/v2/app/setPreferences":
+            QBIT.update(json.loads(form["json"]))
+        return self.send(200, QBIT if path == "/api/v2/app/preferences" else None)
+
     def do_GET(self):
         token = token_of(self)
         url = urlparse(self.path)
+        if url.path in ("/api/v3/config/host", "/api/v1/config/host"):
+            return self.sign_in_host()
+        if url.path.startswith("/api/v2/"):
+            return self.qbit(url.path)
         if url.path.startswith("/api/v1/"):
             return self.seerr("GET", url.path, {})
         if url.path in ("/api/v3/series", "/api/v3/qualityprofile"):
@@ -317,6 +359,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length) if length else b""
+        if self.path.startswith("/api/v2/"):
+            return self.qbit(self.path, raw)
         if self.path.startswith("/api/v1/"):
             try:
                 body = json.loads(raw or b"{}")
@@ -355,6 +399,8 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self.send(400, {})
         path = urlparse(self.path).path
+        if path in ("/api/v3/config/host/1", "/api/v1/config/host/1"):
+            return self.sign_in_host(body)
         if path.startswith("/api/v1/"):
             return self.seerr("PUT", path, body)
         if path == "/api/v3/series/editor" and self.headers.get("X-Api-Key") == SONARR_KEY:
