@@ -156,12 +156,23 @@ def seeding_prefs(ratio, days, idle_hours, downloads, uploads, active, peer_port
         "upnp": False,                           # no router changes behind the owner's back
         "listen_port": peer_port,
         "random_port": False,
-        # No sign-in from the home network. Not 172.16.0.0/12: Docker's own
+        # No sign-in from the home network, until an admin turns it on in the
+        # hub (wanted_prefs). Not 172.16.0.0/12: Docker's own
         # networks live there, and traffic Docker relays (IPv6, hairpin NAT)
         # arrives from its gateway, so an outside visitor could skip the login.
         "bypass_auth_subnet_whitelist_enabled": True,
         "bypass_auth_subnet_whitelist": "10.0.0.0/8\n192.168.0.0/16",
     }
+
+
+def wanted_prefs(current, wanted):
+    """The sign-in switch only on the first run, when there's no network list
+    yet: from then on it's the admin's, in the hub (T-046). A list that differs
+    (edited, or corner's changed) is put right without touching the switch."""
+    networks = "bypass_auth_subnet_whitelist"
+    if not (current.get(networks) or "").strip():
+        return wanted
+    return {k: v for k, v in wanted.items() if k != networks + "_enabled"}
 
 
 def changed(current, wanted):

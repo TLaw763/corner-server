@@ -152,6 +152,12 @@ id = "qbit-password"
 run = "setup/05_qbit_password.py"
 before_start = true
 
+# Whether Prowlarr asks for a login at home: not until an admin says so in the hub (T-046).
+[[setup]]
+id = "sign-in"
+run = "setup/06_sign_in.py"
+before_start = true
+
 # qBittorrent's settings: categories, folders, seeding limits, queue.
 [[setup]]
 id = "qbittorrent"

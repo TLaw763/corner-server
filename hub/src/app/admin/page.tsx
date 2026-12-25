@@ -1,17 +1,19 @@
 /**
  * /admin (T-023 step 2): for Jellyfin admins only. Which core and hub image
  * this is, the server's name, its backups (T-042), every module with its state
- * (step 2), and the install's themes (step 3). Updates come with T-027.
+ * (step 2), the download apps' sign-in (T-046), and the install's themes (step 3). Updates come with T-027.
  */
 import { notFound, redirect } from "next/navigation";
 import { adminView, imageVersion, STATE_LABELS } from "../../core/admin";
 import { loadBackups } from "../../core/backups";
 import { hubState } from "../../core/hub";
 import { currentUser } from "../../core/session";
+import { MIN_PASSWORD, signInApps } from "../../core/sign-in";
 import { getDb } from "../../core/db";
 import { activeThemeId, listThemes } from "../../core/theme-store";
 import { registry } from "../../generated/registry";
 import { TopBar } from "../topbar";
+import { SignIn } from "./sign-in";
 import { Themes } from "./themes";
 
 export const dynamic = "force-dynamic";
@@ -99,6 +101,16 @@ export default async function Admin() {
             </div>
           )}
         </section>
+        {signInApps(state.config.modules.map((m) => m.id)).length > 0 && (
+          <section className="panel" data-testid="admin-sign-in">
+            <h3>Sign-in for the download apps</h3>
+            <p className="muted">
+              Off: anyone on the home network can open these apps and change things. On: they ask everyone for a login.
+              The hub, requests and downloads work the same either way.
+            </p>
+            <SignIn minPassword={MIN_PASSWORD} />
+          </section>
+        )}
         <section className="panel">
           <h3>Themes</h3>
           <p className="muted">The theme is the same for everyone on this server. Each person still picks light, dark or auto at the top.</p>

@@ -51,11 +51,12 @@ done
 # `seerr=no start …` without only Seerr's (T-025).
 start() {  # start <hub.json path>
   [[ -n $pid ]] && { kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }
-  local jk=fake-jf-key sk=fake-sonarr-key rk=fake-radarr-key ek=fake-seerr-key
-  [[ ${keys:-yes} == no ]] && jk="" sk="" rk="" ek=""
+  local jk=fake-jf-key sk=fake-sonarr-key rk=fake-radarr-key ek=fake-seerr-key pk=fake-prowlarr-key qp=fake-qbit-pass
+  [[ ${keys:-yes} == no ]] && jk="" sk="" rk="" ek="" pk="" qp=""
   [[ ${seerr:-yes} == no ]] && ek=""
   JELLYFIN_API_KEY=$jk SONARR_API_KEY=$sk RADARR_API_KEY=$rk SEERR_API_KEY=$ek \
     SONARR_URL=http://127.0.0.1:$jf_port RADARR_URL=http://127.0.0.1:$jf_port SEERR_URL=http://127.0.0.1:$jf_port \
+    PROWLARR_API_KEY=$pk PROWLARR_URL=http://127.0.0.1:$jf_port QBIT_PASSWORD=$qp QBIT_URL=http://127.0.0.1:$jf_port \
     HUB_CONFIG=$1 HUB_STATE=$tmp/state JELLYFIN_URL=http://127.0.0.1:$jf_port \
     PORT=$port HOSTNAME=127.0.0.1 NEXT_TELEMETRY_DISABLED=1 node "$server" >"$tmp/server.log" 2>&1 &
   pid=$!
@@ -359,7 +360,30 @@ keys=no start "$tmp/dl/hub/hub.json"
 check "no keys: Downloads says which key is missing" grep -q 'no working Sonarr key' <<<"$(body '/?m=downloads')"
 nokeys_home=$(body /)
 check "no keys: Home says what's wrong once, and Downloading now says which key" bash -c '[[ $(grep -o "corner logins set jellyfin" <<<"${1%%"<script>(self.__next_f"*}" | wc -l) == 1 ]] && grep -q "no working Sonarr key" <<<"$1" && ! grep -q "data-testid=\"home-empty\"" <<<"$1"' _ "$nokeys_home"
+check "no keys: the sign-in list says what to run, for each app" bash -c '[ "$(grep -o "corner up" <<<"$1" | wc -l)" = 4 ]' _ "$(body /api/admin/sign-in)"
+
+echo "== the download apps' sign-in in admin (T-046)"
+start "$tmp/dl/hub/hub.json"
+sin=/api/admin/sign-in
+app_on() { body $sin | python3 -c 'import json,sys;print(" ".join("{id}={on}".format(**a) for a in json.load(sys.stdin)["apps"]))'; }
+turn() { status $sin -X PUT -H "$here" -H 'Content-Type: application/json' -d "$1"; }
+check "admin has the section" grep -q 'data-testid="admin-sign-in"' <<<"$(body /admin)"
+check "all four start off" test "$(app_on)" = "sonarr=False radarr=False prowlarr=False qbittorrent=False"
+check "… without a session → 401, for a viewer → 403" test "$(anon_status $sin) $(curl -s -b "$vjar" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$sin")" = "401 403"
+check "a viewer can't change it (403)" test "$(curl -s -b "$vjar" -o /dev/null -w '%{http_code}' -X PUT -H "$here" -H 'Content-Type: application/json' -d '{"app":"sonarr","on":false}' "http://127.0.0.1:$port$sin")" = 403
+check "… nor can another site (403)" test "$(status $sin -X PUT -H 'Origin: http://evil.example' -H 'Content-Type: application/json' -d '{"app":"sonarr","on":false}')" = 403
+check "a short password → 400" test "$(turn '{"app":"sonarr","on":true,"username":"sam","password":"short"}')" = 400
+check "an app that isn't there → 404" test "$(turn '{"app":"jellyfin","on":false}')" = 404
+check "turn on Sonarr, Prowlarr and qBittorrent" test "$(turn '{"app":"sonarr","on":true,"username":"sam","password":"smoke-Pass-1"}') $(turn '{"app":"prowlarr","on":true,"username":"sam","password":"smoke-Pass-2"}') $(turn '{"app":"qbittorrent","on":true}')" = "200 200 200"
+check "… those three, not Radarr" test "$(app_on)" = "sonarr=True radarr=False prowlarr=True qbittorrent=True"
+check "… the hub never repeats the password or its hash" bash -c '! grep -q "smoke-Pass" <<<"$1$2"' _ "$(body $sin)" "$(body /admin)"
+check "the hub still reads Sonarr's queue" grep -q '"percent":40' <<<"$(body /api/activity)"
+check "turn Sonarr off again" test "$(turn '{"app":"sonarr","on":false}') $(app_on)" = "200 sonarr=False radarr=False prowlarr=True qbittorrent=True"
+qlogin() { curl -s -b "$1" -X POST -H "$here" -H 'Content-Type: application/json' -d '{}' "http://127.0.0.1:$port$sin/qbittorrent"; }
+check "an admin can see qBittorrent's login, a viewer can't" bash -c '[[ $1 == *fake-qbit-pass* && $2 != *fake-qbit-pass* ]]' _ "$(qlogin "$jar")" "$(qlogin "$vjar")"
+check "… not by a link (GET → 405), and the admin page doesn't hold it" bash -c '[ "$1" = 405 ] && ! grep -q "fake-qbit-pass\|fake-prowlarr-key" <<<"$2"' _ "$(status $sin/qbittorrent)" "$(body /admin)"
 start "$tmp/two-modules/hub/hub.json"
+check "no download apps here: no section, an empty list" bash -c '! grep -q "admin-sign-in" <<<"$1" && [ "$2" = "{\"apps\":[]}" ]' _ "$(body /admin)" "$(body $sin)"
 
 echo "== anime audio (T-039)"
 mkdir -p "$tmp/audio-site"

@@ -50,8 +50,8 @@ class DownloadsModuleTests(TempTree):
         mods, broken = scan([MODULES])
         self.assertNotIn("downloads", broken)
         steps = mods["downloads"].setup
-        self.assertEqual([s["id"] for s in steps], ["qbit-password", "qbittorrent", "download-client", "prowlarr", "seerr"])
-        self.assertEqual([s["id"] for s in steps if s.get("before_start")], ["qbit-password"])
+        self.assertEqual([s["id"] for s in steps], ["qbit-password", "sign-in", "qbittorrent", "download-client", "prowlarr", "seerr"])
+        self.assertEqual([s["id"] for s in steps if s.get("before_start")], ["qbit-password", "sign-in"])
         self.assertEqual([s.get("uses") for s in steps if s.get("uses")], [["series", "movies"]] * 3)
         for path in [*(s["run"] for s in steps), "setup/downloadkit.py"]:
             subprocess.run([sys.executable, "-m", "py_compile", str(MODULES / "downloads" / path)], check=True,
@@ -247,6 +247,22 @@ class PrefsTests(unittest.TestCase):
         have = {"max_ratio": 2, "upnp": False, "bypass_auth_subnet_whitelist": "10.0.0.0/8, 192.168.0.0/16"}
         self.assertEqual(dk.changed(have, wanted), {})
         self.assertEqual(dk.changed({**have, "max_ratio": -1}, wanted), {"max_ratio": 2.0})
+
+
+class SignInSwitchTests(unittest.TestCase):
+    """qBittorrent's sign-in at home: off to begin with, then the admin's (T-046)."""
+    def test_set_once_then_left_alone(self):
+        wanted = dk.seeding_prefs(2.0, 7, 24, 3, 7, 10, 6881)
+        switch = "bypass_auth_subnet_whitelist_enabled"
+        self.assertIs(dk.wanted_prefs({switch: False, "bypass_auth_subnet_whitelist": ""}, wanted)[switch], True)
+        turned_on = {**wanted, switch: False}
+        self.assertEqual(dk.changed(turned_on, dk.wanted_prefs(turned_on, wanted)), {})
+
+    def test_another_network_list_doesnt_turn_it_off(self):
+        wanted = dk.seeding_prefs(2.0, 7, 24, 3, 7, 10, 6881)
+        networks = "bypass_auth_subnet_whitelist"
+        edited = {**wanted, networks + "_enabled": False, networks: "10.0.0.0/8\n192.168.0.0/16\n100.64.0.0/10"}
+        self.assertEqual(dk.changed(edited, dk.wanted_prefs(edited, wanted)), {networks: wanted[networks]})
 
 
 class MediaOnTests(unittest.TestCase):

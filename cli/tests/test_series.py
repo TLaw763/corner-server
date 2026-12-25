@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import unittest
+import xml.etree.ElementTree as ElementTree
 from unittest import mock
 from contextlib import redirect_stdout
 
@@ -37,7 +38,8 @@ class SeriesModuleTests(TempTree):
         mods, broken = scan([MODULES])
         self.assertNotIn("series", broken)
         series = mods["series"]
-        self.assertEqual([s["id"] for s in series.setup], ["sonarr", "jellyfin"])
+        self.assertEqual([s["id"] for s in series.setup], ["sign-in", "sonarr", "jellyfin"])
+        self.assertEqual([s["id"] for s in series.setup if s.get("before_start")], ["sign-in"])
         self.assertFalse(any(s.get("root") or s.get("interactive") for s in series.setup))
         for step in series.setup:
             subprocess.run([sys.executable, "-m", "py_compile", str(series.path / step["run"])], check=True)
@@ -59,6 +61,39 @@ class SeriesModuleTests(TempTree):
         site = self.site_with_series('quality = "4k"')
         with self.assertRaisesRegex(Exception, "must be one of 1080p, 720p"):
             plan(site, PATHS)
+
+
+class OpenAtHomeTests(TempTree):
+    """Off until an admin turns it on in the hub, then never touched again (T-046)."""
+    LINE = "<AuthenticationRequired>DisabledForLocalAddresses</AuthenticationRequired>"
+
+    def test_a_new_install_starts_without_a_login(self):
+        path = self.root / "apps/series/config.xml"
+        self.assertTrue(kit.open_at_home(path))
+        self.assertEqual(ElementTree.parse(path).getroot().findtext("AuthenticationRequired"), "DisabledForLocalAddresses")
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertFalse(kit.open_at_home(path))
+
+    def test_an_existing_one_keeps_everything_else(self):
+        path = self.write("config.xml", "<Config>\n  <ApiKey>k</ApiKey>\n  <Theme>dark</Theme>\n</Config>")
+        path.chmod(0o644)
+        self.assertTrue(kit.open_at_home(path))
+        root = ElementTree.parse(path).getroot()
+        self.assertEqual([(e.tag, e.text) for e in root], [("ApiKey", "k"), ("Theme", "dark"), ("AuthenticationRequired", "DisabledForLocalAddresses")])
+        self.assertEqual(path.stat().st_mode & 0o777, 0o644)
+        self.assertEqual([p.name for p in path.parent.glob("config.xml*")], ["config.xml"])
+
+    def test_what_the_admin_chose_stays(self):
+        path = self.write("config.xml", "<Config>\n  <AuthenticationRequired>Enabled</AuthenticationRequired>\n</Config>")
+        before = path.read_text()
+        self.assertFalse(kit.open_at_home(path))
+        self.assertEqual(path.read_text(), before)
+
+    def test_a_file_it_cant_read_is_left_alone(self):
+        path = self.write("config.xml", "<Conf")
+        with redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+            kit.open_at_home(path)
+        self.assertEqual(path.read_text(), "<Conf")
 
 
 class JellyfinWaitTests(unittest.TestCase):

@@ -33,8 +33,8 @@ setup downloads/prowlarr: Prowlarr ready: Sonarr and Radarr synced, 0 indexers
 (with your count of indexers, and a line `indexer … added` for each one). The first start pulls about 1.2 GB of images (FlareSolverr alone is about 750 MB). If the `prowlarr` step says a name is unknown or needs an account, fix the list and run `corner up` again; the rest is already set up.
 
 ## 4. Look (browser)
-- `http://brook.local:9696`: Prowlarr, no sign-in from home. Indexers lists yours; Settings → Apps shows **Sonarr** and **Radarr** (Full Sync); Settings → Indexers shows **FlareSolverr**.
-- `http://brook.local:8080`: qBittorrent, no sign-in from home. Categories **tv** and **movies** on the left.
+- `http://brook.local:9696`: Prowlarr, no sign-in from home (the hub's admin page can turn that on). Indexers lists yours; Settings → Apps shows **Sonarr** and **Radarr** (Full Sync); Settings → Indexers shows **FlareSolverr**.
+- `http://brook.local:8080`: qBittorrent, the same. Categories **tv** and **movies** on the left.
 - Sonarr (`:8989`) and Radarr (`:7878`) → Settings → Download Clients: **qBittorrent**; Settings → Indexers: your indexers, marked `(Prowlarr)`.
 
 ## 5. Try it

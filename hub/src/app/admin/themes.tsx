@@ -8,6 +8,7 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { BACKDROPS, backdropUrl } from "../../core/backdrops";
 import { COLOR_KEYS, RADIUS_KEYS, parseTheme, type ColorKey, type Theme } from "../../core/theme";
+import { send } from "./send";
 
 export interface ThemeItem {
   builtin: boolean;
@@ -60,21 +61,6 @@ function previewStyle(theme: Theme, mode: Mode): CSSProperties {
   style["--corner-backdrop"] = backdrop ? `url("${backdropUrl(backdrop, mode === "light" ? backdrop.light : backdrop.dark)}")` : "none";
   for (const k of COLOR_KEYS) style[`--corner-${k}`] = theme[mode][k];
   return style as CSSProperties;
-}
-
-async function send(method: string, url: string, body?: unknown): Promise<{ ok: boolean; data: { error?: string; problems?: string[] } }> {
-  const res = await fetch(url, {
-    method,
-    headers: body === undefined ? {} : { "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  let data: { error?: string; problems?: string[] } = {};
-  try {
-    data = await res.json();
-  } catch {
-    data = { error: `The hub answered ${res.status}.` };
-  }
-  return { ok: res.ok, data };
 }
 
 /** Show the install's new theme: the page reloads, so its backdrop and mood apply too. */

@@ -9,9 +9,11 @@ services:
       TZ: ${CORNER_TZ}
       # Radarr reads these over its config.xml, so corner always knows the key.
       RADARR__AUTH__APIKEY: ${CORNER_MOVIES__API_KEY:?run corner up, which makes the Radarr API key}
-      # A login for visitors from outside the home network; none needed on it.
+      # Who has to sign in is Radarr's own setting, so the hub can change it
+      # (T-046); setup step sign-in starts it off, for the home network.
       RADARR__AUTH__METHOD: Forms
-      RADARR__AUTH__REQUIRED: DisabledForLocalAddresses
+      # Any name or address, as before: people come by .local, IP and Tailscale.
+      RADARR__SERVER__ALLOWEDHOSTS: "*"
     volumes:
       - ${CORNER_DATA}/apps/movies:/config
       # The whole media folder at the same path Jellyfin sees it, so no path

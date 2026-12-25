@@ -12,6 +12,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 from .settings import env_name
 
@@ -121,6 +122,31 @@ def jellyfin():
 
 def jellyfin_headers(key):
     return {"Authorization": f'MediaBrowser Token="{key}"'}
+
+
+def open_at_home(config_xml):
+    """Before Sonarr, Radarr or Prowlarr starts: no login asked from the home
+    network, unless its config.xml already says otherwise (T-046). On its own
+    such an app asks everyone for a login nobody has made. From then on the
+    hub's admin page changes it, and this leaves it alone. True if written."""
+    path = Path(config_xml)
+    line = "  <AuthenticationRequired>DisabledForLocalAddresses</AuthenticationRequired>\n"
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    if "<AuthenticationRequired>" in text:
+        return False
+    if not text.strip():
+        text = "<Config>\n</Config>\n"
+    head, end, tail = text.rpartition("</Config>")
+    if not end:
+        fail(f"{path} isn't a settings file corner can read")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".corner-tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)   # it holds the app's API key
+    with os.fdopen(fd, "w", encoding="utf-8") as out:
+        out.write(head + ("" if head.endswith("\n") else "\n") + line + end + tail)
+    os.chmod(tmp, path.stat().st_mode & 0o777 if path.is_file() else 0o600)
+    tmp.replace(path)
+    return True
 
 
 def say(line):
