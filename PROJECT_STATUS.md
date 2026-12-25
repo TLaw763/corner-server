@@ -2,7 +2,7 @@
 
 > One screen. The assistant updates it whenever the state changes. Details live in the linked files.
 
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-25
 
 | | |
 |---|---|
@@ -14,8 +14,8 @@
 | **Repo** | https://github.com/TLaw763/corner-server (public since 2026-12-19, no licence) |
 
 ## In flight
-- **T-042 backups** (`corner backup` / `restore`): merged (#34 `8517680`), in `v0.1.0-rc.11`. Proven against the real apps in CI, not tried on brook yet.
-- brook runs rc.10; rc.11 (T-042 backups, T-040 requests still looking) waits to go on it.
+- **T-042 backups** (`corner backup` / `restore`): on brook since 2026-12-25, first backup made (21 MB, 3 s). The nightly run waits for the owner's one sudo command; no restore tried on brook yet.
+- brook runs rc.11 (T-042 backups, T-040 requests still looking).
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
 1. T-046 (sign-in on all download apps): [plan](docs/phases/T-046-sign-in-plan.md) and D-034 wait for the owner
@@ -24,7 +24,7 @@
 
 ## Waiting on the owner
 - T-046: the plan's OK and D-034 (one password per app, or one for all)
-- brook from imac-server: confirm its host key and add the key; then rc.11 can go on it
+- brook: turn lingering on for the nightly backup (`docs/install/08-backups.md` §1)
 - On brook: #29's Home checklist (T-035), the anime audio choice (T-039, T-026)
 - T-012: Wi-Fi → NetworkManager on brook once a network cable is there
 - Kuma password: change it, then `corner logins set kuma` again

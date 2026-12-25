@@ -54,4 +54,4 @@ Set the machine up again to the end of [03-core §2](03-core.md) (no `site.toml`
 
 The restore itself ends with a few `skipped: needs a Jellyfin API key` lines; those two steps clear them. If it says it's restarting qBittorrent once, that's expected: Sonarr and Radarr tried their old password too often, and the restart lets them in again.
 
-**Tried so far:** CI runs all of this against the real apps with a small test library (T-042, 2026-12-24): backup while running, the nightly timer, restore, undo, and a new data folder with only the backup file left. There Kuma's password was given on the command line (`--new-password=…`), not typed in. **Not tried yet:** a real install with a real library, so sizes and how long it takes aren't known.
+**Tried so far:** CI runs all of this against the real apps with a small test library (T-042, 2026-12-24): backup while running, the nightly timer, restore, undo, and a new data folder with only the backup file left. There Kuma's password was given on the command line (`--new-password=…`), not typed in. On brook (2026-12-25) a backup took 3 seconds and 21 MB. **Not tried yet:** a restore on a real install.
