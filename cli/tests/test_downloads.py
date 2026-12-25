@@ -258,6 +258,12 @@ class SignInSwitchTests(unittest.TestCase):
         turned_on = {**wanted, switch: False}
         self.assertEqual(dk.changed(turned_on, dk.wanted_prefs(turned_on, wanted)), {})
 
+    def test_another_network_list_doesnt_turn_it_off(self):
+        wanted = dk.seeding_prefs(2.0, 7, 24, 3, 7, 10, 6881)
+        networks = "bypass_auth_subnet_whitelist"
+        edited = {**wanted, networks + "_enabled": False, networks: "10.0.0.0/8\n192.168.0.0/16\n100.64.0.0/10"}
+        self.assertEqual(dk.changed(edited, dk.wanted_prefs(edited, wanted)), {networks: wanted[networks]})
+
 
 class MediaOnTests(unittest.TestCase):
     def test_reads_compose_profiles(self):

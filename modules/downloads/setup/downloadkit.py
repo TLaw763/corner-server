@@ -166,10 +166,11 @@ def seeding_prefs(ratio, days, idle_hours, downloads, uploads, active, peer_port
 
 
 def wanted_prefs(current, wanted):
-    """Without the sign-in switch once corner's network list is in place: from
-    then on it's the admin's, in the hub (T-046)."""
+    """The sign-in switch only on the first run, when there's no network list
+    yet: from then on it's the admin's, in the hub (T-046). A list that differs
+    (edited, or corner's changed) is put right without touching the switch."""
     networks = "bypass_auth_subnet_whitelist"
-    if changed(current, {networks: wanted[networks]}):
+    if not (current.get(networks) or "").strip():
         return wanted
     return {k: v for k, v in wanted.items() if k != networks + "_enabled"}
 

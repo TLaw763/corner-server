@@ -10,8 +10,8 @@
 
 ## First thing next session
 
-1. **Finish T-042 on brook** (it runs rc.11 since 2026-12-25). Has the owner run install 08 §1 (`loginctl enable-linger`)? Check: `ssh brook loginctl show-user enigmic -p Linger`. If yes, `ssh brook .local/bin/corner up` must say `nightly backup on`; the next day `corner backup --list` shows a `nightly-…` one. Then one restore, agreed with the owner first (services stop for a few minutes), before T-027. To go back to rc.10: `~/corner-server.rc10`, `/srv/corner/site.toml.bak-rc10`, backup `manual-2026-12-25_210447`.
-2. **T-046, sign-in on all download apps:** the plan is `docs/phases/T-046-sign-in-plan.md`. It waits for the owner's OK and D-034 (one password per app recommended). Then build it on `fix/T-046-app-sign-in`.
+1. **T-046, optional sign-in for the download apps:** PR [#35](https://github.com/TLaw763/corner-server/pull/35) (D-034). Check its CI; merging is the owner's word. Then, with their go: a release, brook, and the PR's checklist.
+2. **Finish T-042 on brook** (runs rc.11; nightly run on since 2026-12-25). After 04:15 on 2026-12-26, `ssh brook .local/bin/corner backup --list` must show a `nightly-…` one. Then one test restore, only at a time the owner picks: fresh backup, restore that same one, check, `corner restore --undo`. To go back to rc.10: `~/corner-server.rc10`, `/srv/corner/site.toml.bak-rc10`, backup `manual-2026-12-25_210447`.
 3. **T-037, first downloads in Jellyfin:** slice plan, then the code fix (three causes are in the tracker row and `context/gotchas.md`).
 4. **T-027, update and rollback:** after T-042 and T-048.
 

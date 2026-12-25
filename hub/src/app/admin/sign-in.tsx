@@ -35,8 +35,12 @@ export function SignIn({ minPassword }: { minPassword: number }) {
 
   const load = useCallback(async () => {
     const out = await send<{ apps: AppSignIn[] }>("GET", URL_).catch(() => null);
-    if (out?.ok && out.data.apps) setApps(out.data.apps);
-    else setMessage({ text: out?.data.error ?? "The hub isn't answering.", error: true });
+    if (out?.ok && out.data.apps) {
+      setApps(out.data.apps);
+      return true;
+    }
+    setMessage({ text: out?.data.error ?? "The hub isn't answering.", error: true });
+    return false;
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -50,10 +54,10 @@ export function SignIn({ minPassword }: { minPassword: number }) {
       if (out?.ok) done.push(name);
       else failed.push(out?.data.error ?? `${name}: the hub isn't answering.`);
     }
-    await load();
+    if (!(await load())) failed.push("The table couldn't be refreshed: reload the page.");
     setBusy(false);
     setMessage(outcome(done, failed, on));
-    return failed.length === 0;
+    return done.length === ids.length;
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -137,7 +141,7 @@ export function SignIn({ minPassword }: { minPassword: number }) {
         </form>
       ) : (
         known.some((a) => !a.on) && known.length > 1 && (
-          <button type="button" disabled={busy} onClick={() => edit(known.map((a) => a.id))}>Turn on for all…</button>
+          <button type="button" disabled={busy} onClick={() => edit(known.filter((a) => !a.on).map((a) => a.id))}>Turn on for all…</button>
         )
       )}
     </div>

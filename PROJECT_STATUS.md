@@ -14,17 +14,18 @@
 | **Repo** | https://github.com/TLaw763/corner-server (public since 2026-12-19, no licence) |
 
 ## In flight
-- **T-042 backups** (`corner backup` / `restore`): on brook since 2026-12-25, first backup made (21 MB, 3 s). The nightly run waits for the owner's one sudo command; no restore tried on brook yet.
+- **T-042 backups** (`corner backup` / `restore`): on brook since 2026-12-25, first backup made (21 MB, 3 s). The nightly run is on (04:15, first due 2026-12-26); no restore tried on brook yet.
+- **T-046 sign-in for the download apps**, optional, set in the hub's admin page (D-034): PR [#35](https://github.com/TLaw763/corner-server/pull/35) in review.
 - brook runs rc.11 (T-042 backups, T-040 requests still looking).
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. T-046 (sign-in on all download apps): [plan](docs/phases/T-046-sign-in-plan.md) and D-034 wait for the owner
+1. The test restore on brook (closes T-042), when the owner says it's a good moment
 2. T-037 (first downloads show in Jellyfin): code fix
 3. T-027 update, rollback and the Update button (needs T-042 and T-048)
 
 ## Waiting on the owner
-- T-046: the plan's OK and D-034 (one password per app, or one for all)
-- brook: turn lingering on for the nightly backup (`docs/install/08-backups.md` §1)
+- T-046: merging PR #35, then a release for brook and the checklist in the PR
+- brook: when to do the test restore (services stop briefly)
 - On brook: #29's Home checklist (T-035), the anime audio choice (T-039, T-026)
 - T-012: Wi-Fi → NetworkManager on brook once a network cable is there
 - Kuma password: change it, then `corner logins set kuma` again

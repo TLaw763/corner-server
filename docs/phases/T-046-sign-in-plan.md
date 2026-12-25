@@ -39,7 +39,16 @@
 - **Owner on brook:** the checklist in the PR.
 
 ## Rollback
-Turn it off in the hub, revert the PR, run `corner up`: compose fixes "no login at home" again.
+The same goes for putting an older release back. If sign-in was ever changed in the hub, Sonarr, Radarr and Prowlarr have `localhost` saved as their only allowed address. This version's `compose.yml` overrides that; an older one doesn't, and the apps would then refuse every visitor, the hub and each other. So clear it while they are stopped:
+
+1. Turn sign-in off in the hub.
+2. `corner down`
+3. `sed -i '/<AllowedHosts>/d' /srv/corner/apps/series/config.xml`
+4. `sed -i '/<AllowedHosts>/d' /srv/corner/apps/movies/config.xml`
+5. `sed -i '/<AllowedHosts>/d' /srv/corner/apps/downloads/prowlarr/config.xml`
+6. Put the older code in place, then `corner up`: compose fixes "no login at home" again.
+
+Read in the apps' source, not tried on a server. T-027's rollback has to do the same.
 
 ## Out of scope
 - Jellyfin, Seerr and Uptime Kuma always ask for a login; Homepage has none and shows only links.
