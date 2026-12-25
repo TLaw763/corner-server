@@ -90,8 +90,8 @@ def client_works(name):
     saved = next(c for c in api(name, "/downloadclient") if c["implementation"] == "QBittorrent")
     req = urllib.request.Request(app(name, "/api/v3/downloadclient/test"), json.dumps(saved).encode(),
                                  {"X-Api-Key": env[KEYS[name]], "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=60) as res:
-        return res.status == 200
+    with urllib.request.urlopen(req, timeout=60):   # raises when the test fails (400)
+        return True   # Sonarr says 200, Radarr 204
 
 
 def qbit_open_at_home():
