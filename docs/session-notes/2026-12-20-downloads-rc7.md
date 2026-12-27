@@ -8,7 +8,7 @@ Moved from `context/SESSION-HANDOFF.md`; links are relative to that file.
 - **T-024 follow-ups:**
   - #24 `bce839f`: footer in the shell's last row, dock on details pages; tag `v0.1.0-rc.5`.
   - #25 `8bddbff`: dock like Clarence's, a fixed glass bar at the bottom with icons; tag `v0.1.0-rc.6`. On brook, verified.
-- **T-025 plan:** `2724492` (`docs/phases/T-025-downloads-plan.md`); decisions D-027 to D-030 in `0913c5c`.
+- **T-025 plan:** `2724492` (`docs/archive/T-025-downloads-plan.md`); decisions D-027 to D-030 in `0913c5c`.
 - **T-025 A, #26 `de00ff3`:** the `downloads` module (qBittorrent 5.3.1, Prowlarr 3.1.0, FlareSolverr v3.5.2). Setup steps:
   - qBittorrent password (PBKDF2), written before the start;
   - qBittorrent settings;
