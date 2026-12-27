@@ -27,6 +27,7 @@
 - T-046: the go for a release and brook (after the test restore), then the checklist in PR #35
 - brook: when to do the test restore (services stop briefly)
 - On brook: #29's Home checklist (T-035), the anime audio choice (T-039, T-026)
+- T-055: after brook's next reboot, check that the containers have DNS ([install 02](docs/install/02-host.md))
 - T-012: Wi-Fi → NetworkManager on brook once a network cable is there
 - Kuma password: change it, then `corner logins set kuma` again
 
