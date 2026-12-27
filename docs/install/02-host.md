@@ -25,7 +25,8 @@ Success ends with `==> done: packages system firewall docker docker-dns tailscal
 
 `docker-dns` makes Docker wait at boot (up to 3 minutes) until the network has given the host a DNS
 server; without it, containers can start with no working DNS after a reboot. Check after a reboot:
-`ssh brook docker exec corner-seerr-1 grep ExtServers /etc/resolv.conf` shows the router, not `127.0.0.1`.
+`ssh brook docker exec corner-seerr-1 grep ExtServers /etc/resolv.conf` shows the router,
+or `100.100.100.100` if Tailscale handles this machine's DNS. `127.0.0.1` means the wait didn't work.
 
 Checks (no sudo):
 ```bash

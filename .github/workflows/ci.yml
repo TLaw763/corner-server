@@ -26,6 +26,7 @@ jobs:
           files=$(git ls-files '*.sh')
           for f in $files; do bash -n "$f"; done
           shellcheck -S warning $files   # fail on warnings/errors; style notes don't block
+      - run: bash scripts/ci-wait-for-dns.sh   # Docker's wait for DNS at boot (T-055)
       # The Samba step's config, filled in as setup.sh does, must pass Samba's own check (T-021).
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends samba-common-bin >/dev/null

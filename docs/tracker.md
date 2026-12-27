@@ -54,6 +54,8 @@ Every work item lives here. The handoff points to items by ID and doesn't repeat
 | T-052 | Setup wizard in the browser (built from the ADR-0003 design) | feat | P2 | planned | AI | T-010, D-009, [roadmap](roadmap.md) | audit 2026-12-24: designed, but building it had no item |
 | T-053 | `corner adopt`: take over an existing install, with a dry run | feat | P2 | planned | AI | [roadmap](roadmap.md) Phase 2 | audit 2026-12-24: had no item; needed before Clarence moves |
 | T-054 | Leave Jellyfin's extracted subtitle fonts (`apps/jellyfin/data/data/attachments`) out of backups | fix | P3 | todo | AI | [T-042 plan](phases/T-042-backup-plan.md) | seen on brook 2026-12-25: most of the 21 MB, and it grows with the library; Jellyfin 10.11.11 extracts them again when they're missing (read in its source); goes in `stays` in `core/module.toml` |
+| T-055 | Docker waits for the network's DNS servers at boot (`setup.sh docker-dns`) | fix | P1 | review | Both | [install 02](install/02-host.md) | brook, 2026-12-23: after a reboot every container had only `127.0.0.1` as DNS server, so Seerr was unhealthy and the indexers were paused; step installed on brook the same day; left: check it after brook's next reboot |
+| T-056 | `test_one_changed_byte_anywhere_is_found` fails now and then: accept a changed byte that unpacks to the same contents | fix | P3 | todo | AI | T-042 | seen 2026-12-27, also on `main`; the check itself is right: of 17,981 changed bytes, 121 went unnoticed and all of those unpacked to identical contents; compare the contents in the test instead |
 | T-018 | GitHub Actions off Node 20 (checkout, setup-python, setup-node) | build | P3 | planned | AI | | small follow-up, any time |
 
 ## Inbox / ideas
