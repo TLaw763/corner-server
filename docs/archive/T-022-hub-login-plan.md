@@ -1,6 +1,6 @@
 # Slice plan: T-022 hub login with Jellyfin, sessions, database
 
-> Approved 2026-12-19, owner: "build the login". Phase 1 slice 3 ([Phase 1 plan](01-core-media-plan.md)). See **As built** at the end for what differs.
+> Approved 2026-12-19, owner: "build the login". Phase 1 slice 3 ([Phase 1 plan](../phases/01-core-media-plan.md)). See **As built** at the end for what differs.
 
 - **Tracker item / phase:** T-022 · Phase 1
 - **Decisions it depends on:** D-001 (Next.js + `node:sqlite`), D-003 (data in `/srv/corner`), D-010 (keep Clarence's API paths and DB tables), T-017 (the hub sees only its own folder). All Accepted.
