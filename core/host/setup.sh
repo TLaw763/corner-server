@@ -4,7 +4,7 @@
 #   sudo ./core/host/setup.sh                 # all steps
 #   sudo ./core/host/setup.sh firewall docker  # only the named steps
 #
-# Steps (in order): packages, system, firewall, docker, tailscale.
+# Steps (in order): packages, system, firewall, docker, docker-dns, tailscale.
 # Optional, by name only: samba (share the media folder on the LAN, T-021).
 # Every step is safe to run again. Nothing here is tied to one household or
 # network: the firewall allows the private address ranges, so a machine can be
@@ -14,7 +14,7 @@
 # briefly drops the network.
 set -euo pipefail
 
-ALL_STEPS=(packages system firewall docker tailscale)
+ALL_STEPS=(packages system firewall docker docker-dns tailscale)
 LAN_CIDRS="${LAN_CIDRS:-10.0.0.0/8 172.16.0.0/12 192.168.0.0/16}"
 CORNER_DATA="${CORNER_DATA:-/srv/corner}"
 CORNER_MEDIA="${CORNER_MEDIA:-/srv/media}"
@@ -143,6 +143,22 @@ EOF
   fi
   docker --version
   docker compose version
+}
+
+step_docker-dns() {
+  say "docker: wait for the network's DNS servers at boot"
+  # A container keeps the DNS servers known when it started. On Wi-Fi, DHCP can
+  # deliver them after Docker is up, leaving every container without DNS.
+  install -D -m 0755 "$HOST_DIR/wait-for-dns.sh" /usr/local/lib/corner/wait-for-dns.sh
+  install -d -m 0755 /etc/systemd/system/docker.service.d
+  cat > /etc/systemd/system/docker.service.d/corner-wait-for-dns.conf <<'EOF'
+# corner-server: containers copy the host's DNS servers when they start
+[Service]
+ExecStartPre=-/usr/local/lib/corner/wait-for-dns.sh
+EOF
+  systemctl daemon-reload
+  systemctl show docker -p ExecStartPre | grep -q wait-for-dns.sh || die "docker.service didn't pick up the wait"
+  echo "OK: Docker waits for DNS from the next boot on (Docker not restarted)"
 }
 
 step_tailscale() {

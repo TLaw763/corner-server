@@ -18,10 +18,14 @@ tar -cf - core hardware | ssh brook 'rm -rf corner-server && mkdir corner-server
 ```bash
 ssh -t brook sudo corner-server/core/host/setup.sh
 ```
-Runs `packages system firewall docker tailscale` in order; each is safe to repeat. Run one
+Runs `packages system firewall docker docker-dns tailscale` in order; each is safe to repeat. Run one
 step again with e.g. `ssh -t brook sudo corner-server/core/host/setup.sh docker`.
-Success ends with `==> done: packages system firewall docker tailscale`. Log:
+Success ends with `==> done: packages system firewall docker docker-dns tailscale`. Log:
 `/var/log/corner/host-setup.log`. Then log out and back in (docker group).
+
+`docker-dns` makes Docker wait at boot (up to 3 minutes) until the network has given the host a DNS
+server; without it, containers can start with no working DNS after a reboot. Check after a reboot:
+`ssh brook docker exec corner-seerr-1 grep ExtServers /etc/resolv.conf` shows the router, not `127.0.0.1`.
 
 Checks (no sudo):
 ```bash
