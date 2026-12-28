@@ -45,15 +45,8 @@
       "WebFetch(domain:raw.githubusercontent.com)"
     ],
     "ask": [
-      "Bash(gh pr merge:*)",
       "Bash(gh release:*)",
       "Bash(git tag:*)",
-      "Bash(git push origin main:*)",
-      "Bash(git push --force-with-lease:*)",
-      "Bash(git branch -D:*)",
-      "Bash(rm:*)",
-      "Bash(npm install:*)",
-      "Bash(pnpm add:*)",
       "Bash(pip install:*)",
       "Bash(brew install:*)",
       "Bash(vercel deploy:*)"
