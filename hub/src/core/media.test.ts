@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   cardFromJellyfin, details, explain, isAnime, kindsOn, librariesOn, library, MediaError, mediaEnv, posterUrl, search, SEARCH_LIMIT, type MediaEnv,
 } from "./media";
@@ -252,16 +252,27 @@ describe("shows Sonarr has no TMDB id for (T-058)", () => {
     expect(asked(calls).map((c) => c.url.searchParams.get("query"))).toEqual(["tvdb:80975", "tvdb:459436"]);
     expect(asked(calls)[0].headers["x-api-key"]).toBe("ek");
   });
-  it("search: works when Seerr doesn't answer, and asks again next time", async () => {
+  it("search: works when Seerr doesn't answer, and asks again after half a minute, not at once", async () => {
     let down = true;
-    const { env } = fakeEnv({ ...routes, "seerr/api/v1/search": (url) => (down ? new Response(null, { status: 500 }) : seerrSearch(url)) }, keys);
+    const { env, calls } = fakeEnv({ ...routes, "seerr/api/v1/search": (url) => (down ? new Response(null, { status: 500 }) : seerrSearch(url)) }, keys);
     expect((await search(env, "u", "anime", "x")).map((c) => c.noId)).toEqual(["unasked", "unasked"]);
     down = false;
-    expect((await search(env, "u", "anime", "x")).map((c) => c.noId)).toEqual([undefined, "none"]);
+    expect((await search(env, "u", "anime", "x")).map((c) => c.noId)).toEqual(["unasked", "unasked"]);
+    expect(asked(calls)).toHaveLength(2);
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31_000);
+    try {
+      expect((await search(env, "u", "anime", "x")).map((c) => c.noId)).toEqual([undefined, "none"]);
+    } finally {
+      now.mockRestore();
+    }
   });
-  it("search: an id another result already has doesn't make a second card", async () => {
+  it("search: one Seerr doesn't know that Sonarr has already says that", async () => {
+    const { env } = fakeEnv({ ...routes, "sonarr/api/v3/series/lookup": () => Response.json([{ ...digimon, id: 12 }]) }, keys);
+    expect((await search(env, "u", "anime", "x")).map((c) => c.noId)).toEqual(["added"]);
+  });
+  it("search: two TheTVDB entries for one TMDB show are both listed, with keys of their own", async () => {
     const { env } = fakeEnv({ ...routes, "sonarr/api/v3/series/lookup": () => Response.json([reborn, { title: "REBORN!", tmdbId: 45857, genres: ["Anime"] }]) }, keys);
-    expect((await search(env, "u", "anime", "x")).map((c) => [c.key, c.title])).toEqual([["tv:45857", "REBORN!"]]);
+    expect((await search(env, "u", "anime", "x")).map((c) => [c.key, c.detailUrl])).toEqual([["tv:tvdb:80975", "/details/tv/45857"], ["tv:45857", "/details/tv/45857"]]);
   });
   it("details: by TMDB id, through the TheTVDB id Seerr gives", async () => {
     const { env, calls } = fakeEnv({
@@ -273,9 +284,12 @@ describe("shows Sonarr has no TMDB id for (T-058)", () => {
     expect(await details(env, "u", "tv", 45857)).toMatchObject({ key: "tv:45857", tmdbId: 45857, title: reborn.title, seasons: 1, anime: true, jellyfinId: JF });
     expect(calls.filter((c) => c.url.host === "sonarr").map((c) => c.url.searchParams.get("term"))).toEqual(["tmdb:45857", "tvdb:80975"]);
   });
-  it("details: an id Seerr doesn't know (it answers 500) is null; Seerr down is an error", async () => {
+  it("details: null when TMDB has no TheTVDB id for it, or without a Seerr key; Seerr failing is an error, not a 404", async () => {
     const none = { ...routes, "sonarr/api/v3/series/lookup": () => Response.json([]) };
-    expect(await details(fakeEnv({ ...none, "seerr/api/v1/tv/5": () => new Response(null, { status: 500 }) }, keys).env, "u", "tv", 5)).toBeNull();
+    expect(await details(fakeEnv({ ...none, "seerr/api/v1/tv/5": () => Response.json({ externalIds: {} }) }, keys).env, "u", "tv", 5)).toBeNull();
+    expect(await details(fakeEnv(none).env, "u", "tv", 5)).toBeNull();
+    await expect(details(fakeEnv({ ...none, "seerr/api/v1/tv/5": () => new Response(null, { status: 500 }) }, keys).env, "u", "tv", 5))
+      .rejects.toMatchObject({ code: "bad_response", service: "Seerr" });
     await expect(details(fakeEnv(none, keys).env, "u", "tv", 5)).rejects.toMatchObject({ code: "unreachable", service: "Seerr" });
   });
 });

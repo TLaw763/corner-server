@@ -22,7 +22,8 @@ function fake(put: (body: Record<string, unknown>) => Response = () => Response.
       return url.host === "seerr" ? put(body) : Response.json({});
     }
     if (url.host === "seerr") {
-      return url.pathname === "/api/v1/tv/45857" ? Response.json({ externalIds: { tvdbId: 80975 } }) : new Response(null, { status: 500 });
+      if (url.pathname === "/api/v1/tv/500") return new Response(null, { status: 500 });
+      return Response.json({ externalIds: { tvdbId: url.pathname === "/api/v1/tv/45857" ? 80975 : 1 } });
     }
     return Response.json(url.pathname.endsWith("qualityprofile") ? PROFILES : series);
   }) as typeof fetch;
@@ -77,6 +78,8 @@ describe("a show's audio", () => {
     const { env } = fake(undefined, [...SERIES, { id: 5, tvdbId: 80975, tmdbId: 0, qualityProfileId: 8, path: "/data/media/anime/Reborn" }]);
     expect(await showAudio(env, 45857, S)).toEqual({ seriesId: 5, audio: "japanese", anime: true });
     expect(await showAudio(env, 999, S)).toBeNull();
+    // Seerr failing: can't tell, so not "Sonarr doesn't have it".
+    await expect(showAudio(env, 500, S)).rejects.toMatchObject({ service: "Seerr" });
   });
   it("a missing profile is an error, not another audio", async () => {
     await expect(profileFor(fake().env, "any", { ...S, anyProfile: "Gone" })).rejects.toMatchObject({ code: "bad_response" });

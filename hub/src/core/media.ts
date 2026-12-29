@@ -38,8 +38,8 @@ export interface MediaCard {
   inLibrary: boolean;
   /** /details/<type>/<tmdbId>, when there is a TMDB id. */
   detailUrl: string | null;
-  /** A show without a TMDB id: Seerr has none for it either, or couldn't be asked (T-058). */
-  noId?: "none" | "unasked";
+  /** A show without a TMDB id (T-058): Sonarr has it already, Seerr has no id for it either, or Seerr couldn't be asked. */
+  noId?: "added" | "none" | "unasked";
 }
 
 export interface MediaDetails extends MediaCard {
@@ -238,6 +238,8 @@ export async function libraryIndex(env: MediaEnv, userId: string, kind: MediaKin
 
 interface ArrImage { coverType?: unknown; remoteUrl?: unknown }
 interface ArrItem {
+  /** Only when Sonarr or Radarr has it already. */
+  id?: unknown;
   title?: unknown;
   year?: unknown;
   tmdbId?: unknown;
@@ -313,6 +315,8 @@ export function cardFromArr(item: ArrItem, kind: MediaKind, index: LibraryIndex)
 /** An id Seerr found holds for a day; "none" is asked again after an hour, as TMDB gets edited. */
 const ID_FOUND_MS = 24 * 3600_000;
 const ID_NONE_MS = 3600_000;
+/** After a failure, so a slow Seerr doesn't hold up every page. */
+const ID_FAILED_MS = 30_000;
 const ID_CACHE_MAX = 2000;
 /** Shorter than other calls: a page can do without these ids. */
 const ID_TIMEOUT_MS = 4_000;
@@ -321,7 +325,7 @@ interface KnownId { until: number; id: Promise<number | null> }
 /** Per fetch, so tests don't share answers; the running hub has one. */
 const knownIds = new WeakMap<Fetch, Map<string, KnownId>>();
 
-/** One question to Seerr per id, also while it's still being answered. A failure isn't kept. */
+/** One question to Seerr per id, also while it's still being answered. */
 function rememberId(env: MediaEnv, key: string, ask: () => Promise<number | null>): Promise<number | null> {
   let known = knownIds.get(env.fetchImpl);
   if (!known) knownIds.set(env.fetchImpl, (known = new Map()));
@@ -333,15 +337,15 @@ function rememberId(env: MediaEnv, key: string, ask: () => Promise<number | null
   known.set(key, entry);
   entry.id.then(
     (id) => { entry.until = Date.now() + (id === null ? ID_NONE_MS : ID_FOUND_MS); },
-    () => { if (known.get(key) === entry) known.delete(key); },
+    () => { entry.until = Date.now() + ID_FAILED_MS; },
   );
   return entry.id;
 }
 
-function askSeerr(env: MediaEnv, path: string): Promise<unknown> {
+function askSeerr(env: MediaEnv, path: string, missingIsNull = false): Promise<unknown> {
   if (!env.seerr.key) throw new MediaError("no_key", "Seerr");
   const timeoutMs = Math.min(env.timeoutMs ?? ID_TIMEOUT_MS, ID_TIMEOUT_MS);
-  return getJson({ ...env, timeoutMs }, "Seerr", `${env.seerr.base}/api/v1${path}`, { "x-api-key": env.seerr.key });
+  return getJson({ ...env, timeoutMs }, "Seerr", `${env.seerr.base}/api/v1${path}`, { "x-api-key": env.seerr.key }, missingIsNull);
 }
 
 /** A show's TMDB id by its TheTVDB id, from Seerr; null when TMDB has no such show. Throws MediaError. */
@@ -353,17 +357,17 @@ export function tmdbIdOfShow(env: MediaEnv, tvdbId: number): Promise<number | nu
   });
 }
 
-/** The other way round. Null too when Seerr has no key or refuses: it answers 500 for an id TMDB doesn't have. */
+/**
+ * The other way round; null too without a Seerr key (no downloads module).
+ * Seerr answers the same 500 for an id TMDB doesn't have and for TMDB being
+ * down, so that is an error: a real show must not read as "doesn't exist".
+ */
 export async function tvdbIdOfShow(env: MediaEnv, tmdbId: number): Promise<number | null> {
-  try {
-    return await rememberId(env, `tmdb:${tmdbId}`, async () => {
-      const show = (await askSeerr(env, `/tv/${tmdbId}`)) as { externalIds?: { tvdbId?: unknown } } | null;
-      return toInt(show?.externalIds?.tvdbId);
-    });
-  } catch (err) {
-    if (err instanceof MediaError && err.code !== "unreachable") return null;
-    throw err;
-  }
+  if (!env.seerr.key) return null;
+  return rememberId(env, `tmdb:${tmdbId}`, async () => {
+    const show = (await askSeerr(env, `/tv/${tmdbId}`, true)) as { externalIds?: { tvdbId?: unknown } } | null;
+    return toInt(show?.externalIds?.tvdbId);
+  });
 }
 
 /** Shows as Sonarr gives them (its 0 means "no TMDB id"), with the ids Seerr can add. The rest stay as they are. */
@@ -379,14 +383,15 @@ export function fillTmdbIds<T extends { tmdbId?: unknown; tvdbId?: unknown }>(en
 /** A search result without a TMDB id: with the one Seerr finds, or why there is none. */
 async function completeCard(env: MediaEnv, item: ArrItem, card: MediaCard, kind: MediaKind, index: LibraryIndex): Promise<MediaCard> {
   if (card.type !== "tv" || card.tmdbId) return card;
+  const without = (why: "none" | "unasked"): MediaCard => ({ ...card, noId: toInt(item.id) ? "added" : why });
   const tvdbId = toInt(item.tvdbId);
-  if (!tvdbId) return { ...card, noId: "none" };
+  if (!tvdbId) return without("none");
   try {
     const tmdbId = await tmdbIdOfShow(env, tvdbId);
-    return (tmdbId && cardFromArr({ ...item, tmdbId }, kind, index)) || { ...card, noId: "none" };
+    return (tmdbId && cardFromArr({ ...item, tmdbId }, kind, index)) || without("none");
   } catch (err) {
     if (!(err instanceof MediaError)) throw err;
-    return { ...card, noId: "unasked" };
+    return without("unasked");
   }
 }
 
@@ -414,8 +419,14 @@ export async function search(env: MediaEnv, userId: string, kind: MediaKind, ter
     if (picked.length >= SEARCH_LIMIT) break;
   }
   const cards = await Promise.all(picked.map(({ item, card }) => completeCard(env, item, card, kind, index)));
-  // An id Seerr found may be one another result already has: keep that one.
-  return cards.filter((c, i) => c.key === picked[i].card.key || (!seen.has(c.key) && seen.add(c.key)));
+  // TheTVDB can have two entries where TMDB has one show: list both, each under its own key.
+  return cards.map((card, i) => {
+    const before = picked[i].card.key;
+    if (card.key === before) return card;
+    if (seen.has(card.key)) return { ...card, key: before };
+    seen.add(card.key);
+    return card;
+  });
 }
 
 /** A show Sonarr can't find by its TMDB id, found by the TheTVDB id Seerr gives for it (T-058). */

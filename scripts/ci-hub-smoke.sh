@@ -420,7 +420,7 @@ rdet=$(body /details/tv/45857)
 check "details: opens by TMDB id, with Seerr's seasons and the audio choice" bash -c 'grep -q "Katekyo Hitman Reborn!" <<<"$1" && grep -q "name=\"season\" checked=\"\" value=\"2\"" <<<"$1" && grep -q "data-testid=\"audio-choice\"" <<<"$1"' _ "$rdet"
 check "… and can be asked for" bash -c '[[ $1 == "303 "*"/details/tv/45857?req=requested" ]]' _ "$(ask "$jar" -d type=tv -d id=45857 -d season=1 --data-urlencode 'back=/details/tv/45857')"
 check "… then search says Requested" grep -q 'data-status="requested"' <<<"$(card "$(body '/?m=anime&q=reborn')" tv:45857)"
-check "an id nobody knows is still a 404" test "$(status /details/tv/999999)" = 404
+check "an id Seerr has never heard of is a 404" test "$(status /details/tv/999999)" = 404
 seerr=no start "$tmp/audio/hub/hub.json"
 check "no Seerr key: Reborn is listed, without a link or a reason" bash -c 'grep -q "Katekyo" <<<"$1" && ! grep -q "<a \|no-request" <<<"$1"' _ "$(card "$(body '/?m=anime&q=reborn')" tv:tvdb:80975)"
 

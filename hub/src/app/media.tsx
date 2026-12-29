@@ -95,6 +95,7 @@ export function RequestForm({ type, tmdbId, back, label = "Request", children }:
 
 /** Why a show has no Request button (T-058). */
 const NO_REQUEST = {
+  added: "Already added in Sonarr.",
   none: "Can't be requested: Seerr doesn't know this one. An admin can add it in Sonarr.",
   unasked: "Can't be requested right now: Seerr didn't answer. Try again later.",
 };
