@@ -15,10 +15,10 @@
 
 ## In flight
 - **T-042 backups** (`corner backup` / `restore`): on brook since 2026-12-25, nightly backups made on 2026-12-26 and 2026-12-27. No restore tried on brook yet ([note](docs/tasks/T-042.md)).
-- **T-046 sign-in for the download apps**, optional, set in the hub's admin page (D-034): merged `5079198` (PR [#35](https://github.com/TLaw763/corner-server/pull/35)); in no release yet, so not on brook ([note](docs/tasks/T-046.md)).
-- **T-058 shows without a TMDB id** open and can be requested: merged `d4839f0` (PR [#39](https://github.com/TLaw763/corner-server/pull/39)); in no release yet, so not on brook.
+- **T-046 sign-in for the download apps**, optional, set in the hub's admin page (D-034): merged `5079198` (PR [#35](https://github.com/TLaw763/corner-server/pull/35)): on brook since 2026-12-29, off ([note](docs/tasks/T-046.md)).
+- **T-058 shows without a TMDB id** open and can be requested (PR [#39](https://github.com/TLaw763/corner-server/pull/39)); **T-059 stuck downloads** have their own list (PR [#40](https://github.com/TLaw763/corner-server/pull/40)). Both on brook since 2026-12-29.
 - **T-055 Docker waits for DNS at boot:** installed on brook, not through a reboot yet ([note](docs/tasks/T-055.md)).
-- brook runs rc.11 (T-042 backups, T-040 requests still looking).
+- brook runs rc.12 (T-046, T-058, T-059). `corner up` there ends with a problem until EZTV, which Prowlarr dropped, is out of `site.toml` (T-060).
 
 ## Next up ([tracker](docs/tracker.md))
 1. T-037 · First downloads show in Jellyfin: slice plan, then the code fix ([note](docs/tasks/T-037.md))
@@ -28,7 +28,8 @@
 T-027 (update, rollback and the Update button) waits for the test restore (T-042) and T-048.
 
 ## Waiting on the owner
-- T-046: the go for a release and brook (after the test restore), then the checklist in PR #35
+- On brook: the checklists in PR #39 and #40, and #35's (sign-in) when wanted
+- brook: the go to take EZTV out of `cloudflare_indexers` and run `corner up` again
 - brook: when to do the test restore (services stop briefly)
 - On brook: #29's Home checklist (T-035), the anime audio choice (T-039, T-026)
 - T-055: after brook's next reboot, check that the containers have DNS ([install 02](docs/install/02-host.md))
