@@ -102,7 +102,16 @@ SONARR_QUEUE = [{"id": 11, "series": {"title": "Pluribus", "tmdbId": 225171},
                 {"id": 12, "series": {"title": "Severance", "tmdbId": 95396},
                  "episode": {"seasonNumber": 2, "episodeNumber": 4, "title": "Woe's Hollow"},
                  "size": 1000, "sizeleft": 0, "status": "completed", "trackedDownloadState": "importPending", "trackedDownloadStatus": "warning",
-                 "statusMessages": [{"title": "x.mkv", "messages": ["Episode 1x04 was not found in the grabbed release"]}]}]
+                 "statusMessages": [{"title": "x.mkv", "messages": ["Episode 1x04 was not found in the grabbed release"]}]},
+                # As brook had them (T-059): a copy Sonarr didn't need, and a torrent nobody shares.
+                {"id": 13, "series": {"title": "Severance", "tmdbId": 95396},
+                 "episode": {"seasonNumber": 2, "episodeNumber": 5, "title": "Trojan's Horse"},
+                 "size": 1000, "sizeleft": 0, "status": "completed", "trackedDownloadState": "importPending", "trackedDownloadStatus": "warning",
+                 "statusMessages": [{"title": "y.mkv", "messages": ["Not an upgrade for existing episode file(s). Existing quality: WEBDL-1080p. New Quality HDTV-1080p."]}]},
+                {"id": 14, "series": {"title": "Pluribus", "tmdbId": 225171},
+                 "episode": {"seasonNumber": 1, "episodeNumber": 6, "title": "HDP"},
+                 "size": 1000, "sizeleft": 990, "status": "warning", "trackedDownloadState": "downloading", "trackedDownloadStatus": "ok",
+                 "errorMessage": "The download is stalled with no connections"}]
 SONARR_HISTORY = [{"id": 21, "series": {"title": "Severance", "tmdbId": 95396},
                    "episode": {"seasonNumber": 1, "episodeNumber": 1, "title": "Good News About Hell"},
                    "date": "2026-12-19T18:00:00Z", "eventType": "downloadFolderImported"}]

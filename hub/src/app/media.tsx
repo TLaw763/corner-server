@@ -211,40 +211,62 @@ const when = (iso: string | null) => {
   return d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 };
 
-/** Why a download is stuck, and for an admin where to sort it out (T-040). */
-function Trouble({ d, pages }: { d: Download; pages: QueuePages | null }) {
-  if (!d.why) return null;
-  const app = d.type === "tv" ? "Sonarr" : "Radarr";
-  const href = pages?.[d.type];
+/** One download on its way: title, bar and how far it is. */
+function DownloadRow({ d }: { d: Download }) {
   return (
-    <span className="download-why" data-testid="download-why">
-      {`${app} says: ${d.why} `}
-      {href ? <a href={href} data-testid="download-fix">{`Sort it out in ${app}`}</a> : "An admin can sort it out."}
+    <li className={`download download-${d.state}`} data-state={d.state}>
+      <DownloadTitle d={d} />
+      <span className="bar" role="progressbar" aria-valuenow={d.percent} aria-valuemin={0} aria-valuemax={100} aria-label={`${d.title}: ${d.percent}%`}>
+        <span style={{ width: `${d.percent}%` }} />
+      </span>
+      <span className="muted download-state">{`${d.label} · ${d.percent}%${d.left ? ` · ${d.left}` : ""}`}</span>
+    </li>
+  );
+}
+
+function DownloadTitle({ d }: { d: Download }) {
+  return (
+    <span className="download-title">
+      {d.tmdbId ? <a href={`/details/${d.type}/${d.tmdbId}`}>{d.title}</a> : d.title}
+      {d.detail && <span className="muted">{` · ${d.detail}`}</span>}
     </span>
   );
 }
 
+/** What is stuck, or finished but not taken in: why, and for an admin where to sort it out (T-040, T-059). */
+export async function StuckList({ load, pages }: { load: () => Promise<Activity>; pages: QueuePages | null }) {
+  const a = await load();
+  // An app that couldn't be asked is named under Downloading; don't claim all is well here.
+  if (!a.stuck.length) return <p className="muted" data-testid="stuck-empty">{a.problems.length ? "Can't tell right now." : "Nothing needs a look."}</p>;
+  return (
+    <ul className="downloads" data-testid="stuck">
+      {a.stuck.map((d) => {
+        const app = d.type === "tv" ? "Sonarr" : "Radarr";
+        const href = pages?.[d.type];
+        return (
+          <li key={d.key} className="download download-attention" data-state={d.state}>
+            <DownloadTitle d={d} />
+            <span className="muted download-state">{d.finished ? "Downloaded, not added to the library" : `${d.percent}% downloaded`}</span>
+            <span className="download-why" data-testid="download-why">
+              {`${d.reason ?? `${app} says: ${d.why}`} `}
+              {href ? <a href={href} data-testid="download-fix">{`Sort it out in ${app}`}</a> : "An admin can sort it out."}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** What Sonarr and Radarr are downloading now (T-025). */
-export async function DownloadsList({ load, pages }: { load: () => Promise<Activity>; pages: QueuePages | null }) {
+export async function DownloadsList({ load }: { load: () => Promise<Activity> }) {
   const a = await load();
   return (
     <>
       {a.problems.map((p) => <p key={p} className="notice" data-testid="media-error">{p}</p>)}
       {a.downloading.length ? (
         <ul className="downloads" data-testid="downloads">
-          {a.downloading.map((d) => (
-            <li key={d.key} className={`download download-${d.state}`} data-state={d.state}>
-              <span className="download-title">
-                {d.tmdbId ? <a href={`/details/${d.type}/${d.tmdbId}`}>{d.title}</a> : d.title}
-                {d.detail && <span className="muted">{` · ${d.detail}`}</span>}
-              </span>
-              <span className="bar" role="progressbar" aria-valuenow={d.percent} aria-valuemin={0} aria-valuemax={100} aria-label={`${d.title}: ${d.percent}%`}>
-                <span style={{ width: `${d.percent}%` }} />
-              </span>
-              <span className="muted download-state">{`${d.label} · ${d.percent}%${d.left ? ` · ${d.left}` : ""}`}</span>
-              <Trouble d={d} pages={pages} />
-            </li>
-          ))}
+          {a.downloading.map((d) => <DownloadRow key={d.key} d={d} />)}
         </ul>
       ) : (
         !a.problems.length && <p className="muted" data-testid="downloads-empty">Nothing downloading right now.</p>
@@ -357,34 +379,32 @@ export async function homeRow(load: () => Promise<HomeData>, list: HomeList, web
   );
 }
 
-/** Home: the first few downloads and a link to the Downloads view; null when nothing downloads and nothing is wrong. */
-export async function downloadsNow(load: () => Promise<Activity>, pages: QueuePages | null): Promise<React.ReactNode | null> {
+/** Home: the first few downloads and a link to the Downloads view; null when nothing downloads and nothing is wrong. Stuck ones are only counted (T-059). */
+export async function downloadsNow(load: () => Promise<Activity>): Promise<React.ReactNode | null> {
   const a = await load();
   const problems = a.problems.map((p) => <p key={p} className="notice" data-testid="media-error">{p}</p>);
-  if (!a.downloading.length) return problems.length ? <>{problems}</> : null;
+  const stuck = a.stuck.length ? `${a.stuck.length} need${a.stuck.length === 1 ? "s" : ""} a look` : null;
+  if (!a.downloading.length) {
+    if (!stuck) return problems.length ? <>{problems}</> : null;
+    return (
+      <>
+        {problems}
+        <p className="muted" data-testid="home-stuck">{a.problems.length ? "" : "Nothing right now, but "}<a href="/?m=downloads">{stuck}</a>.</p>
+      </>
+    );
+  }
   const shown = a.downloading.slice(0, HOME_DOWNLOADS);
   return (
     <>
       {problems}
       <ul className="downloads" data-testid="home-downloads">
-        {shown.map((d) => (
-          <li key={d.key} className={`download download-${d.state}`} data-state={d.state}>
-            <span className="download-title">
-              {d.tmdbId ? <a href={`/details/${d.type}/${d.tmdbId}`}>{d.title}</a> : d.title}
-              {d.detail && <span className="muted">{` · ${d.detail}`}</span>}
-            </span>
-            <span className="bar" role="progressbar" aria-valuenow={d.percent} aria-valuemin={0} aria-valuemax={100} aria-label={`${d.title}: ${d.percent}%`}>
-              <span style={{ width: `${d.percent}%` }} />
-            </span>
-            <span className="muted download-state">{`${d.label} · ${d.percent}%${d.left ? ` · ${d.left}` : ""}`}</span>
-            <Trouble d={d} pages={pages} />
-          </li>
-        ))}
+        {shown.map((d) => <DownloadRow key={d.key} d={d} />)}
       </ul>
       <p className="home-more">
         <a href="/?m=downloads" data-testid="home-all-downloads">
           {a.downloading.length > shown.length ? `All downloads (${a.downloading.length})` : "All downloads"}
         </a>
+        {stuck && <span className="muted" data-testid="home-stuck">{` · ${stuck}`}</span>}
       </p>
     </>
   );
@@ -436,11 +456,12 @@ export function mediaViews({ pages = null, user, module, query, web, requests, k
   return {
     library: async (kind) => <LibraryGrid env={env} user={user} kind={kind} web={web} animeApart={animeApart} />,
     search: async (kind) => <SearchBox env={env} user={user} kind={kind} module={module} query={query} web={web} requests={requests} outcome={outcome} />,
-    downloads: async () => <DownloadsList load={load} pages={pages} />,
+    downloads: async () => <DownloadsList load={load} />,
+    stuck: async () => <StuckList load={load} pages={pages} />,
     looking: async () => <LookingList env={env} kinds={kinds} />,
     arrivals: async () => <ArrivalsList load={load} />,
     home: (list) => homeRow(loadHome, list, web),
-    downloadsNow: () => downloadsNow(load, pages),
+    downloadsNow: () => downloadsNow(load),
     yourRequests: async () => (requests ? yourRequests(env, user) : null),
   };
 }

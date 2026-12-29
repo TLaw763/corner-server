@@ -1,5 +1,5 @@
 // Downloads in the hub (T-025 C): what Sonarr and Radarr are downloading now,
-// what they haven't found yet (T-040), and what came into the library lately. The hub draws both and holds the
+// what is stuck (T-059), what they haven't found yet (T-040), and what came into the library lately. The hub draws both and holds the
 // keys (MediaViews). Requests themselves are on search cards and details pages.
 // On Home it adds what's downloading now and the person's own requests (T-035).
 import type { HubModule } from "@corner/hub";
@@ -15,6 +15,7 @@ const downloads: HubModule = {
   ),
   panels: [
     { id: "queue", title: "Downloading", wide: true, render: ({ media }) => media.downloads() },
+    { id: "stuck", title: "Needs a look", wide: true, render: ({ media }) => media.stuck() },
     { id: "looking", title: "Still looking", wide: true, render: ({ media }) => media.looking() },
     { id: "arrived", title: "Arrived lately", wide: true, render: ({ media }) => media.arrivals() },
   ],

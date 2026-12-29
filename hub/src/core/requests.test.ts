@@ -247,6 +247,46 @@ describe("downloads and arrivals", () => {
     expect(calls.filter((c) => c.path === "seerr/api/v1/search")).toHaveLength(2);   // once per show
   });
 
+  it("stuck ones are listed apart, in plain words, and don't count as progress (T-059)", async () => {
+    const at = (id: number, more: object) => ({ id, series: { title: "Bleach", tmdbId: 30984 }, episode: { seasonNumber: 17, episodeNumber: id }, size: 200, sizeleft: 0, ...more });
+    const importing = { status: "completed", trackedDownloadState: "importPending", trackedDownloadStatus: "warning" };
+    // Worded as on brook, 2026-12-29.
+    const have = "Not an upgrade for existing episode file(s). Existing quality: WEBDL-1080p. New Quality HDTV-1080p.";
+    const { env } = fakeEnv({
+      "GET sonarr/api/v3/queue": () => Response.json({ records: [
+        at(24, { sizeleft: 199, status: "warning", trackedDownloadStatus: "ok", errorMessage: "The download is stalled with no connections" }),
+        at(23, { ...importing, statusMessages: [{ messages: [have] }] }),
+        at(25, { ...importing, statusMessages: [{ messages: ["Not a quality revision upgrade for existing episode file(s)", have] }] }),
+        at(26, { ...importing, statusMessages: [{ messages: [have, "Sample"] }] }),
+        at(27, { sizeleft: 100, status: "downloading" })] }),
+      "GET sonarr/api/v3/history": emptyQueue,
+    });
+    const a = await activity(env, ["series"], explain);
+    expect(a.downloading.map((d) => d.detail)).toEqual(["S17E27"]);
+    const already = "Already in the library in the same or better quality, so this copy wasn't used.";
+    expect(a.stuck.map((d) => [d.detail, d.reason])).toEqual([["S17E23", already],
+      ["S17E24", "Nobody is sharing it right now. It carries on by itself if someone does."], ["S17E25", already], ["S17E26", null]]);
+    expect(a.stuck[3].why).toBe(`${have} Sample`);
+    expect([...await queuePercents(env, "series")]).toEqual([[30984, 50]]);
+    expect(a.stuck.map((d) => d.finished)).toEqual([true, false, true, true]);
+  });
+
+  it("tells finished from nearly there, and a moving one from a stuck one (T-059)", () => {
+    const entry = (more: object) => downloadFrom({ series: { title: "A" }, size: 1000, ...more }, "series");
+    expect(entry({ sizeleft: 4, status: "warning", errorMessage: "The download is stalled with no connections" }))
+      .toMatchObject({ state: "attention", finished: false, percent: 99 });
+    expect(entry({ sizeleft: 600, status: "downloading", trackedDownloadState: "downloading", trackedDownloadStatus: "warning" }))
+      .toMatchObject({ state: "downloading", percent: 40 });
+    expect(entry({ size: 0, status: "completed", trackedDownloadState: "importBlocked", trackedDownloadStatus: "warning" }))
+      .toMatchObject({ state: "attention", finished: true });
+    // Half a season pack: the reason that has only a title counts too.
+    const pack = entry({ sizeleft: 0, status: "completed", trackedDownloadStatus: "warning", statusMessages: [
+      { title: "One or more episodes expected in this release were not imported or missing from the release", messages: [] },
+      { title: "e01.mkv", messages: ["Not an upgrade for existing episode file(s)."] }] });
+    expect(pack).toMatchObject({ reason: null });
+    expect(pack?.why).toContain("One or more episodes expected");
+  });
+
   it("activity: both apps, newest first; one app failing is said, not fatal", async () => {
     const { env } = fakeEnv({
       "GET sonarr/api/v3/queue": () => Response.json({ records: [{ id: 1, series: { title: "A" }, size: 10, sizeleft: 9 }] }),
