@@ -63,6 +63,11 @@ SEVERANCE = {"title": "Severance", "year": 2022, "tmdbId": 95396, "network": "Ap
 PLURIBUS = {"title": "Pluribus", "year": 2025, "tmdbId": 225171, "network": "Apple TV", "seasons": [{"seasonNumber": 1}]}
 FRIEREN = {"title": "Frieren", "year": 2023, "tmdbId": 209867, "genres": ["Animation", "Anime"], "seasons": [{"seasonNumber": 1}]}
 VENDING = {"title": "Reborn as a Vending Machine, I Now Wander the Dungeon", "year": 2023, "tmdbId": 207564, "genres": ["Anime"], "seasons": [{"seasonNumber": 1}, {"seasonNumber": 2}]}
+# Shows Sonarr has no TMDB id for (T-058): Seerr knows the first by its TheTVDB id, not the second.
+REBORN = {"title": "Katekyo Hitman Reborn!", "year": 2006, "tvdbId": 80975, "tmdbId": 0, "genres": ["Animation", "Anime"],
+          "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}, {"seasonNumber": 2}]}
+DIGIMON = {"title": "Digimon Adventure 02", "year": 2000, "tvdbId": 459436, "tmdbId": 0, "genres": ["Animation", "Anime"], "seasons": [{"seasonNumber": 1}]}
+SEERR_TVDB = {80975: 45857}   # TheTVDB id -> TMDB id
 # Sonarr's own list and profiles (T-039): Frieren is there, on the English dub.
 PROFILES = [{"id": 4, "name": "HD-1080p"}, {"id": 7, "name": "Anime - English Dub"}, {"id": 8, "name": "Anime - Japanese"},
             {"id": 9, "name": "Anime - Dual Audio"}]
@@ -75,7 +80,7 @@ DUNE = {"title": "Dune", "year": 2021, "tmdbId": 438631, "studio": "Legendary Pi
 # Seerr and the queues (T-025). Media status: 2 pending, 3 processing, 4 partly, 5 available.
 SEERR_KEY = "fake-seerr-key"
 REQUESTS = []   # made through POST /api/v1/request, newest last (Home's "Your requests", T-035)
-TITLES = {95396: "Severance", 225171: "Pluribus", 438631: "Dune"}
+TITLES = {45857: "REBORN!", 95396: "Severance", 225171: "Pluribus", 438631: "Dune"}
 SEERR_USERS = [{"id": 1, "jellyfinUserId": "id-ci", "permissions": 2}]
 SEERR_MEDIA = {
     ("tv", 95396): {"status": 4, "seasons": [{"seasonNumber": 1, "status": 5}], "requests": []},
@@ -87,7 +92,8 @@ SEERR_TV_SEASONS = {95396: [{"seasonNumber": 0, "name": "Specials", "episodeCoun
                     225171: [{"seasonNumber": 1, "name": "Season 1", "episodeCount": 9}]}
 SEERR_TV_SEASONS[207564] = [{"seasonNumber": 1, "name": "Season 1", "episodeCount": 24}, {"seasonNumber": 2, "name": "Season 2", "episodeCount": 12}]
 SEERR_TV_SEASONS[209867] = [{"seasonNumber": 1, "name": "Season 1", "episodeCount": 28}]
-SEERR_ANIME = {207564, 209867}   # TMDB's anime keyword
+SEERR_TV_SEASONS[45857] = [{"seasonNumber": 1, "name": "Daily Life & Kokuyo Arc", "episodeCount": 33}, {"seasonNumber": 2, "name": "Varia Arc", "episodeCount": 32}]
+SEERR_ANIME = {45857, 207564, 209867}   # TMDB's anime keyword
 SEERR_MOVIES = {438631}
 SONARR_QUEUE = [{"id": 11, "series": {"title": "Pluribus", "tmdbId": 225171},
                  "episode": {"seasonNumber": 1, "episodeNumber": 3, "title": "Grenade"},
@@ -184,7 +190,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, [FRIEREN])
                 if term == "tmdb:207564":
                     return self.send(200, [VENDING])
-                return self.send(200, [s for s in (SEVERANCE, PLURIBUS, FRIEREN) if term and term in s["title"].lower()])
+                if term.startswith("tvdb:"):
+                    return self.send(200, [s for s in (REBORN, DIGIMON) if term == f"tvdb:{s['tvdbId']}"])
+                return self.send(200, [s for s in (SEVERANCE, PLURIBUS, FRIEREN, REBORN, DIGIMON) if term and term in s["title"].lower()])
             return self.send(404, {})
         if path.startswith("/api/v3/movie/"):
             if self.headers.get("X-Api-Key") != RADARR_KEY:
@@ -260,6 +268,11 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and path == "/api/v1/media":
             results = [{"tmdbId": k[1], "mediaType": k[0], "status": m["status"]} for k, m in SEERR_MEDIA.items()]
             return self.send(200, {"pageInfo": {"results": len(results)}, "results": results})
+        if method == "GET" and path == "/api/v1/search":
+            by, _, given = (parse_qs(urlparse(self.path).query).get("query") or [""])[0].partition(":")
+            tmdb = SEERR_TVDB.get(int(given)) if by == "tvdb" and given.isdigit() else None
+            results = [{"id": tmdb, "mediaType": "tv", "name": TITLES[tmdb]}] if tmdb else []
+            return self.send(200, {"page": 1, "totalPages": 1, "totalResults": len(results), "results": results})
         parts = path.split("/")
         if method == "GET" and len(parts) == 5 and parts[3] in ("tv", "movie") and parts[4].isdigit():
             kind, tmdb = parts[3], int(parts[4])
@@ -268,6 +281,7 @@ class Handler(BaseHTTPRequestHandler):
             out = {"id": tmdb, ("name" if kind == "tv" else "title"): TITLES.get(tmdb, f"Title {tmdb}")}
             if kind == "tv":
                 out["seasons"] = SEERR_TV_SEASONS[tmdb]
+                out["externalIds"] = {"tvdbId": next((tvdb for tvdb, t in SEERR_TVDB.items() if t == tmdb), None)}
                 out["keywords"] = [{"id": 210024, "name": "anime"}] if tmdb in SEERR_ANIME else []
             if (kind, tmdb) in SEERR_MEDIA:
                 out["mediaInfo"] = SEERR_MEDIA[(kind, tmdb)]

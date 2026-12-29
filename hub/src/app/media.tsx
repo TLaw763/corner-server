@@ -93,6 +93,12 @@ export function RequestForm({ type, tmdbId, back, label = "Request", children }:
   );
 }
 
+/** Why a show has no Request button (T-058). */
+const NO_REQUEST = {
+  none: "Can't be requested: Seerr doesn't know this one. An admin can add it in Sonarr.",
+  unasked: "Can't be requested right now: Seerr didn't answer. Try again later.",
+};
+
 function Card({ card, web, status, requests, back }: {
   card: MediaCard; web: string | null; status?: MediaStatus | null; requests?: boolean; back?: string;
 }) {
@@ -117,6 +123,7 @@ function Card({ card, web, status, requests, back }: {
       {canAsk && card.type === "tv" && card.detailUrl && (
         <a className="button request-link" href={card.detailUrl} data-testid="request-seasons">Request…</a>
       )}
+      {requests && !card.inLibrary && card.noId && <span className="muted" data-testid="no-request">{NO_REQUEST[card.noId]}</span>}
     </li>
   );
 }

@@ -410,6 +410,20 @@ check "an admin changes it: the profile only, no search" bash -c '[[ $1 == "303 
 check "… with replacements: Sonarr searches" bash -c '[[ $1 == *"req=audio-searching" ]] && [ "$2" = "[2]" ]' _ "$(audio "$jar" -d id=209867 -d audio=dub -d search=1)" "$(fake /test/searched)"
 check "… a show Sonarr doesn't have" bash -c '[[ $1 == *"req=audio-missing" ]]' _ "$(audio "$jar" -d id=207564 -d audio=dub)"
 
+echo "== shows Sonarr has no TMDB id for (T-058)"
+card() { sed 's|<li |\n<li |g; s|</ul>|\n|g' <<<"$1" | grep "data-key=\"$2\""; }   # card <page> <key>
+reborn=$(card "$(body '/?m=anime&q=reborn')" tv:45857)
+check "search: Reborn gets its id from Seerr: a link and Request…" bash -c 'grep -q "<a href=\"/details/tv/45857\">" <<<"$1" && grep -q "data-testid=\"request-seasons\"" <<<"$1"' _ "$reborn"
+digimon=$(card "$(body '/?m=anime&q=digimon')" tv:tvdb:459436)
+check "search: one Seerr doesn't know says so, without a button" bash -c 'grep -q "data-testid=\"no-request\">Can&#x27;t be requested: Seerr doesn&#x27;t know this one" <<<"$1" && ! grep -q "request-seasons\|<a " <<<"$1"' _ "$digimon"
+rdet=$(body /details/tv/45857)
+check "details: opens by TMDB id, with Seerr's seasons and the audio choice" bash -c 'grep -q "Katekyo Hitman Reborn!" <<<"$1" && grep -q "name=\"season\" checked=\"\" value=\"2\"" <<<"$1" && grep -q "data-testid=\"audio-choice\"" <<<"$1"' _ "$rdet"
+check "… and can be asked for" bash -c '[[ $1 == "303 "*"/details/tv/45857?req=requested" ]]' _ "$(ask "$jar" -d type=tv -d id=45857 -d season=1 --data-urlencode 'back=/details/tv/45857')"
+check "… then search says Requested" grep -q 'data-status="requested"' <<<"$(card "$(body '/?m=anime&q=reborn')" tv:45857)"
+check "an id nobody knows is still a 404" test "$(status /details/tv/999999)" = 404
+seerr=no start "$tmp/audio/hub/hub.json"
+check "no Seerr key: Reborn is listed, without a link or a reason" bash -c 'grep -q "Katekyo" <<<"$1" && ! grep -q "<a \|no-request" <<<"$1"' _ "$(card "$(body '/?m=anime&q=reborn')" tv:tvdb:80975)"
+
 echo "== Jellyfin's wizard not done"
 kill "$jf_pid"; wait "$jf_pid" 2>/dev/null || true
 FAKE_JF_WIZARD=0 PORT=$jf_port python3 -I scripts/fake-jellyfin.py &

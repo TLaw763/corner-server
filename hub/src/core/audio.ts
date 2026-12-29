@@ -5,7 +5,7 @@
  * found by name. Sonarr has one profile per show, so this is per show.
  */
 import { arrSend, arrGet, seerr } from "./requests";
-import { MediaError, type MediaEnv } from "./media";
+import { MediaError, tvdbIdOfShow, type MediaEnv } from "./media";
 import type { HubJson } from "./config";
 
 export type Audio = "japanese" | "dub" | "dual" | "any";
@@ -51,7 +51,7 @@ export function requestChoices(usual: Audio): Audio[] {
 const profileName = (audio: Audio, s: AudioSettings) => (audio === "any" ? s.anyProfile : ANIME_PROFILE[audio]);
 
 interface Profile { id?: unknown; name?: unknown }
-interface Series { id?: unknown; tmdbId?: unknown; qualityProfileId?: unknown; path?: unknown }
+interface Series { id?: unknown; tmdbId?: unknown; tvdbId?: unknown; qualityProfileId?: unknown; path?: unknown }
 
 async function profiles(env: MediaEnv): Promise<Map<string, number>> {
   const data = await arrGet(env, "series", "/api/v3/qualityprofile");
@@ -80,7 +80,14 @@ export interface ShowAudio {
 /** The audio a show in Sonarr is on; null when Sonarr doesn't have it. */
 export async function showAudio(env: MediaEnv, tmdbId: number, s: AudioSettings): Promise<ShowAudio | null> {
   const [all, byName] = await Promise.all([arrGet(env, "series", "/api/v3/series"), profiles(env)]);
-  const show = (Array.isArray(all) ? (all as Series[]) : []).find((x) => x.tmdbId === tmdbId);
+  const list = Array.isArray(all) ? (all as Series[]) : [];
+  let show = list.find((x) => x.tmdbId === tmdbId);
+  // Sonarr may have it without its TMDB id (T-058).
+  const noId = show ? [] : list.filter((x) => !x.tmdbId && x.tvdbId);
+  if (noId.length) {
+    const tvdbId = await tvdbIdOfShow(env, tmdbId);
+    show = noId.find((x) => x.tvdbId === tvdbId);
+  }
   if (!show || !Number.isInteger(show.id)) return null;
   const audio = (Object.keys(AUDIO_LABEL) as Audio[]).find((a) => byName.get(profileName(a, s)) === show.qualityProfileId) ?? null;
   const inFolder = typeof show.path === "string" && show.path.startsWith("/data/media/anime/");

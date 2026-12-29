@@ -38,6 +38,8 @@ export interface MediaCard {
   inLibrary: boolean;
   /** /details/<type>/<tmdbId>, when there is a TMDB id. */
   detailUrl: string | null;
+  /** A show without a TMDB id: Seerr has none for it either, or couldn't be asked (T-058). */
+  noId?: "none" | "unasked";
 }
 
 export interface MediaDetails extends MediaCard {
@@ -281,8 +283,9 @@ export function posterUrl(item: ArrItem): string | null {
 
 /**
  * Sonarr is keyed on TheTVDB and doesn't always know a show's TMDB id, so
- * shows are matched on either; such a show has no details page (those are by
- * TMDB id, as on Clarence) but can still be marked and played.
+ * shows are matched on either. Details pages and requests go by TMDB id:
+ * search() asks Seerr for a missing one (completeCard, T-058). A show
+ * without any can still be marked and played.
  */
 export function cardFromArr(item: ArrItem, kind: MediaKind, index: LibraryIndex): MediaCard | null {
   const type = TYPE_OF[kind];
@@ -305,6 +308,88 @@ export function cardFromArr(item: ArrItem, kind: MediaKind, index: LibraryIndex)
   };
 }
 
+// ---------- shows Sonarr has no TMDB id for (T-058) ----------
+
+/** An id Seerr found holds for a day; "none" is asked again after an hour, as TMDB gets edited. */
+const ID_FOUND_MS = 24 * 3600_000;
+const ID_NONE_MS = 3600_000;
+const ID_CACHE_MAX = 2000;
+/** Shorter than other calls: a page can do without these ids. */
+const ID_TIMEOUT_MS = 4_000;
+
+interface KnownId { until: number; id: Promise<number | null> }
+/** Per fetch, so tests don't share answers; the running hub has one. */
+const knownIds = new WeakMap<Fetch, Map<string, KnownId>>();
+
+/** One question to Seerr per id, also while it's still being answered. A failure isn't kept. */
+function rememberId(env: MediaEnv, key: string, ask: () => Promise<number | null>): Promise<number | null> {
+  let known = knownIds.get(env.fetchImpl);
+  if (!known) knownIds.set(env.fetchImpl, (known = new Map()));
+  const had = known.get(key);
+  if (had && had.until > Date.now()) return had.id;
+  known.delete(key);
+  if (known.size >= ID_CACHE_MAX) known.delete(known.keys().next().value!);
+  const entry: KnownId = { until: Infinity, id: ask() };
+  known.set(key, entry);
+  entry.id.then(
+    (id) => { entry.until = Date.now() + (id === null ? ID_NONE_MS : ID_FOUND_MS); },
+    () => { if (known.get(key) === entry) known.delete(key); },
+  );
+  return entry.id;
+}
+
+function askSeerr(env: MediaEnv, path: string): Promise<unknown> {
+  if (!env.seerr.key) throw new MediaError("no_key", "Seerr");
+  const timeoutMs = Math.min(env.timeoutMs ?? ID_TIMEOUT_MS, ID_TIMEOUT_MS);
+  return getJson({ ...env, timeoutMs }, "Seerr", `${env.seerr.base}/api/v1${path}`, { "x-api-key": env.seerr.key });
+}
+
+/** A show's TMDB id by its TheTVDB id, from Seerr; null when TMDB has no such show. Throws MediaError. */
+export function tmdbIdOfShow(env: MediaEnv, tvdbId: number): Promise<number | null> {
+  return rememberId(env, `tvdb:${tvdbId}`, async () => {
+    const results = ((await askSeerr(env, `/search?query=${encodeURIComponent(`tvdb:${tvdbId}`)}`)) as { results?: unknown } | null)?.results;
+    if (!Array.isArray(results)) throw new MediaError("bad_response", "Seerr");
+    return toInt(results.find((r) => r?.mediaType === "tv")?.id);
+  });
+}
+
+/** The other way round. Null too when Seerr has no key or refuses: it answers 500 for an id TMDB doesn't have. */
+export async function tvdbIdOfShow(env: MediaEnv, tmdbId: number): Promise<number | null> {
+  try {
+    return await rememberId(env, `tmdb:${tmdbId}`, async () => {
+      const show = (await askSeerr(env, `/tv/${tmdbId}`)) as { externalIds?: { tvdbId?: unknown } } | null;
+      return toInt(show?.externalIds?.tvdbId);
+    });
+  } catch (err) {
+    if (err instanceof MediaError && err.code !== "unreachable") return null;
+    throw err;
+  }
+}
+
+/** Shows as Sonarr gives them (its 0 means "no TMDB id"), with the ids Seerr can add. The rest stay as they are. */
+export function fillTmdbIds<T extends { tmdbId?: unknown; tvdbId?: unknown }>(env: MediaEnv, shows: T[]): Promise<T[]> {
+  return Promise.all(shows.map(async (show) => {
+    const tvdbId = toInt(show.tvdbId);
+    if (toInt(show.tmdbId) || !tvdbId) return show;
+    const tmdbId = await tmdbIdOfShow(env, tvdbId).catch(() => null);
+    return tmdbId ? { ...show, tmdbId } : show;
+  }));
+}
+
+/** A search result without a TMDB id: with the one Seerr finds, or why there is none. */
+async function completeCard(env: MediaEnv, item: ArrItem, card: MediaCard, kind: MediaKind, index: LibraryIndex): Promise<MediaCard> {
+  if (card.type !== "tv" || card.tmdbId) return card;
+  const tvdbId = toInt(item.tvdbId);
+  if (!tvdbId) return { ...card, noId: "none" };
+  try {
+    const tmdbId = await tmdbIdOfShow(env, tvdbId);
+    return (tmdbId && cardFromArr({ ...item, tmdbId }, kind, index)) || { ...card, noId: "none" };
+  } catch (err) {
+    if (!(err instanceof MediaError)) throw err;
+    return { ...card, noId: "unasked" };
+  }
+}
+
 function lookupPath(kind: MediaKind): string {
   return kind !== "movies" ? "/api/v3/series/lookup" : "/api/v3/movie/lookup";
 }
@@ -320,15 +405,26 @@ export async function search(env: MediaEnv, userId: string, kind: MediaKind, ter
   ]);
   const list = (Array.isArray(found) ? (found as ArrItem[]) : []).filter((i) => kind !== "anime" || isAnime(i));
   const seen = new Set<string>();
-  const cards: MediaCard[] = [];
+  const picked: { item: ArrItem; card: MediaCard }[] = [];
   for (const item of list) {
     const card = cardFromArr(item, kind, index);
     if (!card || seen.has(card.key)) continue;
     seen.add(card.key);
-    cards.push(card);
-    if (cards.length >= SEARCH_LIMIT) break;
+    picked.push({ item, card });
+    if (picked.length >= SEARCH_LIMIT) break;
   }
-  return cards;
+  const cards = await Promise.all(picked.map(({ item, card }) => completeCard(env, item, card, kind, index)));
+  // An id Seerr found may be one another result already has: keep that one.
+  return cards.filter((c, i) => c.key === picked[i].card.key || (!seen.has(c.key) && seen.add(c.key)));
+}
+
+/** A show Sonarr can't find by its TMDB id, found by the TheTVDB id Seerr gives for it (T-058). */
+async function showByTvdb(env: MediaEnv, tmdbId: number): Promise<ArrItem | null> {
+  const tvdbId = await tvdbIdOfShow(env, tmdbId);
+  if (!tvdbId) return null;
+  const found = await arr(env, "series", lookupPath("series"), { term: `tvdb:${tvdbId}` });
+  const show = Array.isArray(found) ? (found as ArrItem[]).find((i) => toInt(i?.tvdbId) === tvdbId) : null;
+  return show ? { ...show, tmdbId } : null;
 }
 
 /** Details by TMDB id: Sonarr's or Radarr's lookup, plus where it is in Jellyfin. Null if unknown. */
@@ -342,7 +438,8 @@ export async function details(env: MediaEnv, userId: string, type: MediaType, tm
     libraryIndex(env, userId, kind).catch((): LibraryIndex => new Map()),
   ]);
   // Sonarr answers a list; Radarr's tmdb lookup one movie.
-  const item = (Array.isArray(found) ? found.find((i: ArrItem) => toInt(i?.tmdbId) === tmdbId) : found) as ArrItem | null | undefined;
+  let item = (Array.isArray(found) ? found.find((i: ArrItem) => toInt(i?.tmdbId) === tmdbId) : found) as ArrItem | null | undefined;
+  if (!item && kind === "series") item = await showByTvdb(env, tmdbId);
   if (!item || typeof item !== "object" || toInt(item.tmdbId) !== tmdbId) return null;
   const card = cardFromArr(item, kind, index);
   if (!card) return null;

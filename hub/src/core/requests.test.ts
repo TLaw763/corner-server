@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { User } from "./auth";
 import { explain, MediaError, type MediaEnv } from "./media";
 import {
-  activity, arrivalFrom, downloadFrom, findSeerrUser, MEDIA_PAGE, myRequests, myRequestStatus, OUTCOMES, requestInfo, requestMedia,
+  activity, arrivalFrom, downloadFrom, findSeerrUser, MEDIA_PAGE, myRequests, myRequestStatus, OUTCOMES, queue, queuePercents, requestInfo, requestMedia,
   RequestRefused, seasonChoices, seasonsLabel, seerrUserId, statusFrom, statusIndex, timeLeft,
 } from "./requests";
 
@@ -232,6 +232,19 @@ describe("downloads and arrivals", () => {
     expect(downloadFrom({ movie: { title: "Dune" }, status: "failed", errorMessage: "Disk full" }, "movies")?.why).toBe("Disk full");
     expect(downloadFrom({ movie: { title: "Dune" }, status: "failed" }, "movies")?.why).toBe("The app doesn't say why.");
     expect(downloadFrom({ movie: { title: "Dune" }, status: "downloading" }, "movies")?.why).toBeNull();
+  });
+
+  it("a show Sonarr has no TMDB id for gets Seerr's, or none (T-058)", async () => {
+    const { env, calls } = fakeEnv({
+      "GET sonarr/api/v3/queue": () => Response.json({ records: [
+        { id: 1, series: { title: "Reborn", tvdbId: 80975, tmdbId: 0 }, size: 10, sizeleft: 5 },
+        { id: 2, series: { title: "Reborn", tvdbId: 80975, tmdbId: 0 }, size: 10, sizeleft: 10 },
+        { id: 3, series: { title: "Digimon", tvdbId: 459436, tmdbId: 0 }, size: 10, sizeleft: 10 }] }),
+      "GET seerr/api/v1/search": (c) => Response.json({ results: c.query.get("query") === "tvdb:80975" ? [{ id: 45857, mediaType: "tv" }] : [] }),
+    });
+    expect((await queue(env, "series")).map((d) => d.tmdbId)).toEqual([45857, 45857, null]);
+    expect([...await queuePercents(env, "series")]).toEqual([[45857, 25]]);
+    expect(calls.filter((c) => c.path === "seerr/api/v1/search")).toHaveLength(2);   // once per show
   });
 
   it("activity: both apps, newest first; one app failing is said, not fatal", async () => {
