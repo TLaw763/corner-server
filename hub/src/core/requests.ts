@@ -10,7 +10,7 @@
  * anyone else's waits for an admin (D-030).
  */
 import type { User } from "./auth";
-import { KIND_OF, MediaError, MEDIA_TIMEOUT_MS, type MediaEnv, type ArrKind, type MediaType } from "./media";
+import { fillTmdbIds, KIND_OF, MediaError, MEDIA_TIMEOUT_MS, type MediaEnv, type ArrKind, type MediaType } from "./media";
 
 // ---------- statuses ----------
 
@@ -439,7 +439,7 @@ interface ArrRecord {
   statusMessages?: unknown;
   errorMessage?: unknown;
   date?: unknown;
-  series?: { title?: unknown; tmdbId?: unknown };
+  series?: { title?: unknown; tmdbId?: unknown; tvdbId?: unknown };
   episode?: { seasonNumber?: unknown; episodeNumber?: unknown; title?: unknown };
   movie?: { title?: unknown; tmdbId?: unknown };
 }
@@ -526,7 +526,7 @@ export function downloadFrom(r: ArrRecord, kind: ArrKind): Download | null {
   return {
     key: `${type}:q:${typeof r.id === "number" ? r.id : title}`,
     type,
-    tmdbId: int(owner?.tmdbId),
+    tmdbId: int(owner?.tmdbId) || null,   // Sonarr's 0: it has none
     title,
     detail: kind === "series" ? episodeLine(r) : null,
     percent,
@@ -547,8 +547,16 @@ const HISTORY_PATH: Record<ArrKind, string> = {
   movies: "/api/v3/history?page=1&pageSize=12&sortKey=date&sortDirection=descending&eventType=3&includeMovie=true",
 };
 
+/** Queue or history entries, their shows with the TMDB ids Sonarr lacks (T-058). */
+async function entries(env: MediaEnv, kind: ArrKind, path: string): Promise<ArrRecord[]> {
+  const list = records(await arrGet(env, kind, path));
+  if (kind !== "series") return list;
+  const shows = await fillTmdbIds(env, list.map((r) => r.series ?? {}));
+  return list.map((r, i) => (r.series ? { ...r, series: shows[i] } : r));
+}
+
 export async function queue(env: MediaEnv, kind: ArrKind): Promise<Download[]> {
-  return records(await arrGet(env, kind, QUEUE_PATH[kind])).map((r) => downloadFrom(r, kind)).filter((d): d is Download => d !== null);
+  return (await entries(env, kind, QUEUE_PATH[kind])).map((r) => downloadFrom(r, kind)).filter((d): d is Download => d !== null);
 }
 
 /** Per TMDB id, how far along its downloads are (a show: the average of its episodes). */
@@ -573,7 +581,7 @@ export function arrivalFrom(r: ArrRecord, kind: ArrKind): Arrival | null {
   return {
     key: `${type}:h:${typeof r.id === "number" ? r.id : `${title}:${date}`}`,
     type,
-    tmdbId: int(owner?.tmdbId),
+    tmdbId: int(owner?.tmdbId) || null,   // Sonarr's 0: it has none
     title,
     detail: kind === "series" ? episodeLine(r) : null,
     date: date && !Number.isNaN(Date.parse(date)) ? date : null,
@@ -581,7 +589,7 @@ export function arrivalFrom(r: ArrRecord, kind: ArrKind): Arrival | null {
 }
 
 export async function arrivals(env: MediaEnv, kind: ArrKind): Promise<Arrival[]> {
-  return records(await arrGet(env, kind, HISTORY_PATH[kind])).map((r) => arrivalFrom(r, kind)).filter((a): a is Arrival => a !== null);
+  return (await entries(env, kind, HISTORY_PATH[kind])).map((r) => arrivalFrom(r, kind)).filter((a): a is Arrival => a !== null);
 }
 
 export interface Activity {

@@ -71,6 +71,15 @@ describe("what's still being looked for", () => {
     expect(await allLooking(idle, ["movies"], explain)).toEqual({ items: [], noSources: false, problems: [] });
   });
 
+  it("a show Sonarr has no TMDB id for gets Seerr's (T-058)", async () => {
+    const env = fakeEnv({
+      "sonarr/api/v3/wanted/missing": { records: [{ id: 1, seriesId: 7 }] }, "sonarr/api/v3/queue": { records: [] },
+      "sonarr/api/v3/series": [{ id: 7, title: "Reborn", tvdbId: 80975, tmdbId: 0 }], "sonarr/api/v3/health": [],
+      "seerr/api/v1/search": { results: [{ id: 45857, mediaType: "tv" }] },
+    });
+    expect((await allLooking(env, ["series"], explain)).items.map((i) => i.tmdbId)).toEqual([45857]);
+  });
+
   it("still lists when health can't be read; says so when the app can't be asked", async () => {
     const env = fakeEnv({ "radarr/api/v3/wanted/missing": { records: [{ id: 1, title: "Dune" }] }, "radarr/api/v3/queue": { records: [] } });
     const all = await allLooking(env, ["series", "movies"], explain);

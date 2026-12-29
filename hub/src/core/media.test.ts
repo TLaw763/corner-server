@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   cardFromJellyfin, details, explain, isAnime, kindsOn, librariesOn, library, MediaError, mediaEnv, posterUrl, search, SEARCH_LIMIT, type MediaEnv,
 } from "./media";
@@ -7,7 +7,7 @@ const JF = "0123456789abcdef0123456789abcdef";
 const JF2 = "fedcba9876543210fedcba9876543210";
 
 type Call = { url: URL; headers: Record<string, string> };
-function fakeEnv(routes: Record<string, (url: URL) => Response>, keys = { jellyfin: "jk", sonarr: "sk", radarr: "rk" }) {
+function fakeEnv(routes: Record<string, (url: URL) => Response>, keys: { jellyfin: string; sonarr: string; radarr: string; seerr?: string } = { jellyfin: "jk", sonarr: "sk", radarr: "rk" }) {
   const calls: Call[] = [];
   const fetchImpl = (async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(String(input));
@@ -21,7 +21,7 @@ function fakeEnv(routes: Record<string, (url: URL) => Response>, keys = { jellyf
     jellyfin: { base: "http://jf", key: keys.jellyfin },
     sonarr: { base: "http://sonarr", key: keys.sonarr },
     radarr: { base: "http://radarr", key: keys.radarr },
-    seerr: { base: "http://seerr", key: "" },
+    seerr: { base: "http://seerr", key: keys.seerr ?? "" },
   };
   return { env, calls };
 }
@@ -225,6 +225,72 @@ describe("details", () => {
     expect(await details(env, "u", "movie", 5)).toBeNull();
     const down = fakeEnv({ "radarr/api/v3/movie/lookup/tmdb": () => new Response(null, { status: 500 }), "jf/Items": jfItems() });
     await expect(details(down.env, "u", "movie", 5)).rejects.toBeInstanceOf(MediaError);
+  });
+});
+
+describe("shows Sonarr has no TMDB id for (T-058)", () => {
+  const keys = { jellyfin: "jk", sonarr: "sk", radarr: "rk", seerr: "ek" };
+  const reborn = { title: "Katekyo Hitman Reborn!", year: 2006, tvdbId: 80975, tmdbId: 0, genres: ["Anime"], seasons: [{ seasonNumber: 1 }] };
+  const digimon = { title: "Digimon Adventure 02", year: 2000, tvdbId: 459436, tmdbId: 0, genres: ["Anime"] };
+  // As Seerr 3.5.2 answers a "tvdb:" search, and /tv/<id>.
+  const seerrSearch = (url: URL) => Response.json({ results: url.searchParams.get("query") === "tvdb:80975"
+    ? [{ id: 9, mediaType: "movie" }, { id: 45857, mediaType: "tv", name: "REBORN!" }] : [] });
+  const routes = {
+    "sonarr/api/v3/series/lookup": () => Response.json([severance, reborn, digimon]),
+    "seerr/api/v1/search": seerrSearch,
+    "jf/Items": jfItems(),
+  };
+  const asked = (calls: Call[]) => calls.filter((c) => c.url.host === "seerr");
+
+  it("search: Seerr's id gives a details link; no match says so; a show that has its id isn't asked about", async () => {
+    const { env, calls } = fakeEnv(routes, keys);
+    const cards = await search(env, "u", "anime", "x");
+    expect(cards.map((c) => [c.key, c.detailUrl, c.noId])).toEqual([
+      ["tv:45857", "/details/tv/45857", undefined], ["tv:tvdb:459436", null, "none"]]);
+    expect((await search(env, "u", "series", "x"))[0].key).toBe("tv:95396");
+    // Remembered, "none" too: the second search asked nothing.
+    expect(asked(calls).map((c) => c.url.searchParams.get("query"))).toEqual(["tvdb:80975", "tvdb:459436"]);
+    expect(asked(calls)[0].headers["x-api-key"]).toBe("ek");
+  });
+  it("search: works when Seerr doesn't answer, and asks again after half a minute, not at once", async () => {
+    let down = true;
+    const { env, calls } = fakeEnv({ ...routes, "seerr/api/v1/search": (url) => (down ? new Response(null, { status: 500 }) : seerrSearch(url)) }, keys);
+    expect((await search(env, "u", "anime", "x")).map((c) => c.noId)).toEqual(["unasked", "unasked"]);
+    down = false;
+    expect((await search(env, "u", "anime", "x")).map((c) => c.noId)).toEqual(["unasked", "unasked"]);
+    expect(asked(calls)).toHaveLength(2);
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31_000);
+    try {
+      expect((await search(env, "u", "anime", "x")).map((c) => c.noId)).toEqual([undefined, "none"]);
+    } finally {
+      now.mockRestore();
+    }
+  });
+  it("search: one Seerr doesn't know that Sonarr has already says that", async () => {
+    const { env } = fakeEnv({ ...routes, "sonarr/api/v3/series/lookup": () => Response.json([{ ...digimon, id: 12 }]) }, keys);
+    expect((await search(env, "u", "anime", "x")).map((c) => c.noId)).toEqual(["added"]);
+  });
+  it("search: two TheTVDB entries for one TMDB show are both listed, with keys of their own", async () => {
+    const { env } = fakeEnv({ ...routes, "sonarr/api/v3/series/lookup": () => Response.json([reborn, { title: "REBORN!", tmdbId: 45857, genres: ["Anime"] }]) }, keys);
+    expect((await search(env, "u", "anime", "x")).map((c) => [c.key, c.detailUrl])).toEqual([["tv:tvdb:80975", "/details/tv/45857"], ["tv:45857", "/details/tv/45857"]]);
+  });
+  it("details: by TMDB id, through the TheTVDB id Seerr gives", async () => {
+    const { env, calls } = fakeEnv({
+      ...routes,
+      "sonarr/api/v3/series/lookup": (url) => Response.json(url.searchParams.get("term") === "tvdb:80975" ? [reborn] : []),
+      "seerr/api/v1/tv/45857": () => Response.json({ externalIds: { tvdbId: 80975 } }),
+      "jf/Items": jfItems({ Id: JF, Name: "Reborn", ProviderIds: { Tvdb: "80975" } }),
+    }, keys);
+    expect(await details(env, "u", "tv", 45857)).toMatchObject({ key: "tv:45857", tmdbId: 45857, title: reborn.title, seasons: 1, anime: true, jellyfinId: JF });
+    expect(calls.filter((c) => c.url.host === "sonarr").map((c) => c.url.searchParams.get("term"))).toEqual(["tmdb:45857", "tvdb:80975"]);
+  });
+  it("details: null when TMDB has no TheTVDB id for it, or without a Seerr key; Seerr failing is an error, not a 404", async () => {
+    const none = { ...routes, "sonarr/api/v3/series/lookup": () => Response.json([]) };
+    expect(await details(fakeEnv({ ...none, "seerr/api/v1/tv/5": () => Response.json({ externalIds: {} }) }, keys).env, "u", "tv", 5)).toBeNull();
+    expect(await details(fakeEnv(none).env, "u", "tv", 5)).toBeNull();
+    await expect(details(fakeEnv({ ...none, "seerr/api/v1/tv/5": () => new Response(null, { status: 500 }) }, keys).env, "u", "tv", 5))
+      .rejects.toMatchObject({ code: "bad_response", service: "Seerr" });
+    await expect(details(fakeEnv(none, keys).env, "u", "tv", 5)).rejects.toMatchObject({ code: "unreachable", service: "Seerr" });
   });
 });
 

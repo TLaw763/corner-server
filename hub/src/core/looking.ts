@@ -7,7 +7,7 @@
  * Read-only. Sonarr v4 and Radarr search once when something is added and
  * then only watch new releases, so the words here never promise a new search.
  */
-import { MediaError, type ArrKind, type MediaEnv, type MediaType } from "./media";
+import { fillTmdbIds, MediaError, type ArrKind, type MediaEnv, type MediaType } from "./media";
 import { arrGet } from "./requests";
 
 export interface Looking {
@@ -101,8 +101,11 @@ export async function looking(env: MediaEnv, kind: ArrKind): Promise<LookingList
       throw err;
     }),
   ]);
+  // Only the shows with something missing, with the TMDB ids Sonarr lacks (T-058).
+  const wanted = new Set(rows(missing).map((e) => int(e.seriesId)));
+  const shows = await fillTmdbIds(env, rows(series).filter((s) => wanted.has(int(s.id))));
   return {
-    items: kind === "series" ? lookingShows(missing, series, queue) : lookingMovies(missing, queue),
+    items: kind === "series" ? lookingShows(missing, shows, queue) : lookingMovies(missing, queue),
     noSources: noSourcesIn(health),
   };
 }

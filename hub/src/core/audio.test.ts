@@ -12,7 +12,7 @@ const SERIES = [
   { id: 4, tmdbId: 40, qualityProfileId: 99, path: "/data/media/anime/C" },
 ];
 
-function fake(put: (body: Record<string, unknown>) => Response = () => Response.json({})) {
+function fake(put: (body: Record<string, unknown>) => Response = () => Response.json({}), series: object[] = SERIES) {
   const sent: { call: string; body: Record<string, unknown> }[] = [];
   const fetchImpl = (async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(String(input));
@@ -21,7 +21,11 @@ function fake(put: (body: Record<string, unknown>) => Response = () => Response.
       sent.push({ call: `${init.method} ${url.pathname}`, body });
       return url.host === "seerr" ? put(body) : Response.json({});
     }
-    return Response.json(url.pathname.endsWith("qualityprofile") ? PROFILES : SERIES);
+    if (url.host === "seerr") {
+      if (url.pathname === "/api/v1/tv/500") return new Response(null, { status: 500 });
+      return Response.json({ externalIds: { tvdbId: url.pathname === "/api/v1/tv/45857" ? 80975 : 1 } });
+    }
+    return Response.json(url.pathname.endsWith("qualityprofile") ? PROFILES : series);
   }) as typeof fetch;
   const at = (name: string) => ({ base: `http://${name}`, key: "k" });
   const env: MediaEnv = { fetchImpl, jellyfin: at("jf"), sonarr: at("sonarr"), radarr: at("radarr"), seerr: at("seerr") };
@@ -69,6 +73,13 @@ describe("a show's audio", () => {
     expect(await changeAudio(env, 10, "dub", true, S)).toBe(false);
     expect(await changeAudio(env, 50, "dub", true, S)).toBe(false);
     expect(sent).toEqual([]);
+  });
+  it("finds a show Sonarr has no TMDB id for by its TheTVDB id (T-058)", async () => {
+    const { env } = fake(undefined, [...SERIES, { id: 5, tvdbId: 80975, tmdbId: 0, qualityProfileId: 8, path: "/data/media/anime/Reborn" }]);
+    expect(await showAudio(env, 45857, S)).toEqual({ seriesId: 5, audio: "japanese", anime: true });
+    expect(await showAudio(env, 999, S)).toBeNull();
+    // Seerr failing: can't tell, so not "Sonarr doesn't have it".
+    await expect(showAudio(env, 500, S)).rejects.toMatchObject({ service: "Seerr" });
   });
   it("a missing profile is an error, not another audio", async () => {
     await expect(profileFor(fake().env, "any", { ...S, anyProfile: "Gone" })).rejects.toMatchObject({ code: "bad_response" });
