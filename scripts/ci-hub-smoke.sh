@@ -311,6 +311,9 @@ check "… linking to its details" grep -q '<a href="/details/tv/225171">Pluribu
 check "Arrived lately: Severance S01E01" bash -c 'grep -q "data-testid=\"arrivals\"" <<<"$1" && grep -q "S01E01 · Good News About Hell" <<<"$1"' _ "$dock"
 check "Still looking: two Pluribus episodes, not searched for yet (T-040)" bash -c 'grep -q "data-testid=\"looking\"" <<<"$1" && grep -q "2 episodes · Not searched for yet" <<<"$1"' _ "$dock"
 check "a stuck download says why, and links an admin to Sonarr's queue" bash -c 'grep -q "Sonarr says: Episode 1x04 was not found" <<<"$1" && grep -q "href=\"http://127.0.0.1:8989/activity/queue\"" <<<"$1"' _ "$dock"
+stuck=$(sed 's|<article |\n<article |g' <<<"$dock" | grep 'data-panel="stuck"') moving=$(sed 's|<article |\n<article |g' <<<"$dock" | grep 'data-panel="queue"')
+check "Needs a look has the three stuck ones, Downloading only what moves (T-059)" bash -c '[ "$(grep -o "data-state=\"attention\"" <<<"$1" | wc -l)" = 3 ] && grep -q "Grenade" <<<"$2" && ! grep -q "attention\|Severance" <<<"$2"' _ "$stuck" "$moving"
+check "… with the usual reasons in plain words" bash -c 'grep -q "Already in the library in the same or better quality" <<<"$1" && grep -q "1% downloaded" <<<"$1" && grep -q "Nobody is sharing it right now" <<<"$1"' _ "$stuck"
 check "… and says every search source is paused" grep -q 'data-testid="no-sources"' <<<"$dock"
 pdet=$(body /details/tv/225171)
 check "details: Pluribus says what it's still looking for, and why" bash -c 'grep -q "Still looking for 2 episodes" <<<"$1" && grep -q "data-testid=\"no-sources\"" <<<"$1"' _ "$pdet"
@@ -350,6 +353,7 @@ check "a show with no season ticked → back with req=seasons" test "$(ask "$jar
 home=$(body /)
 check "Home: Downloading now, Pluribus at 40%, and a link to all downloads" bash -c 'grep -q "data-testid=\"home-downloads\"" <<<"$1" && grep -q "Pluribus" <<<"$1" && grep -q "data-testid=\"home-all-downloads\" href=\"/?m=downloads\"\|href=\"/?m=downloads\" data-testid=\"home-all-downloads\"" <<<"$1"' _ "$home"
 check "Home: the admin's own requests: Dune, Requested" bash -c 'r=$(sed "s|</ul>|\n|g" <<<"$1" | grep "data-testid=\"home-requests\""); grep -q "Dune" <<<"$r" && grep -q "status-requested" <<<"$r" && ! grep -q "Season 2" <<<"$r"' _ "$home"
+check "Home: stuck ones are counted, not listed (T-059)" bash -c 'grep -q "data-testid=\"home-stuck\"> · 3 need a look" <<<"$1" && ! grep -q "download-why" <<<"$1"' _ "$home"
 vhome=$(curl -s -b "$vjar" "http://127.0.0.1:$port/")
 check "Home: the viewer sees only their own: Severance Season 2, Waiting for approval" bash -c 'r=$(sed "s|</ul>|\n|g" <<<"$1" | grep "data-testid=\"home-requests\""); grep -q "Severance" <<<"$r" && grep -q "Season 2" <<<"$r" && grep -q "status-waiting" <<<"$r" && ! grep -q "Dune" <<<"$r"' _ "$vhome"
 check "the pages never show the Seerr key" bash -c '! grep -q "fake-seerr-key" <<<"$1$2$3$4"' _ "$dock" "$mdet" "$sdet" "$act"

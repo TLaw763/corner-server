@@ -240,7 +240,10 @@ button:disabled, input:disabled { opacity: .5; cursor: not-allowed; }
 .status .bar { width: 3rem; }
 .request-form { display: grid; gap: .5rem; justify-items: start; }
 .request-form button[type="submit"] { background: var(--corner-accent); color: var(--corner-accent-fg); border-color: var(--corner-accent); }
-.poster .request-form button, .request-link { padding: .3rem .6rem; font-size: .85rem; }
+/* On a card: as wide as the poster. The link beats .poster a, which is for the poster's own link. */
+.poster .request-form { justify-items: stretch; }
+.poster .request-form button, .poster a.request-link { display: block; padding: .3rem .6rem; font-size: .85rem; text-align: center; }
+.poster a.request-link { background: var(--corner-accent); color: var(--corner-accent-fg); border-color: var(--corner-accent); }
 .seasons h3 { margin: 1rem 0 .4rem; font-size: 1.05rem; }
 .season-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
 .season-list label, .season-done { display: inline-flex; gap: .45rem; align-items: center; min-height: 2rem; }
@@ -255,7 +258,7 @@ button:disabled, input:disabled { opacity: .5; cursor: not-allowed; }
 .download-title { font-weight: 600; overflow-wrap: anywhere; }
 .download-title .muted { font-weight: 400; }
 .download .bar { height: .5rem; }
-.download-attention .bar > span { background: var(--corner-warn); }
+.download-attention { border-left: 3px solid var(--corner-warn); padding-left: .7rem; }
 .download-state, .download-why { font-size: .85rem; overflow-wrap: anywhere; }
 .arrivals { gap: .45rem; }
 .request-outcome { margin: .5rem 0; }

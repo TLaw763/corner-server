@@ -28,6 +28,8 @@ export interface MediaViews {
   search(kind: MediaKind): Promise<ReactNode>;
   /** What Sonarr and Radarr are downloading now (T-025). */
   downloads(): Promise<ReactNode>;
+  /** Downloads that are stuck, or finished but not taken in, and why (T-059). */
+  stuck(): Promise<ReactNode>;
   /** What was asked for but not found yet, and whether searching works (T-040). */
   looking(): Promise<ReactNode>;
   /** What came into the library lately (T-025). */
@@ -37,7 +39,7 @@ export interface MediaViews {
    * Null when the list is empty, so Home leaves the section out.
    */
   home(list: HomeList): Promise<ReactNode | null>;
-  /** Home: the first few downloads, with a link to the rest; null when nothing downloads. */
+  /** Home: the first few downloads, with a link to the rest; and how many are stuck; null when there are none of either. */
   downloadsNow(): Promise<ReactNode | null>;
   /** Home: the person's own latest requests and what became of them; null when they have none. */
   yourRequests(): Promise<ReactNode | null>;

@@ -411,9 +411,13 @@ export interface Download {
   /** "12 min left", or null. */
   left: string | null;
   state: "downloading" | "queued" | "paused" | "importing" | "attention";
+  /** All of it is here, whatever became of it after that. */
+  finished: boolean;
   label: string;
   /** What the app says is wrong, when it needs a look (T-040). */
   why: string | null;
+  /** The same in plain words, for the usual reasons (T-059). */
+  reason: string | null;
 }
 
 export interface Arrival {
@@ -501,10 +505,29 @@ export function timeLeft(v: unknown): string | null {
 
 /** The app's own words for what's wrong with a queue entry, the first few. */
 function trouble(r: ArrRecord): string {
-  const listed = (Array.isArray(r.statusMessages) ? r.statusMessages : []) as ({ messages?: unknown } | null)[];
-  const said = listed.flatMap((m) => (Array.isArray(m?.messages) ? m.messages : [])).map(text);
-  const all = [...new Set([text(r.errorMessage), ...said])].filter((m): m is string => m !== null);
-  return all.slice(0, 3).join(" ").slice(0, 400) || "The app doesn't say why.";
+  return troubles(r).slice(0, 3).join(" ").slice(0, 400) || "The app doesn't say why.";
+}
+
+/** The usual reasons, as Sonarr 4 and Radarr word them (T-059). */
+const PLAIN: [RegExp, string][] = [
+  [/^Not an? .*upgrade for existing/i, "Already in the library in the same or better quality, so this copy wasn't used."],
+  [/stalled with no connections/i, "Nobody is sharing it right now. It carries on by itself if someone does."],
+];
+
+/** Plain words when every reason given is a usual one; null otherwise. */
+function plainReason(r: ArrRecord): string | null {
+  const said = troubles(r).map((m) => PLAIN.find(([words]) => words.test(m))?.[1] ?? null);
+  return said.length && !said.includes(null) ? [...new Set(said)].join(" ") : null;
+}
+
+function troubles(r: ArrRecord): string[] {
+  const listed = (Array.isArray(r.statusMessages) ? r.statusMessages : []) as ({ title?: unknown; messages?: unknown } | null)[];
+  const said = listed.flatMap((m) => {
+    // Some reasons have only a title ("One or more episodes expected in this release were not imported…").
+    const messages = Array.isArray(m?.messages) ? m.messages : [];
+    return messages.length ? messages : [m?.title];
+  }).map(text);
+  return [...new Set([text(r.errorMessage), ...said])].filter((m): m is string => m !== null);
 }
 
 /** One queue entry as the Downloads view shows it. Pure. */
@@ -515,10 +538,14 @@ export function downloadFrom(r: ArrRecord, kind: ArrKind): Download | null {
   if (!title) return null;
   const size = typeof r.size === "number" ? r.size : 0;
   const left = typeof r.sizeleft === "number" ? r.sizeleft : size;
-  const percent = size > 0 ? Math.max(0, Math.min(100, Math.round(((size - left) / size) * 100))) : 0;
   const tracked = text(r.trackedDownloadState), health = text(r.trackedDownloadStatus), status = text(r.status);
+  const finished = status === "completed" || (tracked?.startsWith("import") ?? false) || (size > 0 && left <= 0);
+  // 100 only when it's all here: the last few MB can be what's missing.
+  const percent = finished ? 100 : size > 0 ? Math.max(0, Math.min(99, Math.round(((size - left) / size) * 100))) : 0;
   let state: Download["state"] = "downloading";
-  if (health === "warning" || health === "error" || status === "failed" || status === "warning") state = "attention";
+  // A warning about one that is still coming in can wait until it's here.
+  const moving = status === "downloading" && !finished;
+  if ((health === "warning" && !moving) || health === "error" || status === "failed" || status === "warning") state = "attention";
   else if (tracked === "importPending" || tracked === "importing" || status === "completed") state = "importing";
   else if (status === "queued" || status === "delay") state = "queued";
   else if (status === "paused") state = "paused";
@@ -533,7 +560,9 @@ export function downloadFrom(r: ArrRecord, kind: ArrKind): Download | null {
     left: state === "downloading" ? timeLeft(r.timeleft) : null,
     state,
     label: labels[state],
+    finished,
     why: state === "attention" ? trouble(r) : null,
+    reason: state === "attention" ? plainReason(r) : null,
   };
 }
 
@@ -559,11 +588,11 @@ export async function queue(env: MediaEnv, kind: ArrKind): Promise<Download[]> {
   return (await entries(env, kind, QUEUE_PATH[kind])).map((r) => downloadFrom(r, kind)).filter((d): d is Download => d !== null);
 }
 
-/** Per TMDB id, how far along its downloads are (a show: the average of its episodes). */
+/** Per TMDB id, how far along its downloads are (a show: the average of its episodes). Stuck ones don't count (T-059). */
 export async function queuePercents(env: MediaEnv, kind: ArrKind): Promise<Map<number, number>> {
   const sums = new Map<number, { total: number; n: number }>();
   for (const d of await queue(env, kind)) {
-    if (d.tmdbId === null) continue;
+    if (d.tmdbId === null || d.state === "attention") continue;
     const s = sums.get(d.tmdbId) ?? { total: 0, n: 0 };
     s.total += d.percent;
     s.n += 1;
@@ -593,7 +622,10 @@ export async function arrivals(env: MediaEnv, kind: ArrKind): Promise<Arrival[]>
 }
 
 export interface Activity {
+  /** On their way: downloading, queued, paused or moving into the library. */
   downloading: Download[];
+  /** Stuck, or finished but not taken in: they need a look (T-059). */
+  stuck: Download[];
   arrived: Arrival[];
   /** Plain words per app that couldn't be asked. */
   problems: string[];
@@ -601,17 +633,19 @@ export interface Activity {
 
 /** What's downloading now and what came in lately, across the media kinds that are on. */
 export async function activity(env: MediaEnv, kinds: ArrKind[], explain: (err: unknown) => string): Promise<Activity> {
-  const out: Activity = { downloading: [], arrived: [], problems: [] };
+  const out: Activity = { downloading: [], stuck: [], arrived: [], problems: [] };
   await Promise.all(kinds.map(async (kind) => {
     try {
       const [q, h] = await Promise.all([queue(env, kind), arrivals(env, kind)]);
-      out.downloading.push(...q);
+      out.downloading.push(...q.filter((d) => d.state !== "attention"));
+      out.stuck.push(...q.filter((d) => d.state === "attention"));
       out.arrived.push(...h);
     } catch (err) {
       out.problems.push(explain(err));
     }
   }));
   out.downloading.sort((a, b) => b.percent - a.percent || a.title.localeCompare(b.title));
+  out.stuck.sort((a, b) => a.title.localeCompare(b.title) || (a.detail ?? "").localeCompare(b.detail ?? "", undefined, { numeric: true }));
   out.arrived.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   out.arrived = out.arrived.slice(0, 12);
   return out;
