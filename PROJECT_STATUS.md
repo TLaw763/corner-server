@@ -2,7 +2,7 @@
 
 > One screen. The assistant updates it whenever the state changes. Details live in the linked files.
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-29
 
 | | |
 |---|---|
@@ -16,6 +16,7 @@
 ## In flight
 - **T-042 backups** (`corner backup` / `restore`): on brook since 2026-12-25, nightly backups made on 2026-12-26 and 2026-12-27. No restore tried on brook yet ([note](docs/tasks/T-042.md)).
 - **T-046 sign-in for the download apps**, optional, set in the hub's admin page (D-034): merged `5079198` (PR [#35](https://github.com/TLaw763/corner-server/pull/35)); in no release yet, so not on brook ([note](docs/tasks/T-046.md)).
+- **T-058 shows without a TMDB id** open and can be requested: merged `d4839f0` (PR [#39](https://github.com/TLaw763/corner-server/pull/39)); in no release yet, so not on brook.
 - **T-055 Docker waits for DNS at boot:** installed on brook, not through a reboot yet ([note](docs/tasks/T-055.md)).
 - brook runs rc.11 (T-042 backups, T-040 requests still looking).
 
