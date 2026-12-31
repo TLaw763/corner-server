@@ -2,7 +2,7 @@
 
 > One screen. The assistant updates it whenever the state changes. Details live in the linked files.
 
-**Last updated:** 2026-12-29
+**Last updated:** 2026-12-31
 
 | | |
 |---|---|
@@ -17,6 +17,7 @@
 - **T-042 backups** (`corner backup` / `restore`): on brook since 2026-12-25, nightly backups made on 2026-12-26 and 2026-12-27. No restore tried on brook yet ([note](docs/tasks/T-042.md)).
 - **T-046 sign-in for the download apps**, optional, set in the hub's admin page (D-034): merged `5079198` (PR [#35](https://github.com/TLaw763/corner-server/pull/35)): on brook since 2026-12-29, off ([note](docs/tasks/T-046.md)).
 - **T-058 shows without a TMDB id** open and can be requested (PR [#39](https://github.com/TLaw763/corner-server/pull/39)); **T-059 stuck downloads** have their own list (PR [#40](https://github.com/TLaw763/corner-server/pull/40)). Both on brook since 2026-12-29.
+- **T-062 episode renaming and T-063 English subtitles only** (D-035): merged `83be109` (PR [#41](https://github.com/TLaw763/corner-server/pull/41)), waiting for a release; brook already has both settings, made by hand, plus new downloads first (T-064).
 - **T-055 Docker waits for DNS at boot:** installed on brook, not through a reboot yet ([note](docs/tasks/T-055.md)).
 - brook runs rc.12 (T-046, T-058, T-059). `corner up` there ends with a problem until EZTV, which Prowlarr dropped, is out of `site.toml` (T-060).
 
