@@ -36,7 +36,8 @@ FORMATS = {
          r"|\[(?:gb|big5|chs|cht)(?:[ ._&-]?jpn?)?\]|字幕|简体|繁體|简繁", False),
         ("no English or multiple subs",
          r"\beng(?:lish)?(?![a-z])|\beng(?:lish)?[ ._-]?sub|\be[ ._-]?subs?\b"
-         r"|\bmulti(?:ple)?[ ._-]*sub|\bS=en\b", True),
+         r"|\bmulti(?:ple)?[ ._-]*sub"
+         r"|\bS=(?:[a-z0-9-]+,)*en\b|\[en\]|\bsub(?:s|bed|titles?)?\b[^\])]*\ben\b", True),
     ],
 }
 DUB, DUAL, FOREIGN, FOREIGN_SUBS = FORMATS
