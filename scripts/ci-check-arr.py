@@ -88,6 +88,8 @@ check(f"{app}: root folder {root}",
 check(f"{app}: HD-1080p prefers x264 (+100), no Remux allowed", x264_on_1080p)
 check(f"{app}: sign-in only for visitors from outside the home network",
       lambda: (host["authenticationMethod"], host["authenticationRequired"]) == ("forms", "disabledForLocalAddresses"))
+if kind == "series":
+    check("Sonarr renames episodes as they arrive (T-062)", lambda: arr("config/naming")["renameEpisodes"])
 check(f"Jellyfin: {library} library ({collection}) on {root}", library_on_root)
 check(f"{app} tells Jellyfin (connection saved; {app}'s own test passes)", connection_tested)
 sys.exit(1 if failed else 0)

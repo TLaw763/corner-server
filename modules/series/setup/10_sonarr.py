@@ -35,6 +35,13 @@ if not any(r["path"].rstrip("/") == ROOT for r in api("GET", "/rootfolder")):
     api("POST", "/rootfolder", {"path": ROOT})
     kit.say(f"root folder {ROOT} added")
 
+# Jellyfin goes by file name, and releases name episodes their own way (S01E15 for
+# a show's season 17, or no season at all), so Sonarr must rename them (T-062).
+naming = api("GET", "/config/naming")
+if not naming["renameEpisodes"]:
+    api("PUT", f"/config/naming/{naming['id']}", {**naming, "renameEpisodes": True})
+    kit.say("episodes are renamed when they arrive, so Jellyfin files them right")
+
 fmt = next((f for f in api("GET", "/customformat") if f["name"] == X264["name"]), None)
 if fmt is None:
     fmt = api("POST", "/customformat", X264)
