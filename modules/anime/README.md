@@ -7,7 +7,7 @@ Turn it on: [install 07](../../docs/install/07-anime.md).
 ## What `corner up` sets up (setup steps, every run, safe to repeat)
 | Step | What it does | Needs |
 |---|---|---|
-| `sonarr` | Root folder `/data/media/anime`, the tag `anime`, three custom formats that read a release's audio from its name, and three quality profiles (below). | nothing |
+| `sonarr` | Root folder `/data/media/anime`, the tag `anime`, four custom formats that read a release's audio and subtitles from its name, and three quality profiles (below). | nothing |
 | `jellyfin` | A Jellyfin library **Anime** (shows) on that folder, with online posters and names and folder watching on. | corner's Jellyfin key (D-024); skipped with a hint until then |
 
 With the [`downloads`](../downloads/README.md) module on, its steps also give anime:
@@ -26,7 +26,7 @@ All three profiles are always made, so the choice can be made per show, in the h
 - **When requesting:** pick the audio under the seasons; the setting above is the one already ticked. Anyone who can request can pick.
 - **Later:** the show's page → **Change audio** (Jellyfin admins). Tick **Look now** to replace the episodes already there; replaced files are deleted.
 
-The choice is for the whole show, and a show has one version of each episode: for both languages pick *Both in one file*. In Sonarr it is the show → Edit → Quality Profile. Changing `audio` only affects later requests. The profiles go by release names: a name that says nothing about a dub counts as Japanese, and some shows never get a dub. Nothing checks that a release has English subtitles.
+The choice is for the whole show, and a show has one version of each episode: for both languages pick *Both in one file*. In Sonarr it is the show → Edit → Quality Profile. Changing `audio` only affects later requests. The profiles go by release names: a name that says nothing about a dub counts as Japanese, and some shows never get a dub. All three refuse a release whose name says its subtitles are only in another language, such as `[SUB ITA]` or `[PT-BR]` (T-063, D-035). A name that says nothing about subtitles is still accepted, so a file can turn out to have none, or none in English.
 
 ## In the hub
 **Anime** in the dock: a search that shows only anime (by TheTVDB's genre), and the anime folder's library. **Series** then leaves that folder out of its library, but its search still finds every show, for anime that isn't marked as such. Anime films stay under Movies.

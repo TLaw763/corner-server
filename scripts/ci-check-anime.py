@@ -24,6 +24,8 @@ for line in open(env_file, encoding="utf-8"):
 failed = False
 ROOT, FRIEREN = "/data/media/anime", 209867   # TMDB id
 DUB, DUAL, FOREIGN = "Audio: English Dub", "Audio: Dual/Multi", "Audio: Foreign only"
+SUBS = "Subs: Foreign only"
+OURS = ("Audio: ", "Subs: ")
 
 
 def call(url, headers, method="GET", body=None):
@@ -61,17 +63,23 @@ check("Sonarr: anime folder and tag", lambda: tag and any(r["path"].rstrip("/") 
 for name, minimum in (("Anime - English Dub", 1000), ("Anime - Japanese", 0), ("Anime - Dual Audio", 1000)):
     check(f"Sonarr: profile {name}, minimum score {minimum}", lambda name=name, minimum=minimum: profiles[name]["minFormatScore"] == minimum)
 check("Sonarr: HD-1080p itself still takes any audio",
-      lambda: all(i["score"] == 0 for i in profiles["HD-1080p"]["formatItems"] if i["name"].startswith("Audio: ")))
+      lambda: all(i["score"] == 0 for i in profiles["HD-1080p"]["formatItems"] if i["name"].startswith(OURS)))
+for name in ("Anime - English Dub", "Anime - Japanese", "Anime - Dual Audio"):
+    check(f"Sonarr: profile {name} refuses foreign subtitles (T-063)",
+          lambda name=name: next(i["score"] for i in profiles[name]["formatItems"] if i["name"] == SUBS) == -10000)
 
 # Sonarr's own reading of release names (its regex engine, not Python's).
 for title, want in (("[SubsPlease] Sousou no Frieren - 09 (1080p) [A1B2C3D4].mkv", set()),
                     ("[Yameii] Frieren - S01E09 [English Dub] [CR WEB-DL 1080p H264 AAC] [A1B2C3D4]", {DUB}),
                     ("Frieren.S01E09.1080p.CR.WEB-DL.DUAL.AAC2.0.H.264-VARYG", {DUAL}),
                     ("Frieren S01E09 Hindi Dubbed 1080p WEB-DL", {FOREIGN}),
-                    ("[Tsundere-Raws] Frieren S01E09 VOSTFR 1080p WEB x264 AAC", {FOREIGN})):
+                    ("[Tsundere-Raws] Frieren S01E09 VOSTFR 1080p WEB x264 AAC", {FOREIGN}),
+                    ("[Aegi] Frieren - S01E09 [Sub Ita][BD](1080p)[AVC 10bit AAC]", {SUBS}),
+                    ("[WF] Frieren - S01E09 [WEB-DL CR 1080p x264 AAC][PT-BR]", {SUBS}),
+                    ("[VARYG] Frieren S01E09 1080p CR WEB-DL (Multi-Subs) [PT-BR]", set())):
     check(f"Sonarr reads {title[:44]}… as {', '.join(want) or 'Japanese'}",
           lambda title=title, want=want: {f["name"] for f in sonarr("parse?" + urllib.parse.urlencode({"title": title}))["customFormats"]
-                                          if f["name"].startswith("Audio: ")} == want)
+                                          if f["name"].startswith(OURS)} == want)
 
 
 def clients():
