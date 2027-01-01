@@ -124,8 +124,9 @@ Examples: `docs/process/communication-style.md`.
 - **An agreed plan runs without approvals.** Once the owner has agreed a plan and its decisions are `Accepted`, that is the go for the whole plan: build, test, open PRs, fix review findings, merge when CI is green, and start its next task. Record small choices and carry on.
   - A merge that would go live by itself goes into a project branch until the wrap-up.
   - Something missing (a key, access, a manual check) goes on the plan's **wrap-up list**. Use a stand-in and carry on with what isn't blocked.
-  - Stop only for: a change to an accepted decision or the scope, a checkpoint the plan names, deleting real data, spending money, a security or privacy risk, or when everything left is blocked.
+  - Stop only for: a change to an accepted decision or the scope, a checkpoint the plan names, deleting real data, spending money, a security or privacy risk, a stop point in `docs/process/orchestration.md` §6, or when everything left is blocked.
   - **Plan wrap-up, once, when it's built:** what was built and tested, choices made, keys and access needed, manual checks, release steps, and what can't be rolled back. Releases and deploys wait for the owner's yes there.
+- **Before starting another agent** (subagent, delegate, reviewer), read `docs/process/orchestration.md`. Doing the work yourself is the default. Every delegation names its model and effort, and a flagship model is only for high-risk work.
 - **Tests and docs ship in the same PR as behaviour.**
 - **Never** read, print, copy or commit secrets: tokens, passwords, keys, certificates, `.env` files. If you need one, ask the owner to put it where the consumer reads it, and record only *where* it lives.
 - **Never** do anything outside this repo without asking: installing software, changing system settings, touching other projects, production systems or shared services.
