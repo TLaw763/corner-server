@@ -5,6 +5,7 @@
 - **Tracker item / phase:** T-NNN · Phase N
 - **Decisions it depends on:** D-… (all must be `Accepted`)
 - **Branch:** `<type>/T-NNN-short-name`
+- **Mode:** A direct · B builder + reviewer · C specialists; for B and C, each agent's model and effort (`docs/process/orchestration.md`)
 
 ## Behaviour
 - **Before:** what happens today
