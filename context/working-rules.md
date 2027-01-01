@@ -19,7 +19,7 @@ Format for each rule:
 - **How to apply:** once a plan is agreed and its decisions are recorded, build, test, open PRs, fix review findings, merge when CI is green and start the plan's next task without asking. This overrides `AGENTS.md`, `docs/process/` and the slash commands where they wait for "merge" or a go.
   - A merge that would go live by itself goes into a project branch until the wrap-up.
   - Something missing (a key, access, a manual check) goes on the plan's wrap-up list. Use a stand-in and carry on with what isn't blocked.
-  - Stop only for: a change to an agreed decision or the scope, deleting real data, spending money, a security or privacy risk, or when everything left is blocked.
+  - Stop only for: a change to an agreed decision or the scope, deleting real data, spending money, a security or privacy risk, a stop point in `docs/process/orchestration.md` §6, or when everything left is blocked.
   - Tags, releases and deploys wait for the wrap-up: one review of what was built and tested, choices made, keys and access needed, manual checks and the release steps. Then the owner says yes.
   - Work without an agreed plan: a merge needs the owner's yes.
   - R-004, R-005 and R-006 stay as they are: Clarence, and every sudo command, still go through the owner.
